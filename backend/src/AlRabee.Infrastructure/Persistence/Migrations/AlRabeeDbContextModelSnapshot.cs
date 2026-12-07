@@ -256,6 +256,9 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CreatedByAdminId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(16000)
@@ -275,6 +278,12 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("PublishedByAdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("StaffingRequestId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -287,12 +296,20 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedByAdminId");
+
+                    b.HasIndex("PublishedByAdminId");
+
                     b.HasIndex("OrganizationId", "Status");
+
+                    b.HasIndex("StaffingRequestId", "OrganizationId");
 
                     b.HasIndex("Status", "PublishedAt");
 
                     b.ToTable("Jobs", "recruitment", t =>
                         {
+                            t.HasCheckConstraint("CK_Jobs_central_origin", "(\"StaffingRequestId\" IS NULL AND \"CreatedByAdminId\" IS NULL AND \"PublishedByAdminId\" IS NULL) OR (\"StaffingRequestId\" IS NOT NULL AND \"CreatedByAdminId\" IS NOT NULL AND ((\"PublishedAt\" IS NULL AND \"PublishedByAdminId\" IS NULL) OR (\"PublishedAt\" IS NOT NULL AND \"PublishedByAdminId\" IS NOT NULL)))");
+
                             t.HasCheckConstraint("CK_Jobs_dates", "(\"ExpiresAt\" IS NULL OR \"ExpiresAt\" > \"CreatedAt\") AND (\"PublishedAt\" IS NULL OR \"PublishedAt\" >= \"CreatedAt\")");
 
                             t.HasCheckConstraint("CK_Jobs_published", "\"Status\" <> 'Published' OR \"PublishedAt\" IS NOT NULL");
@@ -407,6 +424,120 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingDecisionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AdminUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FromStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("StaffingRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminUserId");
+
+                    b.HasIndex("StaffingRequestId", "OccurredAt");
+
+                    b.ToTable("StaffingDecisions", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffingDecisions_reason", "length(btrim(\"Reason\")) > 0");
+
+                            t.HasCheckConstraint("CK_StaffingDecisions_status", "\"FromStatus\" IN ('Submitted','UnderReview','NeedsInformation','Approved','Rejected','CancellationRequested','Cancelled') AND \"ToStatus\" IN ('UnderReview','NeedsInformation','Approved','Rejected','Cancelled') AND \"FromStatus\" <> \"ToStatus\"");
+                        });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingRequestRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EmploymentType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<int>("Headcount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Requirements")
+                        .IsRequired()
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid>("SubmittedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmittedByUserId");
+
+                    b.HasIndex("OrganizationId", "CreatedAt");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("StaffingRequests", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffingRequests_dates", "\"UpdatedAt\" >= \"CreatedAt\"");
+
+                            t.HasCheckConstraint("CK_StaffingRequests_headcount", "\"Headcount\" > 0");
+
+                            t.HasCheckConstraint("CK_StaffingRequests_revision", "\"Revision\" >= 0");
+
+                            t.HasCheckConstraint("CK_StaffingRequests_status", "\"Status\" IN ('Submitted','UnderReview','NeedsInformation','Approved','Rejected','CancellationRequested','Cancelled')");
+
+                            t.HasCheckConstraint("CK_StaffingRequests_title", "length(btrim(\"Title\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord", b =>
                 {
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
@@ -478,11 +609,27 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Jobs.JobRecord", b =>
                 {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByAdminId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Organizations.OrganizationRecord", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedByAdminId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingRequestRecord", null)
+                        .WithMany()
+                        .HasForeignKey("StaffingRequestId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Jobs.SavedJobRecord", b =>
@@ -520,6 +667,36 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingDecisionRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
+                        .WithMany()
+                        .HasForeignKey("AdminUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingRequestRecord", null)
+                        .WithMany()
+                        .HasForeignKey("StaffingRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingRequestRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Organizations.OrganizationRecord", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SubmittedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
