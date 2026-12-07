@@ -1,0 +1,37 @@
+using AlRabee.Api.Configuration;
+using AlRabee.Api.Endpoints;
+using AlRabee.Api.Errors;
+using AlRabee.Application.SystemInfo;
+using AlRabee.Infrastructure;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddOptions<ServiceOptions>()
+    .BindConfiguration(ServiceOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddSingleton(provider =>
+{
+    var options = provider.GetRequiredService<IOptions<ServiceOptions>>().Value;
+    return new ServiceDescriptor(options.Name, options.Version);
+});
+builder.Services.AddAlRabeeInfrastructure();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks()
+    .AddCheck("process", () => HealthCheckResult.Healthy(), tags: ["ready"]);
+
+var app = builder.Build();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi();
+
+app.MapSystemEndpoints();
+app.Run();
+
+public partial class Program { }

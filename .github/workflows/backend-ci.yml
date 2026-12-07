@@ -1,0 +1,39 @@
+name: Backend CI
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - 'tests/backend/**'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'tests/backend/**'
+      - '.github/workflows/backend-ci.yml'
+permissions:
+  contents: read
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore AlRabee.sln
+      - run: dotnet build AlRabee.sln --configuration Release --no-restore
+      - run: dotnet test AlRabee.sln --configuration Release --no-build --logger trx --results-directory ../test-results --collect "XPlat Code Coverage"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-results-${{ matrix.os }}
+          path: test-results/
+          if-no-files-found: warn
+

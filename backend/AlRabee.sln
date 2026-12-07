@@ -1,0 +1,54 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlRabee.Domain", "src\AlRabee.Domain\AlRabee.Domain.csproj", "{8F943C60-1F11-4DD0-9010-000000000001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlRabee.Application", "src\AlRabee.Application\AlRabee.Application.csproj", "{8F943C60-1F11-4DD0-9010-000000000002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlRabee.Infrastructure", "src\AlRabee.Infrastructure\AlRabee.Infrastructure.csproj", "{8F943C60-1F11-4DD0-9010-000000000003}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlRabee.Api", "src\AlRabee.Api\AlRabee.Api.csproj", "{8F943C60-1F11-4DD0-9010-000000000004}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlRabee.UnitTests", "..\tests\backend\AlRabee.UnitTests\AlRabee.UnitTests.csproj", "{8F943C60-1F11-4DD0-9010-000000000005}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlRabee.ArchitectureTests", "..\tests\backend\AlRabee.ArchitectureTests\AlRabee.ArchitectureTests.csproj", "{8F943C60-1F11-4DD0-9010-000000000006}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlRabee.IntegrationTests", "..\tests\backend\AlRabee.IntegrationTests\AlRabee.IntegrationTests.csproj", "{8F943C60-1F11-4DD0-9010-000000000007}"
+EndProject
+Global
+  GlobalSection(SolutionConfigurationPlatforms) = preSolution
+    Debug|Any CPU = Debug|Any CPU
+    Release|Any CPU = Release|Any CPU
+  EndGlobalSection
+  GlobalSection(ProjectConfigurationPlatforms) = postSolution
+    {8F943C60-1F11-4DD0-9010-000000000001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000001}.Release|Any CPU.Build.0 = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000002}.Release|Any CPU.Build.0 = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000003}.Release|Any CPU.Build.0 = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000004}.Release|Any CPU.Build.0 = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000005}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000005}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000005}.Release|Any CPU.Build.0 = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000006}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000006}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000006}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000006}.Release|Any CPU.Build.0 = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000007}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000007}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000007}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8F943C60-1F11-4DD0-9010-000000000007}.Release|Any CPU.Build.0 = Release|Any CPU
+  EndGlobalSection
+EndGlobal
