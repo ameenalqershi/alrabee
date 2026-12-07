@@ -1,0 +1,9 @@
+**
+!backend/
+!backend/**
+backend/**/bin/
+backend/**/obj/
+backend/**/.env
+backend/**/.env.*
+backend/**/*.pfx
+backend/**/*.p12

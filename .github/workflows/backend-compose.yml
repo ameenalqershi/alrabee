@@ -1,0 +1,17 @@
+name: Backend Compose integration
+on:
+  push:
+    paths: ['backend/**', 'infra/**', '.github/workflows/backend-compose.yml']
+  pull_request:
+    paths: ['backend/**', 'infra/**', '.github/workflows/backend-compose.yml']
+permissions:
+  contents: read
+jobs:
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test real dependencies
+        run: bash infra/smoke.sh
+
