@@ -10,10 +10,12 @@ public sealed record OptionalFilter
 
     public static Result<OptionalFilter> Create(string? raw)
     {
+        if (raw is not null && raw.Any(char.IsControl))
+            return Result<OptionalFilter>.Failure(new Error("filter.invalid", "Filter contains invalid characters or exceeds 200 characters."));
         var value = raw?.Trim();
         if (string.IsNullOrEmpty(value))
-            return Result<OptionalFilter>.Success(new OptionalFilter(null));
-        if (value.Length > MaximumLength || value.Any(char.IsControl))
+            return Result<OptionalFilter>.Success(new OptionalFilter((string?)null));
+        if (value.Length > MaximumLength)
             return Result<OptionalFilter>.Failure(new Error("filter.invalid", "Filter contains invalid characters or exceeds 200 characters."));
         return Result<OptionalFilter>.Success(new OptionalFilter(value));
     }

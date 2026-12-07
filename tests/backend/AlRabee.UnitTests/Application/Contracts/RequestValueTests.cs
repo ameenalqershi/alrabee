@@ -41,5 +41,7 @@ public sealed class RequestValueTests
         Assert.True(OptionalFilter.Create(new string('x', 200)).IsSuccess);
         Assert.True(OptionalFilter.Create(new string('x', 201)).IsFailure);
         Assert.Equal("filter.invalid", OptionalFilter.Create("a\nb").Error.Code);
+        Assert.Equal("filter.invalid", OptionalFilter.Create("\tvalue").Error.Code);
+        Assert.Equal("filter.invalid", OptionalFilter.Create("\r\n").Error.Code);
     }
 }
