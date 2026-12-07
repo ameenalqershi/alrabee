@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../AlRabee.Domain/AlRabee.Domain.csproj" />
+  </ItemGroup>
+
+</Project>
