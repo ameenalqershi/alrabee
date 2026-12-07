@@ -14,8 +14,18 @@ Approved concept: Charcoal/Orange, Tajawal, Arabic RTL. Desktop 1440×1024, mobi
 | Profile | 1:262 | 1:680 |
 | Login | 1:289 | 1:710 |
 | Registration | 1:310 | 1:734 |
-| Employer dashboard | 1:335 | 1:762 |
-| Publish job | 1:380 | 1:799 |
-| Manage candidates | 1:407 | 1:829 |
 
-Platform-admin screens are not included in this baseline. ADM-00 requires approval of additional desktop and mobile designs. The UI agent extracts actual spacing, typography and assets, sets baselines with synthetic fixtures and submits visual diff reports per screen. Backend agent must not implement or redesign UI.
+## Centralized role flows (current design)
+170 active frames (85 per platform). 34 legacy employer frames are hidden/archived and MUST NOT be implemented.
+
+| Board | Web | Mobile |
+|---|---|---|
+| Candidate extension (13 each) | 14:175 | 14:853 |
+| Employer staffing requests (10 each) | 21:869 | 21:1268 |
+| Admin core (25 each) | 14:2535 | 14:4060 |
+| Admin centralized recruitment (14 each) | 21:1568 | 21:2356 |
+| Shared accounts/states (13 each) | 14:4981 | 14:5438 |
+
+Employer R01–R10: own requests, submit, details, clarify, confirmation, cancellation request, administration messages, contact details, notifications, registration. No direct job publication or applicant management. Admin A26–A39: request queue, details, decision, draft, publish, edit, close, applicants, applicant detail, decision, interview, messages, cancellation queue/decision. See [product decision](centralized-recruitment.md).
+
+Owner acceptance, complete visual review and prototype wiring remain pending. UI agent extracts actual spacing, typography and assets, sets baselines with synthetic fixtures and submits visual diff reports per screen. Backend agent must not implement UI.
