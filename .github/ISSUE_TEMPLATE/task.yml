@@ -1,0 +1,15 @@
+name: Engineering task
+description: Link to an existing Trello task
+body:
+  - type: input
+    id: trello
+    attributes:
+      label: Trello task ID and URL
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Scope, dependencies, acceptance criteria
+    validations:
+      required: true

@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/.next/
+**/.dart_tool/
+**/build/
+**/coverage/
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.user
+.idea/
+.DS_Store

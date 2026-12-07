@@ -1,0 +1,20 @@
+name: Repository foundation checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify skeleton and ownership docs
+        run: |
+          set -eu
+          for f in README.md AGENTS.md CONTRIBUTING.md SECURITY.md docs/architecture.md docs/development.md docs/design-handoff.md docs/roadmap.md apps/web/README.md apps/mobile/README.md apps/admin/README.md backend/src/README.md contracts/README.md infra/README.md; do
+            test -s "$f"
+          done
+          grep -q 'Backend must not create or alter UI' AGENTS.md
+          grep -q 'https://trello.com/b/ttF40Klr' README.md
+      # Actual backend and UI build workflows will be introduced after scaffolding.
