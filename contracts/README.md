@@ -12,3 +12,6 @@ The canonical currently implemented public API is `openapi/v1.json`. The live de
 - Client generation: run `bash contracts/generate-clients.sh` on a Docker-capable host. CI validates the schema and generates TypeScript Fetch and Dart clients as artifacts; no code is written in apps/ or design/. These are transport bindings only, not UI implementations. Generated clients must be integrated and compiled by the owning agent when real feature routes are added.
 - Add routes and compatible schema updates in the relevant backend feature PR; breaking changes require a new API version and review.
 
+
+## Centralized recruitment rule
+Future employer routes concern own staffing requests only. Admin mutation routes and applicant/CV routes must enforce explicit platform staff permissions. The proposed route groups and negative authorization acceptance cases are in `../docs/centralized-recruitment.md`. No new live endpoint is claimed here.

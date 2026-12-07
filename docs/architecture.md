@@ -8,7 +8,10 @@ flowchart TD
   M[Flutter Mobile] --> API
   A[Next.js Admin] --> API
   API --> ID[Identity & Organizations]
-  API --> J[Jobs & Search]
+  API --> SR[Staffing Requests & Review]
+  API --> J[Admin Jobs & Public Search]
+  SR --> DB
+  SR --> J
   API --> AP[Applications]
   API --> MOD[Moderation & Audit]
   ID --> DB[(PostgreSQL)]
@@ -25,8 +28,9 @@ flowchart TD
 ## حدود الوحدات
 - Identity: التسجيل والتحقق والجلسات وإدارة الأدوار.
 - Organizations: الشركات والعضويات وملفاتها وعزل المؤسسة.
-- Jobs: المسودات والمراجعة والنشر والبحث والتصفية والحفظ.
-- Applications: التقديم، اللقطات التاريخية للسيرة، الحالات وسجلها وملاحظات صاحب العمل.
+- Staffing Requests: احتياج صاحب العمل منفصل عن الإعلان؛ الإدارة تراجع وتطلب استكمالاً أو تعتمد أو ترفض؛ لا نشر تلقائي.
+- Jobs: الإدارة وحدها تعد وتعدل وتنشر وتغلق الإعلان من احتياج معتمد؛ البحث والحفظ للباحث.
+- Applications: التقديم، اللقطات التاريخية للسيرة، الحالات وسجلها وملاحظات إدارة الربيع الداخلية؛ لا وصول لصاحب العمل إلى المرشحين.
 - Moderation: التحقق والبلاغات وإدارة المنصة؛ Audit: سجل حساس؛ Notifications: الأحداث وتفضيلات الإرسال.
 
 ## نموذج البيانات المبدئي
@@ -35,7 +39,11 @@ erDiagram
   USER ||--o| PROFILE : owns
   USER ||--o{ MEMBERSHIP : has
   ORGANIZATION ||--o{ MEMBERSHIP : contains
-  ORGANIZATION ||--o{ JOB : publishes
+  ORGANIZATION ||--o{ STAFFING_REQUEST : submits
+  STAFFING_REQUEST ||--o{ STAFFING_DECISION : records
+  STAFFING_REQUEST ||--o{ JOB : source_for
+  ORGANIZATION ||--o{ JOB : associated_with
+  USER ||--o{ STAFFING_DECISION : admin_actor
   USER ||--o{ APPLICATION : submits
   JOB ||--o{ APPLICATION : receives
   APPLICATION ||--o{ STATUS_HISTORY : records
@@ -44,7 +52,7 @@ erDiagram
   PROFILE ||--o{ DOCUMENT : owns
   USER ||--o{ NOTIFICATION : receives
 ```
-قيود فريدة للتقديم والحفظ لكل مستخدم/وظيفة، مفاتيح أجنبية وفهارس، UTC، بيانات السيرة خاصة، سجل تدقيق. ERD تفصيلي ومخطط هجرات في FND-04.
+قيود فريدة للتقديم والحفظ لكل مستخدم/وظيفة، مفاتيح أجنبية وفهارس، UTC، بيانات السيرة خاصة، سجل تدقيق. FND-04 يثبت النموذج السابق؛ STAFFING_REQUEST وSTAFFING_DECISION وعلاقة الإعلان الجديدة نطاق FND-07 المقترح، وليست جداول منفذة بعد.
 
 ## تسلسل التقديم
 ```mermaid
@@ -67,3 +75,6 @@ sequenceDiagram
 
 ## Security and contracts
 HTTPS; ASP.NET Core Identity; resource authorization on every protected object; tenant scope from membership, not untrusted IDs; web secure cookies/BFF decision and mobile refresh-token rotation; rate limiting; private object storage with upload validation and quarantine. OpenAPI versioned contracts, pagination and ProblemDetails. No production credentials or real CVs in Git.
+
+## قاعدة الصلاحيات المركزية
+راجع [قرار المنتج](centralized-recruitment.md). لا يملك أي صاحب عمل أو عضو شركة صلاحيات نشر أو إدارة المرشحين؛ فرض الصلاحيات في API والتطبيق وليس إخفاء الأزرار فقط.
