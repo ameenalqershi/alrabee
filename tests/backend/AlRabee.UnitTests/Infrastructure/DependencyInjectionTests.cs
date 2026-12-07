@@ -10,7 +10,7 @@ public sealed class DependencyInjectionTests
     public void Registration_resolves_scoped_query_and_singleton_clock()
     {
         var services = new ServiceCollection();
-        services.AddSingleton(new ServiceDescriptor("Test", "1"));
+        services.AddSingleton(new ServiceIdentity("Test", "1"));
         services.AddAlRabeeInfrastructure();
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
         using var first = provider.CreateScope();
@@ -28,7 +28,7 @@ public sealed class DependencyInjectionTests
         var clock = new StubClock();
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(clock);
-        services.AddSingleton(new ServiceDescriptor("Test", "1"));
+        services.AddSingleton(new ServiceIdentity("Test", "1"));
         services.AddAlRabeeInfrastructure().AddAlRabeeInfrastructure();
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();

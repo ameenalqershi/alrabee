@@ -15,7 +15,7 @@ builder.Services.AddOptions<ServiceOptions>()
 builder.Services.AddSingleton(provider =>
 {
     var options = provider.GetRequiredService<IOptions<ServiceOptions>>().Value;
-    return new ServiceDescriptor(options.Name, options.Version);
+    return new ServiceIdentity(options.Name, options.Version);
 });
 builder.Services.AddAlRabeeInfrastructure();
 builder.Services.AddProblemDetails();
