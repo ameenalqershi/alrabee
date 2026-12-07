@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
+using AlRabee.Infrastructure.Persistence.Records.Notifications;
+using AlRabee.Infrastructure.Persistence.Records.Audit;
 
 namespace AlRabee.PersistenceTests;
 
@@ -62,6 +64,57 @@ public sealed class SchemaTests
             db.Documents.Add(new DocumentRecord { Id = Guid.NewGuid(), UserId = candidate, StorageKey = "invalid-size", OriginalName = "x.pdf", ContentType = "application/pdf", SizeBytes = 0, CreatedAt = now });
             await Reject(db, PostgresErrorCodes.CheckViolation);
             Assert.Equal(1, await db.Applications.CountAsync());
+            var application = await db.Applications.AsNoTracking().SingleAsync();
+            db.Profiles.Add(new ProfileRecord { UserId = candidate, Headline = "مهندس", City = "Aden", CreatedAt = now });
+            db.Memberships.Add(new MembershipRecord { OrganizationId = company, UserId = other, Role = "Owner", CreatedAt = now });
+            db.SavedJobs.Add(new SavedJobRecord { UserId = candidate, JobId = job, CreatedAt = now });
+            db.Notifications.Add(new NotificationRecord { Id = Guid.NewGuid(), UserId = candidate, Type = "Application", Body = "Synthetic", CreatedAt = now });
+            db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = other, OrganizationId = company, Action = "Synthetic", TargetId = application.Id, OccurredAt = now });
+            db.StatusHistory.Add(new StatusHistoryRecord { Id = Guid.NewGuid(), ApplicationId = application.Id, ActorUserId = candidate, ToStatus = "Submitted", OccurredAt = now });
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            Assert.Equal("مهندس", (await db.Profiles.SingleAsync()).Headline);
+            Assert.Equal("Owner", (await db.Memberships.SingleAsync()).Role);
+            Assert.Equal(job, (await db.SavedJobs.SingleAsync()).JobId);
+            Assert.Equal(candidate, (await db.Notifications.SingleAsync()).UserId);
+            Assert.Equal(application.Id, (await db.AuditEvents.SingleAsync()).TargetId);
+            Assert.Equal("Submitted", (await db.StatusHistory.SingleAsync()).ToStatus);
+            db.ChangeTracker.Clear();
+
+            db.Profiles.Add(new ProfileRecord { UserId = candidate, CreatedAt = now });
+            await Reject(db, PostgresErrorCodes.UniqueViolation);
+            db.Profiles.Add(new ProfileRecord { UserId = Guid.NewGuid(), CreatedAt = now });
+            await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
+            db.Memberships.Add(new MembershipRecord { OrganizationId = company, UserId = other, Role = "Owner", CreatedAt = now });
+            await Reject(db, PostgresErrorCodes.UniqueViolation);
+            db.Memberships.Add(new MembershipRecord { OrganizationId = company2, UserId = other, Role = "Admin", CreatedAt = now });
+            await Reject(db, PostgresErrorCodes.CheckViolation);
+            db.SavedJobs.Add(new SavedJobRecord { UserId = candidate, JobId = job, CreatedAt = now });
+            await Reject(db, PostgresErrorCodes.UniqueViolation);
+            db.SavedJobs.Add(new SavedJobRecord { UserId = candidate, JobId = Guid.NewGuid(), CreatedAt = now });
+            await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
+            db.Notifications.Add(new NotificationRecord { Id = Guid.NewGuid(), UserId = candidate, Type = "Test", Body = "Synthetic", CreatedAt = now, ReadAt = now.AddMinutes(-1) });
+            await Reject(db, PostgresErrorCodes.CheckViolation);
+            db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = Guid.NewGuid(), Action = "Test", OccurredAt = now });
+            await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
+            db.StatusHistory.Add(new StatusHistoryRecord { Id = Guid.NewGuid(), ApplicationId = application.Id, ActorUserId = candidate, ToStatus = "Invalid", OccurredAt = now });
+            await Reject(db, PostgresErrorCodes.CheckViolation);
+            db.Organizations.Add(new OrganizationRecord { Id = Guid.NewGuid(), Name = "Invalid", Status = "Invalid", CreatedAt = now });
+            await Reject(db, PostgresErrorCodes.CheckViolation);
+            db.Jobs.Add(new JobRecord { Id = Guid.NewGuid(), OrganizationId = company, Title = "Invalid", Description = "Synthetic", City = "Aden", EmploymentType = "FullTime", Status = "Published", CreatedAt = now });
+            await Reject(db, PostgresErrorCodes.CheckViolation);
+            db.Jobs.Add(new JobRecord { Id = Guid.NewGuid(), OrganizationId = company, Title = "Invalid", Description = "Synthetic", City = "Aden", EmploymentType = "FullTime", Status = "Draft", CreatedAt = now, ExpiresAt = now.AddDays(-1) });
+            await Reject(db, PostgresErrorCodes.CheckViolation);
+            db.Users.Add(new UserRecord { Id = Guid.NewGuid(), NormalizedEmail = "lower@example.invalid", DisplayName = "Invalid", CreatedAt = now });
+            await Reject(db, PostgresErrorCodes.CheckViolation);
+            db.Documents.Add(new DocumentRecord { Id = Guid.NewGuid(), UserId = candidate, StorageKey = "test-a", OriginalName = "dup.pdf", ContentType = "application/pdf", SizeBytes = 100, CreatedAt = now });
+            await Reject(db, PostgresErrorCodes.UniqueViolation);
+            var savedDocument = await db.Documents.SingleAsync(x => x.Id == doc);
+            db.Documents.Remove(savedDocument);
+            await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
+            Assert.Equal(1, await db.Applications.CountAsync());
+            Assert.Equal(2, await db.Documents.CountAsync());
+            Assert.Equal(1, await db.StatusHistory.CountAsync());
         }
         finally
         {
