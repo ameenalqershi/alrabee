@@ -1,11 +1,12 @@
 using AlRabee.Infrastructure.Persistence;
-using AlRabee.Infrastructure.Persistence.Migrations;
 using AlRabee.Infrastructure.Persistence.Records.Identity;
 using AlRabee.Infrastructure.Persistence.Records.Organizations;
 using AlRabee.Infrastructure.Persistence.Records.Jobs;
 using AlRabee.Infrastructure.Persistence.Records.Candidates;
 using AlRabee.Infrastructure.Persistence.Records.Applications;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
 namespace AlRabee.PersistenceTests;
@@ -21,9 +22,13 @@ public sealed class SchemaTests
         // Each CI invocation uses a disposable database. Never use production credentials.
         var options = new DbContextOptionsBuilder<AlRabeeDbContext>().UseNpgsql(Connection).Options;
         await using var db = new AlRabeeDbContext(options);
-        // Execute the migration operations explicitly while the immutable EF snapshot is being qualified.
-        var migration = new InitialRecruitment();
-        await db.Database.ExecuteSqlRawAsync(((Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation)migration.UpOperations.Single()).Sql);
+        var migrator = db.GetService<IMigrator>();
+        Assert.False(db.Database.HasPendingModelChanges());
+        Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
+        await migrator.MigrateAsync();
+        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.Equal(11, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
         try
         {
             var now = DateTimeOffset.UtcNow;
@@ -61,12 +66,14 @@ public sealed class SchemaTests
         finally
         {
             db.ChangeTracker.Clear();
-            await db.Database.ExecuteSqlRawAsync(((Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation)migration.DownOperations.Single()).Sql);
+            await migrator.MigrateAsync(Migration.InitialDatabase);
         }
+        Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"Users\"') IS NOT NULL AS \"Value\"").SingleAsync());
-        await db.Database.ExecuteSqlRawAsync(((Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation)migration.UpOperations.Single()).Sql);
+        await migrator.MigrateAsync();
+        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
         Assert.Equal(0, await db.Users.CountAsync());
-        await db.Database.ExecuteSqlRawAsync(((Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation)migration.DownOperations.Single()).Sql);
+        await migrator.MigrateAsync(Migration.InitialDatabase);
     }
 
     private static async Task Reject(AlRabeeDbContext db, string sqlState)
