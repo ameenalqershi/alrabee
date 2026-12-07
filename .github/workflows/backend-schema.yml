@@ -22,6 +22,7 @@ jobs:
         run: |
           set -eu
           dotnet tool restore
+          dotnet restore src/AlRabee.Infrastructure/AlRabee.Infrastructure.csproj
           rm src/AlRabee.Infrastructure/Persistence/Migrations/20261208000000_InitialRecruitment.cs
           dotnet ef migrations add InitialRecruitment --project src/AlRabee.Infrastructure --startup-project src/AlRabee.Infrastructure --context AlRabeeDbContext --output-dir Persistence/Migrations
           for f in src/AlRabee.Infrastructure/Persistence/Migrations/*.cs; do
