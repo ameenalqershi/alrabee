@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../backend/src/AlRabee.Infrastructure/AlRabee.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
