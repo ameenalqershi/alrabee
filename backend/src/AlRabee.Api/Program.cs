@@ -20,7 +20,8 @@ builder.Services.AddSingleton(provider =>
     return new ServiceIdentity(options.Name, options.Version);
 });
 builder.Services.AddAlRabeeInfrastructure();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options =>
+    options.CustomizeProblemDetails = context => ProblemDetailsContract.Apply(context.HttpContext, context.ProblemDetails));
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks()
@@ -39,5 +40,6 @@ app.MapSystemEndpoints();
 app.Run();
 
 public partial class Program { }
+
 
 

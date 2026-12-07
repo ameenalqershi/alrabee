@@ -1,0 +1,98 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "AlRabee API — implemented v1 surface",
+    "version": "1.0.0",
+    "description": "Only implemented public API operations. Planned recruitment operations are not advertised as available."
+  },
+  "paths": {
+    "/api/v1/service": {
+      "get": {
+        "operationId": "GetServiceInfo",
+        "tags": [
+          "System"
+        ],
+        "summary": "Return public service metadata",
+        "responses": {
+          "200": {
+            "description": "Service information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ServiceResponse": {
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "utcTime"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "utcTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ApiProblem": {
+        "type": "object",
+        "required": [
+          "status",
+          "code",
+          "traceId"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}
