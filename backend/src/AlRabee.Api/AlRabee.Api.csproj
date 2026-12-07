@@ -8,6 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <!-- GHSA-v5pm-xwqc-g5wc: explicit patched 2.x dependency. -->
-    <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
+    <PackageReference Include="Microsoft.OpenApi" Version="2.12.2" />
   </ItemGroup>
 </Project>
