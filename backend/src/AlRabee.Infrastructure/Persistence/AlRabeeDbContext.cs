@@ -1,0 +1,44 @@
+using Microsoft.EntityFrameworkCore;
+using AlRabee.Infrastructure.Persistence.Records.Identity;
+using AlRabee.Infrastructure.Persistence.Records.Candidates;
+using AlRabee.Infrastructure.Persistence.Records.Organizations;
+using AlRabee.Infrastructure.Persistence.Records.Jobs;
+using AlRabee.Infrastructure.Persistence.Records.Applications;
+using AlRabee.Infrastructure.Persistence.Records.Notifications;
+using AlRabee.Infrastructure.Persistence.Records.Audit;
+using AlRabee.Infrastructure.Persistence.Configurations;
+
+namespace AlRabee.Infrastructure.Persistence;
+
+public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options) : DbContext(options)
+{
+    public DbSet<UserRecord> Users => Set<UserRecord>();
+    public DbSet<ProfileRecord> Profiles => Set<ProfileRecord>();
+    public DbSet<OrganizationRecord> Organizations => Set<OrganizationRecord>();
+    public DbSet<MembershipRecord> Memberships => Set<MembershipRecord>();
+    public DbSet<JobRecord> Jobs => Set<JobRecord>();
+    public DbSet<DocumentRecord> Documents => Set<DocumentRecord>();
+    public DbSet<ApplicationRecord> Applications => Set<ApplicationRecord>();
+    public DbSet<StatusHistoryRecord> StatusHistory => Set<StatusHistoryRecord>();
+    public DbSet<SavedJobRecord> SavedJobs => Set<SavedJobRecord>();
+    public DbSet<NotificationRecord> Notifications => Set<NotificationRecord>();
+    public DbSet<AuditEventRecord> AuditEvents => Set<AuditEventRecord>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder) => ConfigureModel(modelBuilder);
+
+    internal static void ConfigureModel(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema("recruitment");
+        modelBuilder.ApplyConfiguration(new UserRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new ProfileRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new OrganizationRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new MembershipRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new JobRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new DocumentRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new ApplicationRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new StatusHistoryRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new SavedJobRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new NotificationRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new AuditEventRecordConfiguration());
+    }
+}

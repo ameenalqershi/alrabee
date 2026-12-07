@@ -4,6 +4,7 @@ using AlRabee.Api.Errors;
 using AlRabee.Application.SystemInfo;
 using AlRabee.Infrastructure;
 using AlRabee.Infrastructure.Readiness;
+using AlRabee.Infrastructure.Persistence;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
@@ -25,6 +26,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks()
     .AddCheck("process", () => HealthCheckResult.Healthy(), tags: ["ready"]);
 builder.Services.AddRuntimeDependencies(builder.Configuration);
+builder.Services.AddAlRabeePersistence();
 
 var app = builder.Build();
 app.UseExceptionHandler();
@@ -37,4 +39,5 @@ app.MapSystemEndpoints();
 app.Run();
 
 public partial class Program { }
+
 
