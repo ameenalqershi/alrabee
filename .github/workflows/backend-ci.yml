@@ -4,11 +4,13 @@ on:
     paths:
       - 'backend/**'
       - 'tests/backend/**'
+      - 'contracts/**'
       - '.github/workflows/backend-ci.yml'
   pull_request:
     paths:
       - 'backend/**'
       - 'tests/backend/**'
+      - 'contracts/**'
       - '.github/workflows/backend-ci.yml'
 permissions:
   contents: read
@@ -36,4 +38,5 @@ jobs:
           name: backend-test-results-${{ matrix.os }}
           path: test-results/
           if-no-files-found: warn
+
 

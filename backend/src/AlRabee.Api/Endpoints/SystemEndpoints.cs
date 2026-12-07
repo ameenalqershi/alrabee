@@ -1,4 +1,5 @@
 using AlRabee.Application.SystemInfo;
+using AlRabee.Api.Contracts.V1;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 namespace AlRabee.Api.Endpoints;
@@ -7,7 +8,7 @@ internal static class SystemEndpoints
 {
     public static IEndpointRouteBuilder MapSystemEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/v1/service", (ISystemInfoQuery query) => TypedResults.Ok(query.Execute()))
+        endpoints.MapGet("/api/v1/service", (ISystemInfoQuery query) => TypedResults.Ok(ServiceResponse.From(query.Execute())))
             .WithName("GetServiceInfo")
             .WithTags("System")
             .ProducesProblem(StatusCodes.Status500InternalServerError);
@@ -18,3 +19,4 @@ internal static class SystemEndpoints
         return endpoints;
     }
 }
+
