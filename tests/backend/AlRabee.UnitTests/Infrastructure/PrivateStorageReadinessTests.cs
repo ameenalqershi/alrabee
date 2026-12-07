@@ -47,7 +47,15 @@ public sealed class PrivateStorageReadinessTests : IDisposable
         Assert.Empty(Directory.EnumerateFileSystemEntries(_root));
     }
 
-    private PrivateStorageReadinessCheck Create() => new(Options.Create(new RuntimeDependencyOptions { StorageRoot = _root }));
+    [Fact]
+    public async Task Disabled_storage_is_healthy_without_touching_files()
+    {
+        var check = new PrivateStorageReadinessCheck(Options.Create(new RuntimeDependencyOptions { StorageRoot = _root }));
+        Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(new HealthCheckContext())).Status);
+        Assert.False(Directory.Exists(_root));
+    }
+
+    private PrivateStorageReadinessCheck Create() => new(Options.Create(new RuntimeDependencyOptions { Enabled = true, StorageRoot = _root }));
 
     public void Dispose()
     {

@@ -8,6 +8,8 @@ public sealed class PrivateStorageReadinessCheck(IOptions<RuntimeDependencyOptio
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (!options.Value.Enabled)
+            return HealthCheckResult.Healthy("Storage checks disabled.");
         var root = options.Value.StorageRoot;
         if (!Directory.Exists(root))
             return HealthCheckResult.Unhealthy("Private storage directory unavailable.");
