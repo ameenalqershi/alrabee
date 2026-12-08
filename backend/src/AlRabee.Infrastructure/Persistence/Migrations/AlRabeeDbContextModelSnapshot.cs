@@ -718,6 +718,18 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("City")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("ContactPhone")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -731,6 +743,16 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Status");
@@ -738,6 +760,49 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.ToTable("Organizations", "recruitment", t =>
                         {
                             t.HasCheckConstraint("CK_Organizations_status", "\"Status\" IN ('Pending','Verified','Suspended')");
+
+                            t.HasCheckConstraint("CK_Organizations_version", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Organizations.OrganizationReviewRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FromStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("OrganizationId", "OccurredAt");
+
+                    b.ToTable("OrganizationReviews", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_OrganizationReviews_transition", "(\"FromStatus\" = 'Pending' AND \"ToStatus\" IN ('Verified','Suspended')) OR (\"FromStatus\" = 'Verified' AND \"ToStatus\" IN ('Pending','Suspended')) OR (\"FromStatus\" = 'Suspended' AND \"ToStatus\" = 'Pending')");
                         });
                 });
 
@@ -1065,6 +1130,21 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Organizations.OrganizationReviewRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Organizations.OrganizationRecord", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

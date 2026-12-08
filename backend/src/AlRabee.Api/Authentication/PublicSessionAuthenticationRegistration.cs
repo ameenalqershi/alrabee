@@ -39,6 +39,11 @@ internal static class PublicSessionAuthenticationRegistration
                 .RequireAuthenticatedUser().RequireClaim("identity_scope", "public").RequireRole("Candidate"))
             .AddPolicy("CandidateWeb", policy => policy.AddAuthenticationSchemes(PublicSessionAuthentication.WebScheme)
                 .RequireAuthenticatedUser().RequireClaim("identity_scope", "public").RequireRole("Candidate"));
+        services.AddAuthorizationBuilder()
+            .AddPolicy("EmployerBearer", policy => policy.AddAuthenticationSchemes(PublicSessionAuthentication.SchemeName)
+                .RequireAuthenticatedUser().RequireClaim("identity_scope", "public").RequireRole("Employer"))
+            .AddPolicy("EmployerWeb", policy => policy.AddAuthenticationSchemes(PublicSessionAuthentication.WebScheme)
+                .RequireAuthenticatedUser().RequireClaim("identity_scope", "public").RequireRole("Employer"));
         return services;
     }
 

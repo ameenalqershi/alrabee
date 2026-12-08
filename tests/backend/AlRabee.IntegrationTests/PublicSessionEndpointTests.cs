@@ -6,6 +6,8 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using AlRabee.Application.Identity;
 using AlRabee.Application.Candidates;
+using AlRabee.Application.Organizations;
+using AlRabee.Domain.Organizations;
 using AlRabee.Domain.Candidates;
 using AlRabee.Application.Identity.Sessions;
 using AlRabee.Application.Identity.Recovery;
@@ -671,6 +673,115 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         {
             Owner = ownerId;
             return Task.FromResult(CvWriteOutcome.Saved);
+        }
+    }
+
+    [Fact]
+    public async Task Employer_organization_routes_use_owner_claim_and_deny_self_verification()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Employer" };
+        var organizations = new OrganizationStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IOrganizations>();
+            services.AddSingleton<IOrganizations>(organizations);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        const string endpoint = "/api/v1/employer/organizations";
+        using var anonymous = await client.GetAsync(endpoint);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var body = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = body.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());
+        var payload = new { name = "شركة اختبار", contactEmail = "office@example.invalid", contactPhone = "+967777123456", city = "عدن",
+            website = "https://example.invalid", status = "Verified", ownerId = Guid.NewGuid() };
+        using var created = await client.PostAsJsonAsync(endpoint, payload);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(owner, organizations.Owner);
+        using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        Assert.Equal("Pending", json.RootElement.GetProperty("status").GetString());
+        using var list = await client.GetAsync(endpoint + "?ownerId=" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Equal(owner, organizations.Owner);
+        using var foreign = await client.PutAsJsonAsync(endpoint + "/" + Guid.NewGuid(), new
+        { version = 1, name = "Test", contactEmail = "office@example.invalid", contactPhone = "+967777123456", city = "Aden" });
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using var verify = await client.PostAsJsonAsync("/api/v1/staff/organizations/" + organizations.Id + "/review",
+            new { version = 1, status = "Verified", reason = "self approval" });
+        Assert.Equal(HttpStatusCode.Unauthorized, verify.StatusCode);
+        Assert.Equal(0, organizations.ReviewCalls);
+        sessions.Kind = "Candidate";
+        using var candidate = await client.GetAsync(endpoint);
+        Assert.Equal(HttpStatusCode.Forbidden, candidate.StatusCode);
+    }
+
+    [Fact]
+    public async Task Employer_web_organization_mutation_requires_csrf_and_exact_origin()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Employer" };
+        var organizations = new OrganizationStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IOrganizations>();
+            services.AddSingleton<IOrganizations>(organizations);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
+        const string web = "/api/v1/web/sessions";
+        const string endpoint = "/api/v1/web/employer/organizations";
+        async Task Csrf()
+        {
+            using var response = await client.GetAsync(web + "/csrf");
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+            client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", body.RootElement.GetProperty("requestToken").GetString());
+        }
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        await Csrf();
+        using var login = await client.PostAsJsonAsync(web + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var payload = new { name = "Test", contactEmail = "office@example.invalid", contactPhone = "+967777123456", city = "Aden" };
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        using var missing = await client.PostAsJsonAsync(endpoint, payload);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        await Csrf();
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://foreign.example.invalid");
+        using var foreign = await client.PostAsJsonAsync(endpoint, payload);
+        Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
+        Assert.Equal(Guid.Empty, organizations.Owner);
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        using var allowed = await client.PostAsJsonAsync(endpoint, payload);
+        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+        using var bearer = await client.GetAsync("/api/v1/employer/organizations");
+        Assert.Equal(HttpStatusCode.Unauthorized, bearer.StatusCode);
+    }
+
+    private sealed class OrganizationStub : IOrganizations
+    {
+        public Guid Owner { get; private set; }
+        public Guid Id { get; } = Guid.NewGuid();
+        public int ReviewCalls { get; private set; }
+        public Task<IReadOnlyList<OrganizationSnapshot>?> ListOwnedAsync(Guid owner, CancellationToken ct)
+        {
+            Owner = owner;
+            return Task.FromResult<IReadOnlyList<OrganizationSnapshot>?>([]);
+        }
+        public Task<OrganizationResult> CreateAsync(Guid owner, OrganizationDetails details, CancellationToken ct)
+        {
+            Owner = owner;
+            return Task.FromResult(new OrganizationResult(OrganizationOutcome.Saved,
+                new OrganizationSnapshot(Id, details.Name, "Pending", 1, details.Email, details.Phone, details.City, details.Website, DateTimeOffset.UtcNow)));
+        }
+        public Task<OrganizationResult> UpdateAsync(Guid owner, Guid id, long version, OrganizationDetails details, CancellationToken ct) =>
+            Task.FromResult(new OrganizationResult(OrganizationOutcome.NotFound));
+        public Task<IReadOnlyList<OrganizationSnapshot>?> ListForReviewAsync(Guid actor, Guid session, Guid? after, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<OrganizationSnapshot>?>([]);
+        public Task<OrganizationResult> ReviewAsync(Guid actor, Guid session, Guid id, long version, string status, string reason, CancellationToken ct)
+        {
+            ReviewCalls++;
+            return Task.FromResult(new OrganizationResult(OrganizationOutcome.Forbidden));
         }
     }
 

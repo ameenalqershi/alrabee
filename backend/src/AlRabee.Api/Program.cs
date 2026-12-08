@@ -7,6 +7,7 @@ using AlRabee.Application.SystemInfo;
 using AlRabee.Infrastructure;
 using AlRabee.Infrastructure.Authorization;
 using AlRabee.Infrastructure.Candidates;
+using AlRabee.Infrastructure.Organizations;
 using AlRabee.Infrastructure.Identity;
 using AlRabee.Infrastructure.Readiness;
 using AlRabee.Infrastructure.Persistence;
@@ -36,6 +37,7 @@ builder.Services.AddRuntimeDependencies(builder.Configuration);
 builder.Services.AddAlRabeePersistence();
 builder.Services.AddCentralAuthorization();
 builder.Services.AddCandidateProfiles();
+builder.Services.AddOrganizations();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
 builder.Services.AddPublicSessions();
@@ -81,6 +83,7 @@ app.MapStaffPermissionEndpoints();
 app.MapStaffWebSessionEndpoints();
 app.MapCandidateProfileEndpoints();
 app.MapCandidateCvEndpoints();
+app.MapOrganizationEndpoints();
 app.Run();
 
 public partial class Program { }

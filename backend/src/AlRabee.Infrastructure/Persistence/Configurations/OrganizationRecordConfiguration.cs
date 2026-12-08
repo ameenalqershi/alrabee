@@ -16,9 +16,15 @@ internal sealed class OrganizationRecordConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("Organizations", table =>
         {
+            table.HasCheckConstraint("CK_Organizations_version", "\"Version\" > 0");
             table.HasCheckConstraint("CK_Organizations_status", "\"Status\" IN ('Pending','Verified','Suspended')");
         });
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Version).HasDefaultValue(1L).IsConcurrencyToken();
+        builder.Property(x => x.ContactEmail).HasMaxLength(254);
+        builder.Property(x => x.ContactPhone).HasMaxLength(16);
+        builder.Property(x => x.City).HasMaxLength(120);
+        builder.Property(x => x.Website).HasMaxLength(500);
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Status).HasMaxLength(24).IsRequired();
