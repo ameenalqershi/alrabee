@@ -1,17 +1,23 @@
-# Versioned API handoff — FND-05
+# Versioned API handoff — ALRABEE v1
 
-The canonical currently implemented public API is `openapi/v1.json`. The live development OpenAPI is served at `/openapi/v1.json`; CI compares public service route/operation and response shape with the published contract. Implemented operations: GET /api/v1/service and POST /api/v1/accounts/{register,confirm-email,resend-verification}. Account routes are disabled until SMTP is explicitly configured. Health routes remain operational endpoints; job/application APIs remain future work.
+The canonical implemented transport contract is [openapi/v1.json](openapi/v1.json): 164 paths, 192 method/path operations, 99 component schemas at the QA-07 baseline. Live development OpenAPI is served at /openapi/v1.json. CI compares the method, path and operation ID, and tests authentication metadata against the published security schemes. This is a transport contract, not proof of visual acceptance or all business journeys.
 
-- DTOs are explicit; no EF persistence records are serialized.
-- JSON properties use camelCase, IDs UUID strings, timestamps ISO 8601 UTC. No secrets in responses or fixtures.
-- Errors use RFC 9457 ProblemDetails and stable code + traceId extensions. Do not display internal exception text.
-- Pagination: page starts at 1, default 20, maximum page size 100, maximum page 100000, response items/page/pageSize/totalCount/totalPages/hasNextPage. Future list queries must use a deterministic sort with unique tie-breaker; database counting/filtering belongs to feature tasks.
-- Optional text filter trims whitespace, supports Arabic, max 200 characters and rejects controls. Parameterized database queries required; no dynamic SQL concatenation.
-- Idempotency key syntax is 1–128 ASCII letters/digits/dot/underscore/hyphen/tilde; preserve case. Future mutation handlers must scope by authenticated actor and operation, persist key and request fingerprint atomically, replay identical requests and reject conflicting reuse. This task validates syntax only; no persisted replay yet.
-- Fixtures under fixtures/v1 are synthetic. paged-jobs.example.json illustrates the envelope, not an advertised route.
-- Client generation: run `bash contracts/generate-clients.sh` on a Docker-capable host. CI validates the schema and generates TypeScript Fetch and Dart clients as artifacts; no code is written in apps/ or design/. These are transport bindings only, not UI implementations. Generated clients must be integrated and compiled by the owning agent when real feature routes are added.
-- Add routes and compatible schema updates in the relevant backend feature PR; breaking changes require a new API version and review.
+## Client generation
+Run `bash contracts/generate-clients.sh` on a Docker-capable host. The API contract generation workflow validates OpenAPI and builds TypeScript Fetch and Dart bindings, publishing artifacts. Use the exact revision of the API contract deployed to the target environment. The UI owners integrate the generated clients; the backend agent does not change UI code. Do not manually invent routes or DTO properties.
 
+## Integration rules
+- JSON camelCase, UUID identifiers, ISO 8601 date-time; explicit DTOs, not persistence entities. Display Arabic date/time appropriately; interview input carries its actual local offset and IANA zone, e.g. Asia/Aden.
+- Four distinct security schemes: publicBearer, webCookie, staffBearer, staffCookie. Public bearer identities do not acquire staff rights. Staff MFA and current permission checks apply independently of UI visibility.
+- Browser clients use their own cookie-session endpoints, credentials included, exact configured HTTPS Origin, and X-CSRF-TOKEN for mutations. Obtain a new antiforgery token after an identity change. Never copy bearer credentials into localStorage as a substitute.
+- Pagination is endpoint-specific: public jobs use beforePublishedAt and beforeId; other bounded keyset lists have their own cursors. Preserve filters and cursor fields. Do not implement offset/totalCount pagination unless the specific endpoint advertises it.
+- Idempotency is endpoint-specific: staffing submission requires Idempotency-Key; application submission replays identical consent/CV/letter; messages and interview invitations use client-generated IDs. Preserve original inputs on retry. Revision conflicts require refetching state, not silently forcing a write.
+- Errors use ProblemDetails; use status and documented extensions. 401 requires authentication, 403 indicates denied access, 404 may intentionally conceal inaccessible resources, 409 requires reconciliation, 429 indicates throttling, 503 unavailable dependency. Never display internal exception details.
+- CV upload uses raw application/pdf, X-File-Name and size limits, not multipart unless the contract says so. Do not treat quarantined files as ready. Private ticket redemption is POST; never place tickets in query strings or log them. Consent is explicit and not preselected.
+- Account registration and session features require deployment configuration; workers and external integrations are opt-in. No production endpoint is implied.
+- Fixture files under fixtures/v1 are synthetic; legacy paged-jobs.example.json illustrates a historic envelope, not the current jobs response.
+- Add compatible route/schema changes in backend feature PRs; breaking changes require version/review. See [UI integration guide](../docs/ui-api-integration.md) and the [product decision](../docs/centralized-recruitment.md).
 
-## Centralized recruitment rule
-Future employer routes concern own staffing requests only. Admin mutation routes and applicant/CV routes must enforce explicit platform staff permissions. The proposed route groups and negative authorization acceptance cases are in `../docs/centralized-recruitment.md`. The account endpoints do not grant platform staff roles.
+## Centralized recruitment
+Employer: own organization and staffing requests, clarification/cancellation, messages, dashboard limited to staffing. No employer publishing, candidate list, CV, evaluation, interview administration or employment decision.
+Candidate: public jobs, own profile/CVs/saved jobs, application submission, own application and history by ID, own interview response and notifications.
+Staff: /api/v1/staff/ for bearer and /api/v1/staff/web/ for cookie-based operations; access depends on current grants. No /api/v1/admin alias.

@@ -29,3 +29,6 @@ Approved concept: Charcoal/Orange, Tajawal, Arabic RTL. Desktop 1440×1024, mobi
 Employer R01–R10: own requests, submit, details, clarify, confirmation, cancellation request, administration messages, contact details, notifications, registration. No direct job publication or applicant management. Admin A26–A39: request queue, details, decision, draft, publish, edit, close, applicants, applicant detail, decision, interview, messages, cancellation queue/decision. See [product decision](centralized-recruitment.md).
 
 Owner acceptance, complete visual review and prototype wiring remain pending. UI agent extracts actual spacing, typography and assets, sets baselines with synthetic fixtures and submits visual diff reports per screen. Backend agent must not implement UI.
+
+## Current API integration
+Use [ui-api-integration.md](ui-api-integration.md) and the versioned OpenAPI. The owner must review the open candidate application-list gap; no UI acceptance is implied.
