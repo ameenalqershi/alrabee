@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
+using Testcontainers.PostgreSql;
+using System.Security.Cryptography;
 using AlRabee.Infrastructure.Persistence.Records.Staffing;
 using AlRabee.Infrastructure.Persistence.Records.Notifications;
 using AlRabee.Infrastructure.Persistence.Records.Audit;
@@ -16,14 +18,35 @@ namespace AlRabee.PersistenceTests;
 
 public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
 {
-    private static string Connection => Environment.GetEnvironmentVariable("ALRABEE_SCHEMA_TEST_CONNECTION")
-        ?? throw new InvalidOperationException("Run the dedicated isolated PostgreSQL CI workflow.");
-
     [Fact]
     public async Task Migration_roundtrip_and_relational_constraints()
     {
-        // Each CI invocation uses a disposable database. Never use production credentials.
-        var options = new DbContextOptionsBuilder<AlRabeeDbContext>().UseNpgsql(Connection).Options;
+        // Each invocation uses a disposable database. Never use production credentials.
+        var containerMode = Environment.GetEnvironmentVariable("ALRABEE_TESTCONTAINERS");
+        var connection = Environment.GetEnvironmentVariable("ALRABEE_SCHEMA_TEST_CONNECTION");
+        if (containerMode is not (null or "1"))
+            throw new InvalidOperationException("ALRABEE_TESTCONTAINERS must be unset or 1.");
+        if (containerMode == "1" && connection is not null)
+            throw new InvalidOperationException("Do not combine Testcontainers with an external database connection.");
+        if (containerMode == "1" && Environment.GetEnvironmentVariable("ALRABEE_SYNTHETIC_BACKUP_DRILL") is not null)
+            throw new InvalidOperationException("The separate Docker backup drill owns its database.");
+        await using var container = containerMode == "1"
+            ? new PostgreSqlBuilder("postgres:17")
+                .WithDatabase("alrabee_test")
+                .WithUsername("postgres")
+                .WithPassword(Convert.ToHexString(RandomNumberGenerator.GetBytes(24)))
+                .WithEnvironment("POSTGRES_INITDB_ARGS", "--locale=C.UTF-8 --encoding=UTF8")
+                .WithCleanUp(true)
+                .Build()
+            : null;
+        if (container is not null)
+        {
+            using var startTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+            await container.StartAsync(startTimeout.Token);
+            connection = container.GetConnectionString();
+        }
+        var options = new DbContextOptionsBuilder<AlRabeeDbContext>().UseNpgsql(connection ??
+            throw new InvalidOperationException("Run the dedicated isolated PostgreSQL CI workflow.")).Options;
         await using var db = new AlRabeeDbContext(options);
         var migrator = db.GetService<IMigrator>();
         Assert.False(db.Database.HasPendingModelChanges());
@@ -166,6 +189,8 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
             await db.SaveChangesAsync();
         }
         else await migrator.MigrateAsync(Migration.InitialDatabase);
+        if (container is not null)
+            output.WriteLine("QA02_TESTCONTAINERS passed: actual PostgreSQL 17 container, full migration and relational regression suite.");
     }
 
     private static async Task VerifyUpgradePreservesLegacyJob(AlRabeeDbContext db, IMigrator migrator)

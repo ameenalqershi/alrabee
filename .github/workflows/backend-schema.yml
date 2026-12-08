@@ -23,6 +23,18 @@ jobs:
       - run: bash infra/production/backup-crypto-smoke.sh
       - run: bash infra/production/backup-set-smoke.sh
       - run: bash infra/database-schema-smoke.sh --backup-drill
+      - name: Full persistence suite using Testcontainers
+        env:
+          ALRABEE_TESTCONTAINERS: '1'
+        run: |
+          dotnet test tests/backend/AlRabee.PersistenceTests/AlRabee.PersistenceTests.csproj -c Release --logger 'trx;LogFileName=testcontainers.trx' --results-directory test-results/testcontainers
+          grep -q 'QA02_TESTCONTAINERS passed' test-results/testcontainers/testcontainers.trx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testcontainers-evidence
+          path: test-results/testcontainers/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
