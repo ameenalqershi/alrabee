@@ -9,6 +9,7 @@ cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   if [[ -n "$backup_root" ]]; then
     gpgconf --homedir "$backup_root/recovery" --kill all >/dev/null 2>&1 || true
+    gpgconf --homedir "$backup_root/signer" --kill all >/dev/null 2>&1 || true
     rm -rf -- "$backup_root"
   fi
 }
@@ -34,14 +35,25 @@ if [[ "${1:-}" == "--backup-drill" ]]; then
   # Only this script's newly created disposable container is addressed.
   umask 077
   backup_root=$(mktemp -d)
-  mkdir -m 700 "$backup_root/recovery"
+  mkdir -m 700 "$backup_root"/{recovery,signer,set,staging}
   # Ephemeral, unprotected private key is ONLY for this disposable synthetic drill.
   gpg --no-options --homedir "$backup_root/recovery" --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Synthetic QA only <backup@example.invalid>' rsa2048 encr 1d
   fingerprint=$(gpg --no-options --homedir "$backup_root/recovery" --batch --with-colons --list-keys | awk -F: '$1=="fpr"{print $10;exit}')
   gpg --no-options --homedir "$backup_root/recovery" --batch --export "$fingerprint" > "$backup_root/public.gpg"
+  # Separate signing identity: only synthetic test key, not the decryption recipient.
+  gpg --no-options --homedir "$backup_root/signer" --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Synthetic backup signer <signer@example.invalid>' rsa2048 sign 1d
+  signer=$(gpg --no-options --homedir "$backup_root/signer" --batch --with-colons --list-keys | awk -F: '$1=="fpr"{print $10;exit}')
+  gpg --no-options --homedir "$backup_root/signer" --batch --export "$signer" > "$backup_root/signer.pub"
+  setid=7ddac34b-f551-4cdf-bda9-899731506000
+  # Seal both objects before signing the closed set. The synthetic fixture is quiescent.
   docker exec "$container" pg_dump -U postgres -d alrabee_test -Fc --no-owner --no-privileges |
-    bash ../infra/production/seal-backup.sh "$backup_root/public.gpg" "$fingerprint" "$backup_root/database.gpg"
-  bash ../infra/production/open-backup.sh "$backup_root/recovery" "$backup_root/database.gpg" "$backup_root/database.dump"
+    bash ../infra/production/seal-backup.sh "$backup_root/public.gpg" "$fingerprint" "$backup_root/set/database.gpg"
+  docker exec "$container" sh -ceu 'mkdir -m 700 /tmp/synthetic-storage /tmp/restored-storage; printf "%s" "%PDF-1.7 synthetic backup marker" > /tmp/synthetic-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf'
+  docker exec "$container" tar -cf - -C /tmp/synthetic-storage . |
+    bash ../infra/production/seal-backup.sh "$backup_root/public.gpg" "$fingerprint" "$backup_root/set/storage.gpg"
+  python3 ../infra/production/backup-set.py sign "$backup_root/set" "$backup_root/signer" "$signer" "$setid" 24
+  verified=$(python3 ../infra/production/backup-set.py verify "$backup_root/set" "$backup_root/signer.pub" "$signer" "$setid" 24 "$backup_root/staging")
+  bash ../infra/production/open-backup.sh "$backup_root/recovery" "$verified/database.gpg" "$backup_root/database.dump"
   docker cp "$backup_root/database.dump" "$container:/tmp/alrabee-synthetic.dump"
   rm -f -- "$backup_root/database.dump"
   docker exec "$container" createdb -U postgres alrabee_restore
@@ -66,10 +78,7 @@ DO $$ BEGIN
 END $$;
 SQL
   # Synthetic private file backup/restore; compare bytes against restored metadata, never real CVs.
-  docker exec "$container" sh -ceu 'mkdir -m 700 /tmp/synthetic-storage /tmp/restored-storage; printf "%s" "%PDF-1.7 synthetic backup marker" > /tmp/synthetic-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf'
-  docker exec "$container" tar -cf - -C /tmp/synthetic-storage . |
-    bash ../infra/production/seal-backup.sh "$backup_root/public.gpg" "$fingerprint" "$backup_root/storage.gpg"
-  bash ../infra/production/open-backup.sh "$backup_root/recovery" "$backup_root/storage.gpg" "$backup_root/storage.tar"
+  bash ../infra/production/open-backup.sh "$backup_root/recovery" "$verified/storage.gpg" "$backup_root/storage.tar"
   docker cp "$backup_root/storage.tar" "$container:/tmp/synthetic-storage.tar"
   rm -f -- "$backup_root/storage.tar"
   docker exec "$container" tar -xf /tmp/synthetic-storage.tar -C /tmp/restored-storage
@@ -79,5 +88,6 @@ SQL
 )"
   actual="$(docker exec "$container" sha256sum /tmp/restored-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf | cut -d' ' -f1 | tr '[:lower:]' '[:upper:]')"
   test "$expected" = "$actual"
+  echo "QA06_SIGNED_RESTORE passed: pinned manifest verified before decryption and restore."
   echo "Synthetic encrypted database/file backup/restore passed: 24 migrations, 38 tables, marker, audit guard, CV digest."
 fi
