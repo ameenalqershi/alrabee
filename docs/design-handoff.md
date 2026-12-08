@@ -31,4 +31,4 @@ Employer R01–R10: own requests, submit, details, clarify, confirmation, cancel
 Owner acceptance, complete visual review and prototype wiring remain pending. UI agent extracts actual spacing, typography and assets, sets baselines with synthetic fixtures and submits visual diff reports per screen. Backend agent must not implement UI.
 
 ## Current API integration
-Use [ui-api-integration.md](ui-api-integration.md) and the versioned OpenAPI. The owner must review the open candidate application-list gap; no UI acceptance is implied.
+Use [ui-api-integration.md](ui-api-integration.md) and the versioned OpenAPI. BE-20 supplies the candidate application list; UI integration and acceptance are still required.

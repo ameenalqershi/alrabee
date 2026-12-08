@@ -5,6 +5,8 @@ public enum ApplicationCommand { BeginReview = 1, MarkInterview, Accept, Reject,
 /// <summary>Only explicit transitions are allowed; terminal states cannot be reopened.</summary>
 public static class ApplicationLifecycle
 {
+    public static bool IsStatus(string? status) => status is "Submitted" or "Review" or "Interview" or "Accepted" or "Rejected" or "Withdrawn";
+
     public static string? Next(string status, ApplicationCommand command, bool candidate)
     {
         if (candidate)

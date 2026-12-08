@@ -794,6 +794,17 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
         var owner = identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        const string listPath = "/api/v1/candidate/applications";
+        using var list = await client.GetAsync(listPath + "?status=Review&limit=1");
+        Assert.Equal(HttpStatusCode.OK,list.StatusCode);
+        Assert.True(list.Headers.CacheControl!.NoStore);
+        Assert.Equal(owner,lifecycle.Actor);
+        using var listJson=JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        Assert.Empty(listJson.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null,listJson.RootElement.GetProperty("next").ValueKind);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(listPath+"?limit=51")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(listPath+"?status=Wrong")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(listPath+"?beforeId="+Guid.NewGuid())).StatusCode);
         using var history = await client.GetAsync(path + "/history");
         Assert.Equal(HttpStatusCode.OK, history.StatusCode);
         Assert.True(history.Headers.CacheControl!.NoStore);
@@ -807,6 +818,7 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         lifecycle.Outcome = LifecycleOutcome.Conflict;
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(path + "/withdraw", new { revision = 0 })).StatusCode);
         sessions.Kind = "Employer";
+        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(listPath)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(path + "/withdraw", new { revision = 0 })).StatusCode);
     }
@@ -1083,6 +1095,8 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         public Guid Actor { get; private set; }
         public ApplicationCommand Command { get; private set; }
         public LifecycleOutcome Outcome { get; set; } = LifecycleOutcome.Saved;
+        public Task<CandidateApplicationPage?> ListCandidateAsync(Guid actor, Guid session, string? status, DateTimeOffset? beforeCreatedAt, Guid? beforeId, int limit, CancellationToken ct)
+        { Actor=actor; return Task.FromResult<CandidateApplicationPage?>(new([],null)); }
         public Task<LifecycleResult> ChangeAsync(Guid actor, Guid session, Guid id, long revision, ApplicationCommand command, string? reason, bool candidate, CancellationToken ct)
         { Actor = actor; Command = command; Writes++; return ReadAsync(actor, session, id, candidate, ct); }
         public Task<LifecycleResult> ReadAsync(Guid actor, Guid session, Guid id, bool candidate, CancellationToken ct) =>
