@@ -13,10 +13,16 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+ready=false
+# Do not mistake the socket-only initdb server for the final TCP server.
 for ((i=0; i<60; i++)); do
-  if docker exec "$container" pg_isready -U postgres -d alrabee_test >/dev/null 2>&1; then break; fi
+  if docker exec "$container" pg_isready -h 127.0.0.1 -p 5432 -U postgres -d alrabee_test >/dev/null 2>&1; then ready=true; break; fi
   sleep 1
 done
+if [[ "$ready" != true ]]; then
+  echo "PostgreSQL final TCP listener did not become ready" >&2
+  exit 1
+fi
 port="$(docker port "$container" 5432/tcp | head -n1 | cut -d: -f2)"
 export ALRABEE_SCHEMA_TEST_CONNECTION="Host=127.0.0.1;Port=$port;Database=alrabee_test;Username=postgres;Password=$password"
 if [[ "${1:-}" == "--backup-drill" ]]; then export ALRABEE_SYNTHETIC_BACKUP_DRILL=1; else unset ALRABEE_SYNTHETIC_BACKUP_DRILL; fi
