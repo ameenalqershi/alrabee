@@ -34,3 +34,5 @@ Use current-revision CI links, TRX and coverage artifact; evidence is not inferr
 4. Configure verified SMTP, ClamAV, distributed credential protection, session maintenance, web origins and MFA provisioning. Ensure readiness fails for unavailable database/storage or pending schema, liveness remains process-only. Enable notification/expiry/retention workers only after policy and staging checks; retention remains opt-in.
 5. Restore DB, matching private files and keys into isolated staging; verify migration count, referential constraints, CV digest, key decryptability, audit guard, worker recovery and explicit RPO/RTO. Monitor errors, latency, queue backlog and failed deliveries using approved OTLP collector.
 6. Run complete authenticated HTTP workflow, UI/contract acceptance, DAST, production-like load/soak and independent reviewer sign-off. Document approved retention, employer shared-text policy, data subject support and consent. Owner approves launch; no release without verified gates.
+
+Additional QA-05 mixed-write regression: [submission-load-qualification.md](submission-load-qualification.md).
