@@ -29,7 +29,7 @@ public sealed class SchemaTests
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         await VerifyUpgradePreservesLegacyJob(db, migrator);
-        Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(8, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.Equal(22, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
         try
@@ -132,7 +132,7 @@ public sealed class SchemaTests
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"Users\"') IS NOT NULL AS \"Value\"").SingleAsync());
         await migrator.MigrateAsync();
-        Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(8, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(0, await db.Users.CountAsync());
         Assert.Equal(0, await db.StaffingRequests.CountAsync());
         await migrator.MigrateAsync(Migration.InitialDatabase);

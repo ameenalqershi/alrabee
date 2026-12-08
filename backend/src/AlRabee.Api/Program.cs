@@ -6,6 +6,7 @@ using AlRabee.Api.Errors;
 using AlRabee.Application.SystemInfo;
 using AlRabee.Infrastructure;
 using AlRabee.Infrastructure.Authorization;
+using AlRabee.Infrastructure.Candidates;
 using AlRabee.Infrastructure.Identity;
 using AlRabee.Infrastructure.Readiness;
 using AlRabee.Infrastructure.Persistence;
@@ -34,6 +35,7 @@ builder.Services.AddHealthChecks()
 builder.Services.AddRuntimeDependencies(builder.Configuration);
 builder.Services.AddAlRabeePersistence();
 builder.Services.AddCentralAuthorization();
+builder.Services.AddCandidateProfiles();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
 builder.Services.AddPublicSessions();

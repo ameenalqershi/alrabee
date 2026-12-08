@@ -14,8 +14,10 @@ internal sealed class ProfileRecordConfiguration : IEntityTypeConfiguration<Prof
 {
     public void Configure(EntityTypeBuilder<ProfileRecord> builder)
     {
-        builder.ToTable("Profiles");
+        builder.ToTable("Profiles", t => t.HasCheckConstraint("CK_Profiles_version", "\"Version\" > 0"));
         builder.HasKey(x => x.UserId);
+        builder.Property(x => x.Version).HasDefaultValue(1L).IsConcurrencyToken();
+        builder.Property(x => x.DetailsJson).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb").IsRequired();
         builder.Property(x => x.UserId).ValueGeneratedNever();
         builder.Property(x => x.Headline).HasMaxLength(160);
         builder.Property(x => x.Summary).HasMaxLength(4000);
