@@ -15,6 +15,8 @@ public static class PublicSessionDependencyInjection
         services.AddScoped<IPasswordRecoveryStore, EfPasswordRecoveryStore>();
         services.AddScoped<IPasswordRecoverySender, SmtpVerificationEmailSender>();
         services.AddScoped<PasswordRecoveryService>();
+        services.AddScoped<ISessionManagement, EfSessionManagement>();
+        services.AddScoped<SessionRetentionService>();
         return services;
     }
 }

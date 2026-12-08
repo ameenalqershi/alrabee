@@ -53,6 +53,7 @@ app.MapSystemEndpoints();
 app.MapRegistrationEndpoints();
 app.MapPublicSessionEndpoints();
 app.MapPasswordRecoveryEndpoints();
+app.MapSessionManagementEndpoints();
 app.Run();
 
 public partial class Program { }
