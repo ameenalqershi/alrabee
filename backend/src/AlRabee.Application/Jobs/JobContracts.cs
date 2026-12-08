@@ -5,7 +5,7 @@ namespace AlRabee.Application.Jobs;
 public sealed record JobSnapshot(Guid Id, Guid OrganizationId, Guid StaffingRequestId, string Title, string Description,
     string City, string EmploymentType, string Status, long Revision, DateTimeOffset CreatedAt, DateTimeOffset? PublishedAt,
     DateTimeOffset? ExpiresAt, Guid CreatedByAdminId, Guid? PublishedByAdminId, string? Category = null, int? MinimumExperienceYears = null);
-public sealed record JobHistoryItem(long Revision, Guid ActorUserId, string Action, string? FromStatus, string ToStatus, string Reason, DateTimeOffset OccurredAt);
+public sealed record JobHistoryItem(long Revision, Guid? ActorUserId, string Action, string? FromStatus, string ToStatus, string Reason, DateTimeOffset OccurredAt);
 public enum JobOutcome { Saved, Forbidden, NotFound, Conflict, Invalid }
 public sealed record JobResult(JobOutcome Outcome, JobSnapshot? Job = null);
 

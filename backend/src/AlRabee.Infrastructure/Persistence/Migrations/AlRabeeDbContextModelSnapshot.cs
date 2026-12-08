@@ -284,7 +284,16 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ActorUserId");
 
+                    b.HasIndex("OccurredAt", "Id")
+                        .IsDescending();
+
                     b.HasIndex("OrganizationId", "OccurredAt");
+
+                    b.HasIndex("Action", "OccurredAt", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.HasIndex("TargetId", "OccurredAt", "Id")
+                        .IsDescending(false, true, true);
 
                     b.ToTable("AuditEvents", "recruitment");
                 });
@@ -743,7 +752,7 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
-                    b.Property<Guid>("ActorUserId")
+                    b.Property<Guid?>("ActorUserId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("FromStatus")
@@ -769,6 +778,8 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
 
                     b.ToTable("JobHistory", "recruitment", t =>
                         {
+                            t.HasCheckConstraint("CK_JobHistory_actor", "(\"ActorUserId\" IS NULL) = (\"Action\" = 'Expire')");
+
                             t.HasCheckConstraint("CK_JobHistory_reason", "length(btrim(\"Reason\")) > 0");
 
                             t.HasCheckConstraint("CK_JobHistory_revision", "\"Revision\" >= 0");
@@ -869,6 +880,9 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchText"), "gin");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("SearchText"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("ExpiresAt", "Id")
+                        .HasFilter("\"Status\" = 'Published' AND \"CreatedByAdminId\" IS NOT NULL");
 
                     b.HasIndex("OrganizationId", "Status");
 
@@ -1088,6 +1102,37 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.ToTable("Notifications", "recruitment", t =>
                         {
                             t.HasCheckConstraint("CK_Notifications_read", "\"ReadAt\" IS NULL OR \"ReadAt\" >= \"CreatedAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Operations.WorkerLeaseRecord", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("ConsecutiveFailures")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("LastSuccess")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("RetryAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("Token")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("WorkerLeases", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkerLeases_failures", "\"ConsecutiveFailures\" BETWEEN 0 AND 10");
+
+                            t.HasCheckConstraint("CK_WorkerLeases_token", "(\"Token\" IS NULL) = (\"LeaseUntil\" IS NULL)");
                         });
                 });
 
@@ -1639,8 +1684,7 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
                         .WithMany()
                         .HasForeignKey("ActorUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Jobs.JobRecord", null)
                         .WithMany()

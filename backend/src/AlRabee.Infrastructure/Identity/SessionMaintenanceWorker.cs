@@ -15,15 +15,20 @@ internal sealed class SessionMaintenanceWorker(IServiceScopeFactory scopes, IOpt
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(options.Value.IntervalMinutes), clock);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
+            var started=System.Diagnostics.Stopwatch.GetTimestamp();
+            using var activity=AlRabee.Infrastructure.Operations.OperationsTelemetry.Activities.StartActivity("worker.session-retention");
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<SessionRetentionService>()
+                var count = await scope.ServiceProvider.GetRequiredService<SessionRetentionService>()
                     .PurgeExpiredAsync(clock.GetUtcNow(), stoppingToken);
+                AlRabee.Infrastructure.Operations.OperationsTelemetry.Record("session-retention","success",count,System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
             catch (Exception)
             {
+                activity?.SetStatus(System.Diagnostics.ActivityStatusCode.Error);
+                AlRabee.Infrastructure.Operations.OperationsTelemetry.Record("session-retention","failure",0,System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
                 logger.LogWarning("Session maintenance failed; a later cycle may retry.");
             }
         }

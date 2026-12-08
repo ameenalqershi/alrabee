@@ -15,6 +15,10 @@ using AlRabee.Infrastructure.Readiness;
 using AlRabee.Infrastructure.Persistence;
 using AlRabee.Infrastructure.Notifications;
 using AlRabee.Infrastructure.Privacy;
+using AlRabee.Infrastructure.Operations;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+using OpenTelemetry.Resources;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
@@ -53,6 +57,13 @@ builder.Services.AddScoped<AlRabee.Application.Metrics.IRecruitmentDashboard, Al
 builder.Services.AddStaffJobs();
 builder.Services.AddNotifications();
 builder.Services.AddPrivacy();
+builder.Services.AddOperations();
+if (builder.Configuration.GetValue<bool>("Telemetry:Enabled"))
+{
+    var telemetry=builder.Services.AddOpenTelemetry().ConfigureResource(r=>r.AddService("AlRabee.Api"));
+    telemetry.WithTracing(t=>t.AddSource(OperationsTelemetry.Name).AddOtlpExporter());
+    telemetry.WithMetrics(m=>m.AddMeter(OperationsTelemetry.Name).AddOtlpExporter());
+}
 builder.Services.AddScoped<AlRabee.Application.Moderation.IPlatformModeration, AlRabee.Infrastructure.Moderation.EfPlatformModeration>();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
@@ -111,6 +122,7 @@ app.MapNotifications();
 app.MapDashboards();
 app.MapModeration();
 app.MapPrivacy();
+app.MapOperations();
 app.Run();
 
 public partial class Program { }

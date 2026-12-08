@@ -5,6 +5,7 @@ public sealed class RuntimeDependencyOptions
 {
     public const string SectionName = "RuntimeDependencies";
     public bool Enabled { get; init; }
+    public bool RequireCurrentSchema { get; init; }
     public string PostgresHost { get; init; } = "";
     public int PostgresPort { get; init; } = 5432;
     public string PostgresDatabase { get; init; } = "";

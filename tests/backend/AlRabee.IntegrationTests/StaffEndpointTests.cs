@@ -9,6 +9,7 @@ using AlRabee.Application.Staffing;
 using AlRabee.Application.Jobs;
 using AlRabee.Application.Applications;
 using AlRabee.Application.Metrics;
+using AlRabee.Application.Operations;
 using AlRabee.Application.Candidates;
 using AlRabee.Domain.Applications;
 using AlRabee.Domain.Jobs;
@@ -57,6 +58,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             var applications = new ApplicationLifecycleStub();
             var candidates = new StaffCandidatesStub();
             var dashboard = new StaffDashboardStub();
+            var operations = new OperationsStub();
             using var host = factory.WithWebHostBuilder(builder =>
             {
                 builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -84,6 +86,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
                     services.AddSingleton<IStaffCandidates>(candidates);
                     services.RemoveAll<IRecruitmentDashboard>();
                     services.AddSingleton<IRecruitmentDashboard>(dashboard);
+                    services.RemoveAll<IOperationsQuery>();services.AddSingleton<IOperationsQuery>(operations);
                 });
             });
             using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
@@ -201,6 +204,18 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             Assert.Equal(auth.User, dashboard.Actor);
             Assert.Equal(organization, dashboard.Organization);
             Assert.Contains("publiclyVisible", await stats.Content.ReadAsStringAsync());
+            auth.Permissions = [StaffPermission.ManageUsers];
+            Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(Root+"/operations/audit")).StatusCode);
+            auth.Permissions = [StaffPermission.ReadAudit];
+            Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(Root+"/operations/audit?limit=101")).StatusCode);
+            using var audit=await client.GetAsync(Root+"/operations/audit");
+            Assert.Equal(HttpStatusCode.OK,audit.StatusCode);
+            Assert.True(audit.Headers.CacheControl!.NoStore);
+            Assert.Equal(auth.User,operations.Actor);
+            Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(Root+"/operations/accounts/"+Guid.NewGuid()+"/history")).StatusCode);
+            auth.Permissions = [StaffPermission.ReadAudit,StaffPermission.ManageUsers];
+            Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(Root+"/operations/accounts/"+Guid.NewGuid()+"/history")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(Root+"/operations/status")).StatusCode);
             auth.Permissions = grants;
             using var logout = await client.PostAsync(Root + "/sessions/logout", null);
             Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
@@ -345,6 +360,15 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         }
         public Task<IReadOnlyList<StaffingHistoryItem>?> HistoryAsync(Guid actor, Guid staffSession, Guid id, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<StaffingHistoryItem>?>([]);
+    }
+
+    private sealed class OperationsStub:IOperationsQuery
+    {
+        public Guid Actor{get;private set;}
+        public Task<AuditPage?> AuditAsync(Guid actor,Guid session,Guid? target,string? action,DateTimeOffset? before,Guid? beforeId,int limit,CancellationToken ct)
+        {Actor=actor;return Task.FromResult<AuditPage?>(new([],null));}
+        public Task<IReadOnlyList<AccountDecision>?> AccountHistoryAsync(Guid actor,Guid session,Guid user,CancellationToken ct)=>Task.FromResult<IReadOnlyList<AccountDecision>?>([]);
+        public Task<OperationsStatus?> StatusAsync(Guid actor,Guid session,CancellationToken ct)=>Task.FromResult<OperationsStatus?>(new(0,0,0,[]));
     }
 
     private sealed class StaffDashboardStub : IRecruitmentDashboard

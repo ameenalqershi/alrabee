@@ -53,6 +53,7 @@ internal sealed class JobRecordConfiguration : IEntityTypeConfiguration<JobRecor
         builder.HasIndex(x => new { x.PublishedAt, x.Id }).IsDescending(true, true).HasFilter(visible);
         builder.HasIndex(x => new { x.SearchCity, x.EmploymentType, x.PublishedAt, x.Id }).IsDescending(false, false, true, true).HasFilter(visible);
         builder.HasIndex(x => new { x.Status, x.PublishedAt });
+        builder.HasIndex(x=>new{x.ExpiresAt,x.Id}).HasFilter("\"Status\" = 'Published' AND \"CreatedByAdminId\" IS NOT NULL");
         builder.HasIndex(x => new { x.OrganizationId, x.Status });
     }
 }
