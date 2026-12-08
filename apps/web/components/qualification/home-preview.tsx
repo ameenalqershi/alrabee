@@ -3,9 +3,9 @@ import styles from './home-preview.module.css';
 
 // Local Figma qualification fixture only. Not a production route or an API adapter.
 const sampleJobs = [
- {title:'مصمم تجربة مستخدم',company:'استوديو نمو',meta:'عن بُعد · دوام جزئي',href:'/jobs/fixture-3'},
- {title:'محاسب مالي',company:'مجموعة مدار',meta:'عدن · دوام كامل',href:'/jobs/fixture-2'},
- {title:'مطوّر برمجيات',company:'شركة آفاق التقنية',meta:'صنعاء · دوام كامل',href:'/jobs/fixture-1'},
+ {title:'مصمم تجربة مستخدم',company:'جهة عمل سرية',meta:'عن بُعد · دوام جزئي',href:'/jobs/fixture-3'},
+ {title:'محاسب مالي',company:'جهة عمل سرية',meta:'عدن · دوام كامل',href:'/jobs/fixture-2'},
+ {title:'مطوّر برمجيات',company:'جهة عمل سرية',meta:'صنعاء · دوام كامل',href:'/jobs/fixture-1'},
 ];
 const categories=['تقنية','محاسبة','تسويق','تصميم','إدارة'];
 export function HomePreview() {
