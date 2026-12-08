@@ -6528,6 +6528,48 @@
           }
         }
       }
+    },
+    "/api/v1/jobs/{id}": {
+      "get": {
+        "operationId": "ReadPublicJob",
+        "tags": [
+          "PublicJobs"
+        ],
+        "summary": "Read eligible public job details and privacy-preserving structured data",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public job detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicJobDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not publicly eligible",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7890,6 +7932,179 @@
         "required": [
           "items",
           "next"
+        ]
+      },
+      "PublicJobAddress": {
+        "type": "object",
+        "properties": {
+          "@type": {
+            "type": "string",
+            "enum": [
+              "PostalAddress"
+            ]
+          },
+          "addressLocality": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "@type",
+          "addressLocality"
+        ]
+      },
+      "PublicJobLocation": {
+        "type": "object",
+        "properties": {
+          "@type": {
+            "type": "string",
+            "enum": [
+              "Place"
+            ]
+          },
+          "address": {
+            "$ref": "#/components/schemas/PublicJobAddress"
+          }
+        },
+        "required": [
+          "@type",
+          "address"
+        ]
+      },
+      "PublicHiringOrganization": {
+        "type": "object",
+        "properties": {
+          "@type": {
+            "type": "string",
+            "enum": [
+              "Organization"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "Confidential"
+            ]
+          }
+        },
+        "required": [
+          "@type",
+          "name"
+        ]
+      },
+      "PublicJobPosting": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://schema.org"
+            ]
+          },
+          "@type": {
+            "type": "string",
+            "enum": [
+              "JobPosting"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "datePosted": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validThrough": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "employmentType": {
+            "type": "string",
+            "enum": [
+              "FULL_TIME",
+              "PART_TIME",
+              "CONTRACTOR",
+              "INTERN",
+              "TEMPORARY"
+            ]
+          },
+          "hiringOrganization": {
+            "$ref": "#/components/schemas/PublicHiringOrganization"
+          },
+          "jobLocation": {
+            "$ref": "#/components/schemas/PublicJobLocation"
+          }
+        },
+        "required": [
+          "@context",
+          "@type",
+          "title",
+          "description",
+          "datePosted",
+          "hiringOrganization",
+          "jobLocation"
+        ]
+      },
+      "PublicJobDetailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "employmentType": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 120,
+            "nullable": true
+          },
+          "minimumExperienceYears": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "canonicalPath": {
+            "type": "string"
+          },
+          "structuredData": {
+            "$ref": "#/components/schemas/PublicJobPosting"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city",
+          "employmentType",
+          "publishedAt",
+          "expiresAt",
+          "category",
+          "minimumExperienceYears",
+          "description",
+          "canonicalPath",
+          "structuredData"
         ]
       }
     },
