@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Verify offline deployment preflight
+        run: python3 -m unittest discover -s infra/production -p test_preflight.py -v
       - name: Build and test real dependencies
         run: bash infra/smoke.sh
 
