@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AlRabee.Application.Identity;
 using AlRabee.Application.Identity.Sessions;
+using AlRabee.Application.Identity.Recovery;
+using AlRabee.Application.Identity.Security;
 using AlRabee.Infrastructure.Identity;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -195,6 +197,169 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
         using var revoked = await client.GetAsync(web + "/current");
         Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+    }
+
+    [Fact]
+    public async Task Recovery_http_acknowledges_unknown_and_eligible_without_secrets()
+    {
+        var store = new Store();
+        var recovery = new RecoveryStore();
+        var sender = new RecoverySender();
+        using var host = Enabled(store).WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["VerificationEmail:Enabled"] = "true", ["VerificationEmail:Host"] = "smtp.example.invalid",
+                ["VerificationEmail:Username"] = "synthetic", ["VerificationEmail:Password"] = "synthetic-placeholder",
+                ["VerificationEmail:From"] = "sender@example.invalid"
+            }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPasswordRecoveryStore>();
+                services.RemoveAll<IPasswordRecoverySender>();
+                services.AddSingleton<IPasswordRecoveryStore>(recovery);
+                services.AddSingleton<IPasswordRecoverySender>(sender);
+            });
+        });
+        using var client = host.CreateClient();
+        using var unknown = await client.PostAsJsonAsync(Root + "/recovery/request", new { email = "unknown@example.invalid" });
+        Assert.Equal(HttpStatusCode.Accepted, unknown.StatusCode);
+        Assert.Null(sender.Token);
+        recovery.Recipient = "stored@example.invalid";
+        using var eligible = await client.PostAsJsonAsync(Root + "/recovery/request", new { email = "stored@example.invalid" });
+        Assert.Equal(HttpStatusCode.Accepted, eligible.StatusCode);
+        Assert.Equal(await unknown.Content.ReadAsStringAsync(), await eligible.Content.ReadAsStringAsync());
+        Assert.NotNull(sender.Token);
+        var token = sender.Token!;
+        Assert.DoesNotContain(token.Secret, await eligible.Content.ReadAsStringAsync());
+        using var malformed = await client.PostAsJsonAsync(Root + "/recovery/complete", new { token = "invalid", password = ExamplePassword });
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        recovery.Completed = true;
+        using var completed = await client.PostAsJsonAsync(Root + "/recovery/complete", new { token = token.Secret, password = ExamplePassword });
+        Assert.Equal(HttpStatusCode.NoContent, completed.StatusCode);
+        Assert.Equal(token.Digest, recovery.Digest);
+        Assert.NotEqual(ExamplePassword, recovery.Hash);
+    }
+
+    [Fact]
+    public async Task Management_routes_use_authenticated_owner_not_request_identity()
+    {
+        var store = new Store { AccountExists = true, Confirmed = true };
+        var management = new ManagementStore();
+        using var host = Enabled(store).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ISessionManagement>();
+            services.AddSingleton<ISessionManagement>(management);
+        }));
+        using var client = host.CreateClient();
+        using var anonymous = await client.GetAsync(Root + "/");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var body = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = body.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());
+        using var list = await client.GetAsync(Root + "/?userId=" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Equal(owner, management.Owner);
+        var foreign = Guid.NewGuid();
+        using var notFound = await client.DeleteAsync(Root + "/" + foreign);
+        Assert.Equal(HttpStatusCode.NotFound, notFound.StatusCode);
+        Assert.Equal(foreign, management.Target);
+        Assert.Equal(owner, management.Owner);
+        management.Revoked = true;
+        using var revoked = await client.DeleteAsync(Root + "/" + foreign);
+        Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
+        using var all = await client.PostAsync(Root + "/logout-all", null);
+        Assert.Equal(HttpStatusCode.NoContent, all.StatusCode);
+        Assert.Equal(owner, management.Owner);
+    }
+
+    [Fact]
+    public async Task Shared_limiter_denial_and_unavailability_fail_closed()
+    {
+        var limiter = new Throttle();
+        using var host = Enabled(new Store()).WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["DistributedCredentialLimits:Enabled"] = "true"
+            }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<ICredentialThrottle>();
+                services.AddSingleton<ICredentialThrottle>(limiter);
+            });
+        });
+        using var client = host.CreateClient();
+        using var denied = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        Assert.Equal(HttpStatusCode.TooManyRequests, denied.StatusCode);
+        Assert.Equal("sessions", limiter.Scope);
+        limiter.Unavailable = true;
+        using var unavailable = await client.PostAsJsonAsync(Root + "/refresh", new { refreshToken = "invalid" });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+        using var health = await client.GetAsync("/health/live");
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+    }
+
+    private sealed class RecoveryStore : IPasswordRecoveryStore
+    {
+        public string? Recipient { get; set; }
+        public bool Completed { get; set; }
+        public string? Digest { get; private set; }
+        public string? Hash { get; private set; }
+        public Task<string?> IssueAsync(string normalizedEmail, IssuedVerificationToken token, CancellationToken cancellationToken) =>
+            Task.FromResult(Recipient);
+        public Task<bool> CompleteAsync(string digest, string finalHash, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            Digest = digest;
+            Hash = finalHash;
+            return Task.FromResult(Completed);
+        }
+    }
+
+    private sealed class RecoverySender : IPasswordRecoverySender
+    {
+        public IssuedVerificationToken? Token { get; private set; }
+        public Task<bool> TrySendRecoveryAsync(string email, IssuedVerificationToken token, CancellationToken cancellationToken)
+        {
+            Token = token;
+            return Task.FromResult(true);
+        }
+    }
+
+    private sealed class ManagementStore : ISessionManagement
+    {
+        public Guid Owner { get; private set; }
+        public Guid Target { get; private set; }
+        public bool Revoked { get; set; }
+        public Task<IReadOnlyList<SessionIdentity>> ListAsync(Guid userId, DateTimeOffset now, CancellationToken ct)
+        {
+            Owner = userId;
+            return Task.FromResult<IReadOnlyList<SessionIdentity>>([]);
+        }
+        public Task<bool> RevokeAsync(Guid userId, Guid sessionId, DateTimeOffset now, CancellationToken ct)
+        {
+            Owner = userId;
+            Target = sessionId;
+            return Task.FromResult(Revoked);
+        }
+        public Task<int> RevokeAllAsync(Guid userId, DateTimeOffset now, CancellationToken ct)
+        {
+            Owner = userId;
+            return Task.FromResult(1);
+        }
+    }
+
+    private sealed class Throttle : ICredentialThrottle
+    {
+        public bool Unavailable { get; set; }
+        public string? Scope { get; private set; }
+        public Task<bool> TryAcquireAsync(string scope, string clientKey, CancellationToken cancellationToken)
+        {
+            Scope = scope;
+            if (Unavailable) throw new TimeoutException();
+            return Task.FromResult(false);
+        }
     }
 
     private WebApplicationFactory<Program> Enabled(Store store) => factory.WithWebHostBuilder(builder =>
