@@ -11,6 +11,7 @@ public static class JobRegistration
         services.AddScoped<IPublicJobSearch, EfPublicJobSearch>();
         services.AddScoped<IPublicJobDetail, EfPublicJobDetail>();
         services.AddScoped<ISavedJobs, EfSavedJobs>();
+        services.AddScoped<AlRabee.Application.Applications.ICandidateApplications, AlRabee.Infrastructure.Applications.EfCandidateApplications>();
         return services;
     }
 }

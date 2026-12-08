@@ -77,6 +77,7 @@ internal static class PublicJobSearchScenarios
         Assert.Null(await detail.ReadAsync(Guid.NewGuid(), default));
         Assert.Null(await detail.ReadAsync(Guid.Empty, default));
         await SavedJobScenarios.VerifyAsync(options, rows.Take(3).Select(j => j.Id).ToArray(), rows[3].Id, now);
+        await ApplicationSubmissionScenarios.VerifyAsync(options, rows.Take(3).Select(j => j.Id).ToArray(), rows[3].Id, now);
         // Changes in origin/visibility apply immediately to the same public ID.
         var changed = rows[0];
         await db.StaffingRequests.Where(s => s.Id == changed.StaffingRequestId).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "CancellationRequested"));

@@ -32,7 +32,7 @@ internal static class SavedJobEndpoints
         return Guid.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     }
 
-    private static async Task<bool> ValidMutation(HttpContext context, IAntiforgery antiforgery)
+    internal static async Task<bool> ValidMutation(HttpContext context, IAntiforgery antiforgery)
     {
         if (!context.Request.IsHttps) return false;
         if (context.User.Identity?.AuthenticationType != PublicSessionAuthentication.WebScheme) return true;
