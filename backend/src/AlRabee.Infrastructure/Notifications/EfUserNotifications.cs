@@ -14,7 +14,7 @@ public sealed class EfUserNotifications(AlRabeeDbContext db, TimeProvider clock)
         var now = clock.GetUtcNow();
         return owner is { EmailConfirmed: true } && auth is not null && auth.RevokedAt == null && auth.CreatedAt <= now &&
             auth.AccessExpiresAt > now && auth.ExpiresAt > now &&
-            await db.PublicAccounts.AnyAsync(a => a.UserId == user && (a.Kind == "Candidate" || a.Kind == "Employer"), ct);
+            await db.PublicAccounts.AnyAsync(a => a.UserId == user && !a.Suspended && (a.Kind == "Candidate" || a.Kind == "Employer"), ct);
     }
 
     public async Task<NotificationPage?> ListAsync(Guid user, Guid session, bool unreadOnly, DateTimeOffset? before, Guid? beforeId, int limit, CancellationToken ct)

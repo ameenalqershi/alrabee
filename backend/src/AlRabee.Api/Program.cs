@@ -45,6 +45,7 @@ builder.Services.AddStaffingRequests();
 builder.Services.AddScoped<AlRabee.Application.Metrics.IRecruitmentDashboard, AlRabee.Infrastructure.Metrics.EfRecruitmentDashboard>();
 builder.Services.AddStaffJobs();
 builder.Services.AddNotifications();
+builder.Services.AddScoped<AlRabee.Application.Moderation.IPlatformModeration, AlRabee.Infrastructure.Moderation.EfPlatformModeration>();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
 builder.Services.AddPublicSessions();
@@ -100,6 +101,7 @@ app.MapApplicationLifecycle();
 app.MapStaffCandidateEndpoints();
 app.MapNotifications();
 app.MapDashboards();
+app.MapModeration();
 app.Run();
 
 public partial class Program { }

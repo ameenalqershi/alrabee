@@ -10,7 +10,7 @@ public sealed class EfSavedJobs(AlRabeeDbContext db, TimeProvider clock) : ISave
     private Task<bool> IsCandidate(Guid owner, CancellationToken ct) =>
         (from account in db.PublicAccounts.AsNoTracking()
          join user in db.Users.AsNoTracking() on account.UserId equals user.Id
-         where account.UserId == owner && account.Kind == "Candidate" && user.EmailConfirmed
+         where account.UserId == owner && account.Kind == "Candidate" && !account.Suspended && user.EmailConfirmed
          select account).AnyAsync(ct);
 
     public async Task<SavedJobPage?> ListAsync(Guid owner, DateTimeOffset? beforeSavedAt, Guid? beforeJobId, int limit, CancellationToken ct)

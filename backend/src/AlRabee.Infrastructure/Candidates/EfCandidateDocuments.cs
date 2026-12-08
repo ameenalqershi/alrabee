@@ -14,7 +14,7 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
     private Task<bool> IsCandidate(Guid id, CancellationToken ct) =>
         (from a in db.PublicAccounts.AsNoTracking()
          join u in db.Users.AsNoTracking() on a.UserId equals u.Id
-         where a.UserId == id && a.Kind == "Candidate" && u.EmailConfirmed
+         where a.UserId == id && a.Kind == "Candidate" && !a.Suspended && u.EmailConfirmed
          select a).AnyAsync(ct);
 
     private async Task LockUser(Guid id, CancellationToken ct) =>

@@ -17,7 +17,7 @@ public sealed class EfApplicationLifecycle(AlRabeeDbContext db, TimeProvider clo
         {
             var users = await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
             if (users.SingleOrDefault() is not { EmailConfirmed: true } ||
-                !await db.PublicAccounts.AnyAsync(a => a.UserId == actor && a.Kind == "Candidate", ct)) return false;
+                !await db.PublicAccounts.AnyAsync(a => a.UserId == actor && !a.Suspended && a.Kind == "Candidate", ct)) return false;
             var auth = (await db.PublicSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"PublicSessions\" WHERE \"Id\" = {session} AND \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
             var now = clock.GetUtcNow();
             return auth is not null && auth.RevokedAt is null && auth.CreatedAt <= now && auth.AccessExpiresAt > now && auth.ExpiresAt > now;

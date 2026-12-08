@@ -12,7 +12,7 @@ public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : I
 {
     private Task<bool> Employer(Guid owner, CancellationToken ct) =>
         (from p in db.PublicAccounts.AsNoTracking() join u in db.Users.AsNoTracking() on p.UserId equals u.Id
-         where p.UserId == owner && p.Kind == "Employer" && u.EmailConfirmed select p).AnyAsync(ct);
+         where p.UserId == owner && p.Kind == "Employer" && !p.Suspended && u.EmailConfirmed select p).AnyAsync(ct);
 
     private async Task LockUser(Guid id, CancellationToken ct) =>
         _ = await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {id} FOR UPDATE").AsNoTracking().ToListAsync(ct);

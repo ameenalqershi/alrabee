@@ -12,7 +12,7 @@ public sealed class EfPublicSessionStore(AlRabeeDbContext db) : ISessionStore
     public Task<PublicLoginAccount?> FindAsync(string normalizedEmail, CancellationToken cancellationToken) =>
         (from user in db.Users.AsNoTracking()
          join account in db.PublicAccounts.AsNoTracking() on user.Id equals account.UserId
-         where user.NormalizedEmail == normalizedEmail
+         where user.NormalizedEmail == normalizedEmail && !account.Suspended
          select new PublicLoginAccount(user.Id, account.Kind, user.EmailConfirmed, user.PasswordHash))
         .SingleOrDefaultAsync(cancellationToken);
 
@@ -86,7 +86,7 @@ public sealed class EfPublicSessionStore(AlRabeeDbContext db) : ISessionStore
          join account in db.PublicAccounts.AsNoTracking() on user.Id equals account.UserId
          where session.AccessDigest == accessDigest && session.RevokedAt == null && session.CreatedAt <= now
             && session.ExpiresAt > now && session.AccessExpiresAt > now && user.EmailConfirmed
-            && (account.Kind == "Candidate" || account.Kind == "Employer")
+            && !account.Suspended && (account.Kind == "Candidate" || account.Kind == "Employer")
          select new SessionIdentity(session.Id, user.Id, account.Kind, session.AccessExpiresAt, session.ExpiresAt))
         .SingleOrDefaultAsync(cancellationToken);
 
@@ -98,7 +98,7 @@ public sealed class EfPublicSessionStore(AlRabeeDbContext db) : ISessionStore
     private Task<string?> PublicKind(Guid userId, CancellationToken cancellationToken) =>
         (from account in db.PublicAccounts.AsNoTracking()
          join user in db.Users.AsNoTracking() on account.UserId equals user.Id
-         where user.Id == userId && user.EmailConfirmed && (account.Kind == "Candidate" || account.Kind == "Employer")
+         where user.Id == userId && user.EmailConfirmed && !account.Suspended && (account.Kind == "Candidate" || account.Kind == "Employer")
          select account.Kind).SingleOrDefaultAsync(cancellationToken);
 
     private static SessionIdentity Identity(PublicSessionRecord session, string kind) =>
