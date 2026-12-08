@@ -68,9 +68,9 @@ internal static class PrivacyScenarios
                 Assert.Null(await privacy.RedeemCvTicketAsync(owner,session,ticket,ct));
             },()=>delayedClock.AdvanceTo(now.AddMinutes(2)));
         // Extra synthetic sessions isolate revocation tests from the rest of the fixture.
-        var publicTest=Guid.NewGuid();var staffTest=Guid.NewGuid();var cvTest=Guid.NewGuid();
+        var publicTest=Guid.NewGuid();var staffTest=Guid.NewGuid();var cvTest=Guid.NewGuid();var opsTest=Guid.NewGuid();
         db.PublicSessions.Add(new(){Id=publicTest,UserId=owner,AccessDigest=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),CreatedAt=now.AddMinutes(-1),AccessExpiresAt=now.AddMinutes(15),ExpiresAt=now.AddDays(1)});
-        db.StaffSessions.AddRange(new[]{staffTest,cvTest}.Select(x=>new StaffSessionRecord{Id=x,UserId=staff,Digest=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),CreatedAt=now.AddMinutes(-1),ExpiresAt=now.AddHours(1)}));
+        db.StaffSessions.AddRange(new[]{staffTest,cvTest,opsTest}.Select(x=>new StaffSessionRecord{Id=x,UserId=staff,Digest=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),CreatedAt=now.AddMinutes(-1),ExpiresAt=now.AddHours(1)}));
         await db.SaveChangesAsync();
         var exports=await db.AuditEvents.CountAsync(a=>a.ActorUserId==owner&&a.Action=="Privacy.Exported");
         var downloads=await db.AuditEvents.CountAsync(a=>a.ActorUserId==staff&&a.Action=="Staff.CvDownloaded");
@@ -83,6 +83,13 @@ internal static class PrivacyScenarios
         await AssertBlockedAsync(options,
             async c=>{await c.StaffSessions.Where(x=>x.Id==cvTest).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.RevokedAt,now));},
             async (reader,ct)=>Assert.Null(await new EfCandidateDocuments(reader,storage,new CleanScanner(),clock).DownloadStaffAsync(staff,cvTest,document,ct)));
+        // Exercise the same wrapped PostgreSQL 40001 branch on repeatable-read operations status.
+        db.StaffPermissions.Add(new(){UserId=staff,Permission=(int)StaffPermission.ReadAudit});
+        await db.SaveChangesAsync();
+        Assert.NotNull(await new AlRabee.Infrastructure.Operations.EfOperationsQuery(db,clock).StatusAsync(staff,opsTest,default));
+        await AssertBlockedAsync(options,
+            async c=>{await c.StaffSessions.Where(x=>x.Id==opsTest).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.RevokedAt,now));},
+            async (reader,ct)=>Assert.Null(await new AlRabee.Infrastructure.Operations.EfOperationsQuery(reader,clock).StatusAsync(staff,opsTest,ct)));
         Assert.Equal(exports,await db.AuditEvents.CountAsync(a=>a.ActorUserId==owner&&a.Action=="Privacy.Exported"));
         Assert.Equal(downloads,await db.AuditEvents.CountAsync(a=>a.ActorUserId==staff&&a.Action=="Staff.CvDownloaded"));
         var access=await db.PublicSessions.Where(s=>s.Id==session).Select(s=>s.AccessDigest).SingleAsync();

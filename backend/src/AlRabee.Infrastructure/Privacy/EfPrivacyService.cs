@@ -47,6 +47,11 @@ public sealed class EfPrivacyService(AlRabeeDbContext db, ICandidateDocuments do
             // A concurrent revocation changed a row in this repeatable-read snapshot.
             return null;
         }
+        catch(InvalidOperationException ex) when(ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.SerializationFailure })
+        {
+            // The Npgsql EF execution strategy wraps transient serialization failures.
+            return null;
+        }
         var account=await (from u in db.Users join a in db.PublicAccounts on u.Id equals a.UserId where u.Id==actor select new{u.Id,u.DisplayName,a.Email,a.Kind,u.CreatedAt}).SingleAsync(ct);
         var profile=await db.Profiles.Where(p=>p.UserId==actor).Select(p=>new{p.Headline,p.Summary,p.City,p.DetailsJson,p.CreatedAt}).SingleOrDefaultAsync(ct);
         var files=await (from d in db.Documents join s in db.Set<DocumentSecurityRecord>() on d.Id equals s.DocumentId where d.UserId==actor&&s.Status!="Deleted" select new{d.Id,d.OriginalName,d.SizeBytes,d.CreatedAt,s.Status}).Take(5001).ToListAsync(ct);
