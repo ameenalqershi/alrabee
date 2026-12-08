@@ -8,6 +8,7 @@ using AlRabee.Application.Authorization;
 using AlRabee.Application.Staffing;
 using AlRabee.Application.Jobs;
 using AlRabee.Application.Applications;
+using AlRabee.Application.Metrics;
 using AlRabee.Application.Candidates;
 using AlRabee.Domain.Applications;
 using AlRabee.Domain.Jobs;
@@ -55,6 +56,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             var jobs = new JobStub();
             var applications = new ApplicationLifecycleStub();
             var candidates = new StaffCandidatesStub();
+            var dashboard = new StaffDashboardStub();
             using var host = factory.WithWebHostBuilder(builder =>
             {
                 builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -80,6 +82,8 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
                     services.AddSingleton<IApplicationLifecycle>(applications);
                     services.RemoveAll<IStaffCandidates>();
                     services.AddSingleton<IStaffCandidates>(candidates);
+                    services.RemoveAll<IRecruitmentDashboard>();
+                    services.AddSingleton<IRecruitmentDashboard>(dashboard);
                 });
             });
             using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
@@ -185,6 +189,19 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             Assert.Equal(auth.User, candidates.Actor);
             Assert.Equal(jobs.Id, candidates.Job);
             Assert.Equal(1, candidates.Writes);
+            var grants = auth.Permissions;
+            auth.Permissions = [StaffPermission.ReviewStaffing, StaffPermission.PublishJob, StaffPermission.ManageApplications];
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Root + "/dashboard")).StatusCode);
+            auth.Permissions = [..auth.Permissions, StaffPermission.CoordinateInterviews];
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(Root + "/dashboard?organization=" + Guid.Empty)).StatusCode);
+            var organization = Guid.NewGuid();
+            using var stats = await client.GetAsync(Root + "/dashboard?organization=" + organization);
+            Assert.Equal(HttpStatusCode.OK, stats.StatusCode);
+            Assert.True(stats.Headers.CacheControl!.NoStore);
+            Assert.Equal(auth.User, dashboard.Actor);
+            Assert.Equal(organization, dashboard.Organization);
+            Assert.Contains("publiclyVisible", await stats.Content.ReadAsStringAsync());
+            auth.Permissions = grants;
             using var logout = await client.PostAsync(Root + "/sessions/logout", null);
             Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
             using var revoked = await client.GetAsync(Root + "/sessions/current");
@@ -328,6 +345,15 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         }
         public Task<IReadOnlyList<StaffingHistoryItem>?> HistoryAsync(Guid actor, Guid staffSession, Guid id, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<StaffingHistoryItem>?>([]);
+    }
+
+    private sealed class StaffDashboardStub : IRecruitmentDashboard
+    {
+        public Guid Actor { get; private set; }
+        public Guid? Organization { get; private set; }
+        public Task<EmployerDashboard?> EmployerAsync(Guid actor, Guid session, Guid? organization, CancellationToken ct) => Task.FromResult<EmployerDashboard?>(null);
+        public Task<StaffDashboard?> StaffAsync(Guid actor, Guid session, Guid? organization, CancellationToken ct)
+        { Actor = actor; Organization = organization; return Task.FromResult<StaffDashboard?>(new(DateTimeOffset.UnixEpoch, new(0,0,0,0,0,0,0,0), new(0,0,0,0,0,0,0), new(0,0,0,0,0,0,0))); }
     }
 
     private sealed class StaffCandidatesStub : IStaffCandidates

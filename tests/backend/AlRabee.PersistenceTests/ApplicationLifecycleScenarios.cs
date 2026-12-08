@@ -42,6 +42,7 @@ internal static class ApplicationLifecycleScenarios
         Assert.Equal("Review", review.State!.Status);
         Assert.Equal(1L, review.State.Revision);
         await StaffCandidateScenarios.VerifyAsync(options, storage, app, staff, staffSession, owner, session, employer, employerSession, now);
+        await DashboardScenarios.VerifyAsync(options, app, owner, session, employer, employerSession, staff, staffSession, now);
         var internalHistory = (await service.StaffHistoryAsync(staff, staffSession, app, default))!;
         Assert.Equal("private reason", internalHistory[0].Reason);
         Assert.Equal(staff, internalHistory[0].ActorUserId);

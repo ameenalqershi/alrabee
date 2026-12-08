@@ -42,6 +42,7 @@ builder.Services.AddCentralAuthorization();
 builder.Services.AddCandidateProfiles();
 builder.Services.AddOrganizations();
 builder.Services.AddStaffingRequests();
+builder.Services.AddScoped<AlRabee.Application.Metrics.IRecruitmentDashboard, AlRabee.Infrastructure.Metrics.EfRecruitmentDashboard>();
 builder.Services.AddStaffJobs();
 builder.Services.AddNotifications();
 builder.Services.AddPublicRegistration(builder.Configuration);
@@ -98,6 +99,7 @@ app.MapApplicationSubmission();
 app.MapApplicationLifecycle();
 app.MapStaffCandidateEndpoints();
 app.MapNotifications();
+app.MapDashboards();
 app.Run();
 
 public partial class Program { }
