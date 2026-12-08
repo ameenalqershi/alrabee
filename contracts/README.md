@@ -1,6 +1,6 @@
 # Versioned API handoff — ALRABEE v1
 
-The canonical implemented transport contract is [openapi/v1.json](openapi/v1.json): 164 paths, 192 method/path operations, 99 component schemas at the QA-07 baseline. Live development OpenAPI is served at /openapi/v1.json. CI compares the method, path and operation ID, and tests authentication metadata against the published security schemes. This is a transport contract, not proof of visual acceptance or all business journeys.
+The canonical implemented transport contract is [openapi/v1.json](openapi/v1.json): 166 paths, 194 method/path operations, 102 component schemas after BE-20. Live development OpenAPI is served at /openapi/v1.json. CI compares the method, path and operation ID, and tests authentication metadata against the published security schemes. This is a transport contract, not proof of visual acceptance or all business journeys.
 
 ## Client generation
 Run `bash contracts/generate-clients.sh` on a Docker-capable host. The API contract generation workflow validates OpenAPI and builds TypeScript Fetch and Dart bindings, publishing artifacts. Use the exact revision of the API contract deployed to the target environment. The UI owners integrate the generated clients; the backend agent does not change UI code. Do not manually invent routes or DTO properties.
@@ -19,5 +19,5 @@ Run `bash contracts/generate-clients.sh` on a Docker-capable host. The API contr
 
 ## Centralized recruitment
 Employer: own organization and staffing requests, clarification/cancellation, messages, dashboard limited to staffing. No employer publishing, candidate list, CV, evaluation, interview administration or employment decision.
-Candidate: public jobs, own profile/CVs/saved jobs, application submission, own application and history by ID, own interview response and notifications.
+Candidate: public jobs, own profile/CVs/saved jobs, application submission, own paginated application list, application and history by ID, own interview response and notifications.
 Staff: /api/v1/staff/ for bearer and /api/v1/staff/web/ for cookie-based operations; access depends on current grants. No /api/v1/admin alias.

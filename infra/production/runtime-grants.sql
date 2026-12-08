@@ -8,7 +8,7 @@ BEGIN
      OR EXISTS (SELECT 1 FROM pg_namespace n JOIN pg_roles r ON r.oid=n.nspowner WHERE n.nspname IN ('public','recruitment') AND r.rolname='alrabee_runtime')
      OR EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE r.rolname='alrabee_runtime')
   THEN RAISE EXCEPTION 'Runtime group missing, privileged, inherited, or owner'; END IF;
-  IF (SELECT count(*) FROM public."__EFMigrationsHistory") <> 22
+  IF (SELECT count(*) FROM public."__EFMigrationsHistory") <> 23
      OR (SELECT count(*) FROM information_schema.tables WHERE table_schema='recruitment' AND table_type='BASE TABLE') <> 38
   THEN RAISE EXCEPTION 'Review grants for new schema before applying'; END IF;
 END $$;

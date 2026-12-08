@@ -24,6 +24,8 @@ internal static class ApplicationLifecycleEndpoints
             staff.MapPost("/{id:guid}/decisions", Decide).WithName("Decide" + suffix + "StaffApplication").Produces<ApplicationState>().ProducesProblem(400).ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
             var candidate = endpoints.MapGroup(web ? "/api/v1/web/candidate/applications" : "/api/v1/candidate/applications")
                 .WithTags("CandidateApplications").RequireAuthorization(web ? "CandidateWeb" : "CandidateBearer");
+            candidate.MapGet("", ListCandidate).WithName("List" + suffix + "CandidateApplications")
+                .Produces<CandidateApplicationPage>().ProducesProblem(400).ProducesProblem(401).ProducesProblem(403);
             candidate.MapGet("/{id:guid}", ReadCandidate).WithName("Read" + suffix + "CandidateApplication").Produces<ApplicationState>().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404);
             candidate.MapGet("/{id:guid}/history", CandidateHistory).WithName("History" + suffix + "CandidateApplication").Produces<CandidateApplicationHistory[]>().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404);
             candidate.MapPost("/{id:guid}/withdraw", Withdraw).WithName("Withdraw" + suffix + "CandidateApplication").Produces<ApplicationState>().ProducesProblem(400).ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
@@ -35,6 +37,19 @@ internal static class ApplicationLifecycleEndpoints
     {
         context.Response.Headers.CacheControl = "no-store";
         return (Guid.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!), Guid.Parse(context.User.FindFirstValue("session_id")!));
+    }
+
+    private static async Task<IResult> ListCandidate(string? status, DateTimeOffset? beforeCreatedAt, Guid? beforeId, int? limit,
+        HttpContext context, IApplicationLifecycle service, CancellationToken ct)
+    {
+        var (actor, session) = Identity(context);
+        if (!context.Request.IsHttps) return Results.Problem(statusCode: 403);
+        var size = limit ?? 20;
+        if (size is < 1 or > 50 || (status is not null && !ApplicationLifecycle.IsStatus(status)) ||
+            beforeCreatedAt.HasValue != beforeId.HasValue || beforeId == Guid.Empty)
+            return Results.Problem(statusCode: 400);
+        var page = await service.ListCandidateAsync(actor, session, status, beforeCreatedAt?.ToUniversalTime(), beforeId, size, ct);
+        return page is null ? Results.Problem(statusCode: 403) : Results.Ok(page);
     }
 
     private static async Task<IResult> Read(Guid id, bool candidate, HttpContext context, IApplicationLifecycle service, CancellationToken ct)

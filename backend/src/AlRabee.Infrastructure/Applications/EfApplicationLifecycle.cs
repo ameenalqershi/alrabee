@@ -17,7 +17,7 @@ public sealed class EfApplicationLifecycle(AlRabeeDbContext db, TimeProvider clo
         {
             var users = await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
             if (users.SingleOrDefault() is not { EmailConfirmed: true } ||
-                !await db.PublicAccounts.AnyAsync(a => a.UserId == actor && !a.Suspended && a.Kind == "Candidate", ct)) return false;
+                !await db.PublicAccounts.AnyAsync(a => a.UserId == actor && !a.Suspended && !a.Erased && a.Kind == "Candidate", ct)) return false;
             var auth = (await db.PublicSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"PublicSessions\" WHERE \"Id\" = {session} AND \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
             var now = clock.GetUtcNow();
             return auth is not null && auth.RevokedAt is null && auth.CreatedAt <= now && auth.AccessExpiresAt > now && auth.ExpiresAt > now;
@@ -28,6 +28,33 @@ public sealed class EfApplicationLifecycle(AlRabeeDbContext db, TimeProvider clo
             !await db.PublicAccounts.AnyAsync(a => a.UserId == actor, ct) &&
             await db.StaffSessions.AnyAsync(s => s.Id == session && s.UserId == actor && s.RevokedAt == null && s.CreatedAt <= time && s.ExpiresAt > time, ct) &&
             await db.StaffPermissions.AnyAsync(p => p.UserId == actor && p.Permission == (int)StaffPermission.ManageApplications, ct);
+    }
+
+    public async Task<CandidateApplicationPage?> ListCandidateAsync(Guid actor, Guid session, string? status,
+        DateTimeOffset? beforeCreatedAt, Guid? beforeId, int limit, CancellationToken ct)
+    {
+        if (limit is < 1 or > 50 || (status is not null && !ApplicationLifecycle.IsStatus(status)) ||
+            beforeCreatedAt.HasValue != beforeId.HasValue || beforeId == Guid.Empty)
+            throw new ArgumentException("Invalid candidate application page.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (!await Authorize(actor, session, true, ct)) return null;
+        var applications = db.Applications.AsNoTracking().Where(a => a.CandidateId == actor);
+        if (status != null) applications = applications.Where(a => a.Status == status);
+        if (beforeCreatedAt is { } at && beforeId is { } id)
+            applications = applications.Where(a => a.CreatedAt < at || (a.CreatedAt == at && a.Id.CompareTo(id) < 0));
+        // Preserve historical application receipts even when the associated ad is no longer public.
+        var visible = AlRabee.Infrastructure.Jobs.PublicJobVisibility.At(db, clock.GetUtcNow());
+        var query = from a in applications
+                    join j in visible on a.JobId equals j.Id into matches
+                    from j in matches.DefaultIfEmpty()
+                    orderby a.CreatedAt descending, a.Id descending
+                    select new CandidateApplicationItem(a.Id, a.JobId, a.Status, a.Revision, a.CreatedAt, a.UpdatedAt,
+                        j == null ? "Unavailable" : "Available", j == null ? null : j.Title);
+        var rows = await query.Take(limit + 1).ToListAsync(ct);
+        var more = rows.Count > limit;
+        if (more) rows.RemoveAt(rows.Count - 1);
+        await tx.CommitAsync(ct);
+        return new(rows, more ? new(rows[^1].CreatedAt, rows[^1].Id) : null);
     }
 
     public async Task<LifecycleResult> ChangeAsync(Guid actor, Guid session, Guid id, long revision, ApplicationCommand command, string? reason, bool candidate, CancellationToken ct)

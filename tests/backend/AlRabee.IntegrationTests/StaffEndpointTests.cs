@@ -425,6 +425,8 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         public Guid Actor { get; private set; }
         public Guid Session { get; private set; }
         public int Writes { get; private set; }
+        public Task<CandidateApplicationPage?> ListCandidateAsync(Guid actor, Guid session, string? status, DateTimeOffset? beforeCreatedAt, Guid? beforeId, int limit, CancellationToken ct)
+        { Actor=actor; return Task.FromResult<CandidateApplicationPage?>(new([],null)); }
         public Task<LifecycleResult> ChangeAsync(Guid actor, Guid session, Guid id, long revision, ApplicationCommand command, string? reason, bool candidate, CancellationToken ct)
         { Actor = actor; Session = session; Writes++; return ReadAsync(actor, session, id, candidate, ct); }
         public Task<LifecycleResult> ReadAsync(Guid actor, Guid session, Guid id, bool candidate, CancellationToken ct) =>

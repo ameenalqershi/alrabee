@@ -192,6 +192,9 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("JobId", "OrganizationId");
 
+                    b.HasIndex("CandidateId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
                     b.HasIndex("JobId", "CreatedAt", "Id")
                         .IsDescending(false, true, true);
 

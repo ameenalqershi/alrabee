@@ -108,12 +108,48 @@ internal static class ApplicationSubmissionScenarios
                 Assert.Equal(SubmissionOutcome.NotFound, (await pending).Outcome);
             }
             await db.Jobs.Where(j => j.Id == visible[1]).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Published"));
+            // Additional synthetic receipts, removed before the lifecycle scenarios.
+            var org = await db.Jobs.Where(j => j.Id == visible[1]).Select(j => j.OrganizationId).SingleAsync();
+            var second = Guid.NewGuid();
+            var third = Guid.NewGuid();
+            var outside = Guid.NewGuid();
+            db.Applications.AddRange(
+                new ApplicationRecord { Id=second, JobId=visible[1], OrganizationId=org, CandidateId=candidate, DocumentId=document, Status="Review", Revision=1, CreatedAt=now, UpdatedAt=now },
+                new ApplicationRecord { Id=third, JobId=visible[2], OrganizationId=org, CandidateId=candidate, DocumentId=document, Status="Rejected", Revision=2, CreatedAt=now.AddMinutes(-1), UpdatedAt=now },
+                new ApplicationRecord { Id=outside, JobId=visible[1], OrganizationId=org, CandidateId=other, DocumentId=foreign, Status="Submitted", CreatedAt=now, UpdatedAt=now });
+            await db.SaveChangesAsync();
+            var listing = new EfApplicationLifecycle(db, clock);
+            var all = (await listing.ListCandidateAsync(candidate,session,null,null,null,20,default))!;
+            Assert.Equal(3,all.Items.Count);
+            Assert.Equal(third,all.Items[^1].Id);
+            Assert.Null(all.Next);
+            Assert.DoesNotContain(all.Items,x=>x.Id==outside);
+            Assert.All(all.Items,x=>{Assert.Equal("Available",x.Availability);Assert.NotNull(x.JobTitle);});
+            var first = (await listing.ListCandidateAsync(candidate,session,null,null,null,1,default))!;
+            Assert.NotNull(first.Next);
+            var next = (await listing.ListCandidateAsync(candidate,session,null,first.Next.CreatedAt,first.Next.Id,1,default))!;
+            Assert.NotNull(next.Next);
+            var last = (await listing.ListCandidateAsync(candidate,session,null,next.Next.CreatedAt,next.Next.Id,1,default))!;
+            Assert.Null(last.Next);
+            Assert.Equal(all.Items.Select(x=>x.Id), first.Items.Concat(next.Items).Concat(last.Items).Select(x=>x.Id));
+            Assert.Equal(second,Assert.Single((await listing.ListCandidateAsync(candidate,session,"Review",null,null,20,default))!.Items).Id);
+            Assert.Empty((await listing.ListCandidateAsync(candidate,session,"Accepted",null,null,20,default))!.Items);
+            Assert.Equal(outside,Assert.Single((await listing.ListCandidateAsync(other,otherSession,null,null,null,20,default))!.Items).Id);
+            Assert.Null(await listing.ListCandidateAsync(candidate,otherSession,null,null,null,20,default));
+            Assert.Null(await listing.ListCandidateAsync(employer,employerSession,null,null,null,20,default));
+            await db.Jobs.Where(j=>j.Id==visible[1]).ExecuteUpdateAsync(s=>s.SetProperty(j=>j.Status,"Closed"));
+            var unavailable=Assert.Single((await listing.ListCandidateAsync(candidate,session,"Review",null,null,20,default))!.Items);
+            Assert.Equal(second,unavailable.Id);Assert.Equal("Unavailable",unavailable.Availability);Assert.Null(unavailable.JobTitle);
+            await db.Jobs.Where(j=>j.Id==visible[1]).ExecuteUpdateAsync(s=>s.SetProperty(j=>j.Status,"Published"));
+            await db.Applications.Where(a=>a.Id==second||a.Id==third||a.Id==outside).ExecuteDeleteAsync();
+            db.ChangeTracker.Clear();
             await ApplicationLifecycleScenarios.VerifyAsync(options, storage, created.Id, candidate, session, other, otherSession, employer, employerSession, now);
             await NotificationScenarios.VerifyAsync(options, created.Id, candidate, session, other, otherSession, employer, employerSession, now);
             await ModerationScenarios.VerifyAsync(options, visible, hidden, candidate, session, other, otherSession, employer, employerSession, now);
             await PrivacyScenarios.VerifyAsync(options, storage, directory, created.Id, candidate, session, other, otherSession, document, quarantine, now);
             await db.PublicSessions.Where(s => s.Id == session).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now));
             Assert.Equal(SubmissionOutcome.Forbidden, (await Submit(candidate, session, visible[2], document)).Outcome);
+            Assert.Null(await listing.ListCandidateAsync(candidate,session,null,null,null,20,default));
             Assert.Equal(4, await db.Set<ApplicationOutboxRecord>().CountAsync(x => x.ApplicationId == created.Id));
         }
         finally { Directory.Delete(directory, recursive: true); }
