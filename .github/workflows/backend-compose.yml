@@ -15,3 +15,8 @@ jobs:
       - name: Build and test real dependencies
         run: bash infra/smoke.sh
 
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Isolated production TLS and runtime login smoke
+        run: bash infra/production/runtime-smoke.sh

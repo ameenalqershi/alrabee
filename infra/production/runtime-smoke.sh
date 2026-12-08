@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Disposable CI environment only. No existing deployment, domain, credentials or volumes.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/../.."
+root=$(mktemp -d)
+project="alrabee-runtime-$$"
+pg="$project-pg"
+export ALRABEE_NETWORK="$project-net"
+export ALRABEE_IMAGE="$project:synthetic"
+export ALRABEE_ALLOWED_HOSTS=localhost
+export ALRABEE_DB_HOST=postgres
+export ALRABEE_DB_NAME=alrabee_test
+export ALRABEE_DB_USER=alrabee_api
+export ALRABEE_HTTPS_PORT=18443
+export ALRABEE_SECRETS_PATH="$root/secrets" ALRABEE_TLS_PATH="$root/tls"
+export ALRABEE_STORAGE_PATH="$root/storage" ALRABEE_KEYS_PATH="$root/keys"
+compose=(docker compose --env-file /dev/null -p "$project" -f infra/production/compose.yaml)
+cleanup() {
+  local rc=$?
+  if ((rc)); then "${compose[@]}" ps || true; "${compose[@]}" logs --tail 35 --no-color api || true; fi
+  "${compose[@]}" down --remove-orphans >/dev/null 2>&1 || true
+  docker rm -f "$pg" >/dev/null 2>&1 || true
+  docker network rm "$ALRABEE_NETWORK" >/dev/null 2>&1 || true
+  docker image rm "$ALRABEE_IMAGE" >/dev/null 2>&1 || true
+  sudo rm -rf -- "$root"
+}
+trap cleanup EXIT
+mkdir "$root"/{secrets,tls,storage,keys}
+admin=$(openssl rand -hex 24)
+runtime=$(openssl rand -hex 24)
+certpw=$(openssl rand -hex 24)
+printf '%s' "$runtime" > "$root/secrets/RuntimeDependencies__PostgresPassword"
+printf '%s' "$certpw" > "$root/secrets/Kestrel__Certificates__Default__Password"
+printf '%s' "$certpw" > "$root/secrets/WebSessions__KeyEncryptionCertificatePassword"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Synthetic QA CA' -keyout "$root/ca.key" -out "$root/ca.pem" >/dev/null 2>&1
+issue() {
+  local name=$1 san=$2
+  openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$name" -keyout "$root/$name.key" -out "$root/$name.csr" >/dev/null 2>&1
+  printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\n' "$san" > "$root/$name.ext"
+  openssl x509 -req -in "$root/$name.csr" -CA "$root/ca.pem" -CAkey "$root/ca.key" -CAcreateserial -days 1 -extfile "$root/$name.ext" -out "$root/$name.pem" >/dev/null 2>&1
+}
+issue localhost DNS:localhost
+issue postgres DNS:postgres,DNS:localhost
+export QA_CERT_PASSWORD="$certpw"
+openssl pkcs12 -export -inkey "$root/localhost.key" -in "$root/localhost.pem" -certfile "$root/ca.pem" -out "$root/tls/api.pfx" -passout env:QA_CERT_PASSWORD 2>/dev/null
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Synthetic DP' -keyout "$root/dp.key" -out "$root/dp.pem" >/dev/null 2>&1
+openssl pkcs12 -export -inkey "$root/dp.key" -in "$root/dp.pem" -out "$root/tls/data-protection.pfx" -passout env:QA_CERT_PASSWORD
+unset QA_CERT_PASSWORD
+cp "$root/ca.pem" "$root/tls/postgres-ca.pem"
+# App's documented .NET Linux UID; all mounts are private and owned by the app.
+sudo chown -R 1654:1654 "$root"/{secrets,tls,storage,keys}
+sudo chmod 700 "$root"/{secrets,tls,storage,keys}
+docker network create "$ALRABEE_NETWORK" >/dev/null
+docker run -d --name "$pg" --network "$ALRABEE_NETWORK" --network-alias postgres --network-alias postgres-wrong   -e POSTGRES_PASSWORD="$admin" -e POSTGRES_DB="$ALRABEE_DB_NAME"   -e POSTGRES_INITDB_ARGS="--locale=C.UTF-8 --encoding=UTF8" -p 127.0.0.1::5432 postgres:17 >/dev/null
+for ((i=0;i<60;i++)); do
+  if docker exec "$pg" pg_isready -U postgres -d "$ALRABEE_DB_NAME" >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+docker cp "$root/postgres.pem" "$pg:/tmp/server.pem"
+docker cp "$root/postgres.key" "$pg:/tmp/server.key"
+docker exec "$pg" sh -ec 'chown postgres:postgres /tmp/server.pem /tmp/server.key; chmod 600 /tmp/server.key; cp /tmp/server.pem /tmp/server.key "$PGDATA"/; chown postgres:postgres "$PGDATA"/server.pem "$PGDATA"/server.key'
+docker exec "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET ssl = on"
+docker restart "$pg" >/dev/null
+for ((i=0;i<60;i++)); do
+  if docker exec "$pg" pg_isready -U postgres -d "$ALRABEE_DB_NAME" >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+port=$(docker port "$pg" 5432/tcp | head -1 | cut -d: -f2)
+# Migration identity is separate from runtime LOGIN. Superuser is synthetic CI only.
+export ALRABEE_MIGRATION_CONNECTION="Host=localhost;Port=$port;Database=$ALRABEE_DB_NAME;Username=postgres;Password=$admin;SSL Mode=VerifyFull;Root Certificate=$root/ca.pem"
+(cd backend; dotnet tool restore; dotnet ef database update --project src/AlRabee.Infrastructure --startup-project src/AlRabee.Infrastructure >/dev/null)
+unset ALRABEE_MIGRATION_CONNECTION
+docker exec -i "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 >/dev/null <<SQL
+CREATE ROLE alrabee_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+CREATE ROLE alrabee_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '$runtime';
+GRANT alrabee_runtime TO alrabee_api;
+SQL
+docker exec -i "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -1 -v ON_ERROR_STOP=1 < infra/production/runtime-grants.sql >/dev/null
+docker build -f infra/api.Dockerfile -t "$ALRABEE_IMAGE" . >/dev/null
+"${compose[@]}" config --quiet
+"${compose[@]}" up -d
+url="https://localhost:$ALRABEE_HTTPS_PORT"
+request() { curl --cacert "$root/ca.pem" -sS --max-time 8 -o /dev/null -w '%{http_code}' "$url$1" 2>/dev/null; }
+wait_status() {
+  local path=$1 want=$2 actual
+  for ((i=0;i<45;i++)); do
+    actual=$(request "$path" || true)
+    if [[ "$actual" == "$want" ]]; then return 0; fi
+    sleep 2
+  done
+  echo "$path did not reach $want (last $actual)" >&2
+  return 1
+}
+wait_status /health/ready 200
+test "$(request /api/v1/service)" = 200
+test "$(request /api/v1/jobs)" = 200
+# Actual TLS, no bypass flags, verify hostname and HSTS.
+curl --cacert "$root/ca.pem" -fsS -D "$root/headers" -o /dev/null "$url/api/v1/service"
+grep -iq '^strict-transport-security: max-age=31536000' "$root/headers"
+if curl --noproxy '*' -fsS --max-time 5 "$url/api/v1/service" >/dev/null 2>&1; then echo 'Untrusted CA accepted' >&2; exit 1; fi
+if curl -fsS --max-time 5 "http://localhost:$ALRABEE_HTTPS_PORT/api/v1/service" >/dev/null 2>&1; then echo 'Plaintext accepted' >&2; exit 1; fi
+"${compose[@]}" exec -T api sh -ec 'test "$(id -u)" = 1654; test -w /var/lib/alrabee/storage; test -w /var/lib/alrabee/keys; test ! -w /app; test ! -w /run/alrabee/secrets; test -r /run/alrabee/secrets/RuntimeDependencies__PostgresPassword'
+test "$(docker exec "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -Atc "SELECT EXISTS(SELECT 1 FROM pg_stat_activity a JOIN pg_stat_ssl s USING(pid) WHERE a.usename='alrabee_api' AND s.ssl)")" = t
+# Verify effective LOGIN rights (not just SET ROLE as database owner).
+docker exec -e PGPASSWORD="$runtime" "$pg" psql -h localhost -U alrabee_api -d "$ALRABEE_DB_NAME" -At -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM public."__EFMigrationsHistory"' | grep -qx 22
+if docker exec -e PGPASSWORD="$runtime" "$pg" psql -h localhost -U alrabee_api -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 -c 'TRUNCATE recruitment."AuditEvents"' >/dev/null 2>&1; then exit 1; fi
+# Same server and CA, wrong DNS name: VerifyFull must fail, process still live.
+ALRABEE_DB_HOST=postgres-wrong "${compose[@]}" up -d --force-recreate
+wait_status /health/ready 503
+test "$(request /health/live)" = 200
+"${compose[@]}" up -d --force-recreate
+wait_status /health/ready 200
+docker stop "$pg" >/dev/null
+wait_status /health/ready 503
+test "$(request /health/live)" = 200
+docker start "$pg" >/dev/null
+wait_status /health/ready 200
+echo 'QA06_RUNTIME passed: production container, mounted secrets, non-root, HTTPS trust, PostgreSQL VerifyFull/non-owner LOGIN, hostname mismatch denial, DB outage recovery.'
