@@ -93,12 +93,42 @@ internal static class CandidateCvScenarios
             Assert.Equal(data, (await documents.DownloadStaffAsync(staffId, grant.Identity.SessionId, quarantined.Id, default))!.Content);
             Assert.True(await db.AuditEvents.AnyAsync(x => x.ActorUserId == staffId && x.TargetId == quarantined.Id && x.Action == "Staff.CvDownloaded"));
 
-            // Integrity checks reject tampering even after a clean scan.
-            await File.WriteAllBytesAsync(Path.Combine(directory, CvStorage.Key(quarantined.Id)), "%PDF-1.7 modified document"u8.ToArray());
+            scanner.Outcome = CvScanOutcome.Unavailable;
+            async Task<CvWriteResult> Replace(Guid actor, Guid id)
+            {
+                await using var context = new AlRabeeDbContext(options);
+                return await new EfCandidateDocuments(context, storage, scanner, clock).ReplaceAsync(actor, id, "replacement.pdf", data, default);
+            }
+            Assert.Equal(CvWriteOutcome.NotFound, (await Replace(other, quarantined.Id)).Outcome);
+            Assert.Equal(CvWriteOutcome.Unavailable, (await Replace(owner, quarantined.Id)).Outcome);
+            Assert.NotNull(await Download(owner, quarantined.Id));
+            scanner.Outcome = CvScanOutcome.Clean;
+            var replacement = (await Replace(owner, quarantined.Id)).Document!;
+            Assert.Equal("Clean", replacement.Status);
             Assert.Null(await Download(owner, quarantined.Id));
-            Assert.Equal(CvWriteOutcome.Saved, await documents.DeleteAsync(owner, quarantined.Id, default));
             Assert.False(File.Exists(Path.Combine(directory, CvStorage.Key(quarantined.Id))));
-            Assert.Null(await Download(owner, quarantined.Id));
+            Assert.NotNull(await Download(owner, replacement.Id));
+
+            // A document referenced by an application must stay available.
+            var job = await db.Jobs.AsNoTracking().FirstAsync(x => x.Status == "Published");
+            var application = new AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord
+            {
+                Id = Guid.NewGuid(), CandidateId = owner, OrganizationId = job.OrganizationId, JobId = job.Id,
+                DocumentId = replacement.Id, Status = "Submitted", CreatedAt = clock.Now, UpdatedAt = clock.Now
+            };
+            db.Applications.Add(application);
+            await db.SaveChangesAsync();
+            Assert.Equal(CvWriteOutcome.InUse, await documents.DeleteAsync(owner, replacement.Id, default));
+            Assert.Equal(CvWriteOutcome.InUse, (await Replace(owner, replacement.Id)).Outcome);
+            db.Applications.Remove(application);
+            await db.SaveChangesAsync();
+
+            // Integrity checks reject tampering even after a clean scan.
+            await File.WriteAllBytesAsync(Path.Combine(directory, CvStorage.Key(replacement.Id)), "%PDF-1.7 modified document"u8.ToArray());
+            Assert.Null(await Download(owner, replacement.Id));
+            Assert.Equal(CvWriteOutcome.Saved, await documents.DeleteAsync(owner, replacement.Id, default));
+            Assert.False(File.Exists(Path.Combine(directory, CvStorage.Key(replacement.Id))));
+            Assert.Null(await Download(owner, replacement.Id));
             Assert.Equal(CvWriteOutcome.Saved, await documents.DeleteAsync(owner, rejected.Id, default));
             Assert.Empty((await documents.ListAsync(owner, default))!);
         }

@@ -21,7 +21,7 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
         _ = await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {id} FOR UPDATE").AsNoTracking().ToListAsync(ct);
 
     private IQueryable<Entry> Entries() =>
-        from d in db.Documents join s in db.Set<DocumentSecurityRecord>() on d.Id equals s.DocumentId select new Entry(d, s);
+        from d in db.Documents join s in db.Set<DocumentSecurityRecord>() on d.Id equals s.DocumentId select new Entry { Document = d, Security = s };
 
     public async Task<IReadOnlyList<CvMetadata>?> ListAsync(Guid ownerId, CancellationToken ct)
     {
@@ -83,7 +83,7 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
             try { storage.Delete(previous.Document.Id); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* Tombstone retained for erasure. */ }
         }
-        return new(CvWriteOutcome.Saved, Metadata(new Entry(document, security)));
+        return new(CvWriteOutcome.Saved, Metadata(new Entry { Document = document, Security = security }));
     }
 
     public async Task<CvWriteResult> RescanAsync(Guid ownerId, Guid id, CancellationToken ct)
@@ -167,7 +167,11 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
         return bytes is null ? null : new CvDownload(row.Document.OriginalName, bytes);
     }
 
-    private sealed record Entry(DocumentRecord Document, DocumentSecurityRecord Security);
+    private sealed class Entry
+    {
+        public required DocumentRecord Document { get; init; }
+        public required DocumentSecurityRecord Security { get; init; }
+    }
     private static CvMetadata Metadata(Entry row) => new(row.Document.Id, row.Document.OriginalName, row.Document.SizeBytes,
         row.Security.Status, row.Document.CreatedAt);
 }
