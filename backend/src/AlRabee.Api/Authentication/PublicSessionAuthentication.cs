@@ -30,6 +30,8 @@ internal sealed class PublicSessionAuthentication(IOptionsMonitor<Authentication
     {
         if (!Context.RequestServices.GetRequiredService<IOptions<PublicSessionOptions>>().Value.Enabled)
             return AuthenticateResult.NoResult();
+        if (Scheme.Name == WebScheme && (!Request.IsHttps || !Context.RequestServices.GetRequiredService<IOptions<WebSessionOptions>>().Value.Enabled))
+            return AuthenticateResult.NoResult();
         var token = Scheme.Name == WebScheme ? Request.Cookies[WebSessionOptions.AccessCookie] : ReadBearer(Request);
         if (token is null)
             return AuthenticateResult.NoResult();

@@ -143,11 +143,67 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.True(paths.GetProperty(Root + "/current").TryGetProperty("get", out _));
     }
 
+    [Fact]
+    public async Task Browser_cookie_flow_rejects_csrf_and_keeps_credentials_out_of_json()
+    {
+        var store = new Store { AccountExists = true, Confirmed = true };
+        using var host = Enabled(store);
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
+        const string web = "/api/v1/web/sessions";
+        var payload = new { email = "user@example.invalid", password = ExamplePassword };
+        using var missing = await client.PostAsJsonAsync(web + "/login", payload);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        async Task<string> Csrf()
+        {
+            using var response = await client.GetAsync(web + "/csrf");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return body.RootElement.GetProperty("requestToken").GetString()!;
+        }
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await Csrf());
+        client.DefaultRequestHeaders.Add("Origin", "https://other.example.invalid");
+        using var crossSite = await client.PostAsJsonAsync(web + "/login", payload);
+        Assert.Equal(HttpStatusCode.BadRequest, crossSite.StatusCode);
+        Assert.Null(store.AccessDigest);
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        using var login = await client.PostAsJsonAsync(web + "/login", payload);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var body = await login.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("accessToken", body);
+        Assert.DoesNotContain("refreshToken", body);
+        var cookies = login.Headers.GetValues("Set-Cookie").Where(x => x.StartsWith("__Host-AlRabee", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, cookies.Length);
+        foreach (var cookie in cookies)
+        {
+            Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("path=/", cookie, StringComparison.OrdinalIgnoreCase);
+        }
+        using var current = await client.GetAsync(web + "/current");
+        Assert.Equal(HttpStatusCode.OK, current.StatusCode);
+        // Cookies must not authorize the separate bearer API.
+        using var bearer = await client.GetAsync(Root + "/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, bearer.StatusCode);
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await Csrf());
+        using var refresh = await client.PostAsync(web + "/refresh", null);
+        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+        Assert.DoesNotContain("refreshToken", await refresh.Content.ReadAsStringAsync());
+        using var logout = await client.PostAsync(web + "/logout", null);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        using var revoked = await client.GetAsync(web + "/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+    }
+
     private WebApplicationFactory<Program> Enabled(Store store) => factory.WithWebHostBuilder(builder =>
     {
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["PublicSessions:Enabled"] = "true"
+            ["PublicSessions:Enabled"] = "true",
+            ["WebSessions:Enabled"] = "true",
+            ["WebSessions:Origin"] = "https://localhost"
         }));
         builder.ConfigureTestServices(services =>
         {
