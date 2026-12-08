@@ -67,9 +67,11 @@ internal sealed class PrivacyRetentionWorker(IServiceScopeFactory scopes,IOption
         using var timer=new PeriodicTimer(TimeSpan.FromMinutes(options.Value.IntervalMinutes),clock);
         while(await timer.WaitForNextTickAsync(ct))
         {
-            try{await using var scope=scopes.CreateAsyncScope();await scope.ServiceProvider.GetRequiredService<AttachmentRetention>().SweepAsync(ct);}
+            var started=System.Diagnostics.Stopwatch.GetTimestamp();
+            using var activity=AlRabee.Infrastructure.Operations.OperationsTelemetry.Activities.StartActivity("worker.attachment-retention");
+            try{await using var scope=scopes.CreateAsyncScope();var count=await scope.ServiceProvider.GetRequiredService<AttachmentRetention>().SweepAsync(ct);AlRabee.Infrastructure.Operations.OperationsTelemetry.Record("attachment-retention","success",count,System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);}
             catch(OperationCanceledException) when(ct.IsCancellationRequested){return;}
-            catch(Exception){logger.LogWarning("Private attachment retention cycle failed.");}
+            catch(Exception){activity?.SetStatus(System.Diagnostics.ActivityStatusCode.Error);AlRabee.Infrastructure.Operations.OperationsTelemetry.Record("attachment-retention","failure",0,System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);logger.LogWarning("Private attachment retention cycle failed.");}
         }
     }
 }

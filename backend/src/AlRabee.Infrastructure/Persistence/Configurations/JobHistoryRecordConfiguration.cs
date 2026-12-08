@@ -11,6 +11,7 @@ internal sealed class JobHistoryRecordConfiguration : IEntityTypeConfiguration<J
     {
         b.ToTable("JobHistory", t =>
         {
+            t.HasCheckConstraint("CK_JobHistory_actor", "(\"ActorUserId\" IS NULL) = (\"Action\" = 'Expire')");
             t.HasCheckConstraint("CK_JobHistory_revision", "\"Revision\" >= 0");
             t.HasCheckConstraint("CK_JobHistory_reason", "length(btrim(\"Reason\")) > 0");
             t.HasCheckConstraint("CK_JobHistory_status", "(\"FromStatus\" IS NULL OR \"FromStatus\" IN ('Draft','Pending','Published','Closed','Rejected')) AND \"ToStatus\" IN ('Draft','Pending','Published','Closed','Rejected')");

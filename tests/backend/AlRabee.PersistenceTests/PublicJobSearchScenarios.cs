@@ -151,6 +151,7 @@ internal static class PublicJobSearchScenarios
             AND indexname IN ('IX_Jobs_SearchText','IX_Jobs_PublishedAt_Id','IX_Jobs_SearchCity_EmploymentType_PublishedAt_Id','IX_Jobs_SearchCategory_MinimumExperienceYears')
             """).SingleAsync();
         Assert.Equal(4, indexCount);
+        await OperationsScenarios.VerifyAsync(options, rows[8].Id, rows[0].Id, now);
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
