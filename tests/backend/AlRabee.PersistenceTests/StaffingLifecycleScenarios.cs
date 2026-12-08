@@ -2,6 +2,10 @@ using System.Security.Cryptography;
 using AlRabee.Application.Identity;
 using AlRabee.Application.Identity.Sessions;
 using AlRabee.Application.Staffing;
+using AlRabee.Application.Jobs;
+using AlRabee.Domain.Jobs;
+using AlRabee.Infrastructure.Jobs;
+using AlRabee.Infrastructure.Persistence.Records.Identity;
 using AlRabee.Domain.Authorization;
 using AlRabee.Domain.Organizations;
 using AlRabee.Domain.Staffing;
@@ -114,6 +118,69 @@ internal static class StaffingLifecycleScenarios
         Assert.Equal(8, await read.AuditEvents.CountAsync(x => x.TargetId == id && x.OrganizationId == org));
         Assert.Equal(id, (await Submit(employer, "request-1", details)).Request!.Id);
         Assert.Equal("Cancelled", (await Submit(employer, "request-1", details)).Request!.Status);
+
+        // Separate approved request for the actual job management service.
+        var newRequest = (await Submit(employer, "job-origin", details)).Request!;
+        async Task<StaffingResult> OriginChange(long revision, StaffingCommand command)
+        {
+            await using var context = new AlRabeeDbContext(options);
+            return await new EfStaffingRequests(context, clock).ChangeAsync(staff, session, newRequest.Id, revision, command,
+                "Synthetic review", null, default);
+        }
+        var jobDetails = JobDetails.Create("مطور", "Synthetic description", "عدن", "FullTime", clock.Now.AddDays(5), clock.Now).Value;
+        async Task<JobResult> CreateJob(Guid actor, Guid currentSession)
+        {
+            await using var context = new AlRabeeDbContext(options);
+            return await new EfStaffJobs(context, clock).CreateAsync(actor, currentSession, newRequest.Id, jobDetails, "Synthetic preparation", default);
+        }
+        Assert.Equal(JobOutcome.Forbidden, (await CreateJob(employer, session)).Outcome);
+        Assert.Equal(JobOutcome.Forbidden, (await CreateJob(staff, session)).Outcome);
+        read.StaffPermissions.AddRange(new[] { StaffPermission.PrepareJob, StaffPermission.PublishJob, StaffPermission.EditJob, StaffPermission.CloseJob }
+            .Select(p => new StaffPermissionRecord { UserId = staff, Permission = (int)p }));
+        await read.SaveChangesAsync();
+        Assert.Equal(JobOutcome.Conflict, (await CreateJob(staff, session)).Outcome);
+        Assert.Equal("UnderReview", (await OriginChange(0, StaffingCommand.BeginReview)).Request!.Status);
+        Assert.Equal("Approved", (await OriginChange(1, StaffingCommand.Approve)).Request!.Status);
+        Assert.False(await read.Jobs.AnyAsync(j => j.StaffingRequestId == newRequest.Id));
+        Assert.Equal(JobOutcome.Conflict, (await CreateJob(staff, session)).Outcome); // Pending organization
+        await read.Organizations.Where(x => x.Id == org).ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, "Verified"));
+        var createRace = await Task.WhenAll(CreateJob(staff, session), CreateJob(staff, session));
+        var draft = Assert.Single(createRace, x => x.Outcome == JobOutcome.Saved).Job!;
+        Assert.Single(createRace, x => x.Outcome == JobOutcome.Conflict);
+        Assert.Equal("Draft", draft.Status);
+        Assert.Equal(staff, draft.CreatedByAdminId);
+        Assert.Null(draft.PublishedAt);
+        async Task<JobResult> Decide(Guid actor, long revision, JobCommand command)
+        {
+            await using var context = new AlRabeeDbContext(options);
+            return await new EfStaffJobs(context, clock).ChangeAsync(actor, session, draft.Id, revision, command, "Synthetic decision", default);
+        }
+        Assert.Equal(JobOutcome.Forbidden, (await Decide(employer, 0, JobCommand.Publish)).Outcome);
+        Assert.Equal(JobOutcome.Conflict, (await Decide(staff, 0, JobCommand.Publish)).Outcome);
+        Assert.Equal("Pending", (await Decide(staff, 0, JobCommand.SubmitForPublication)).Job!.Status);
+        var publishRace = await Task.WhenAll(Decide(staff, 1, JobCommand.Publish), Decide(staff, 1, JobCommand.Publish));
+        var published = Assert.Single(publishRace, x => x.Outcome == JobOutcome.Saved).Job!;
+        Assert.Single(publishRace, x => x.Outcome == JobOutcome.Conflict);
+        Assert.Equal("Published", published.Status);
+        Assert.Equal(staff, published.PublishedByAdminId);
+        Assert.NotNull(published.PublishedAt);
+        await using (var edit = new AlRabeeDbContext(options))
+        {
+            var jobs = new EfStaffJobs(edit, clock);
+            Assert.Equal(JobOutcome.Conflict, (await jobs.EditAsync(staff, session, draft.Id, 1, jobDetails, "Stale", default)).Outcome);
+        }
+        await using (var edit = new AlRabeeDbContext(options))
+            Assert.Equal(JobOutcome.Saved, (await new EfStaffJobs(edit, clock).EditAsync(staff, session, draft.Id, 2, jobDetails, "Edited", default)).Outcome);
+        await read.Organizations.Where(x => x.Id == org).ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, "Suspended"));
+        Assert.Equal("Closed", (await Decide(staff, 3, JobCommand.Close)).Job!.Status);
+        Assert.Equal(JobOutcome.Conflict, (await Decide(staff, 4, JobCommand.Publish)).Outcome);
+        var jobService = new EfStaffJobs(read, clock);
+        Assert.Null(await jobService.ReadAsync(employer, session, draft.Id, default));
+        Assert.Equal(5, (await jobService.HistoryAsync(staff, session, draft.Id, default))!.Count);
+        Assert.Equal(5, await read.AuditEvents.CountAsync(a => a.TargetId == draft.Id && a.Action.StartsWith("Job.")));
+        Assert.Contains((await jobService.ListAsync(staff, session, null, default))!, j => j.Id == draft.Id);
+        await read.StaffPermissions.Where(x => x.UserId == staff && x.Permission == (int)StaffPermission.CloseJob).ExecuteDeleteAsync();
+        Assert.Equal(JobOutcome.Forbidden, (await Decide(staff, 4, JobCommand.Close)).Outcome);
 
         await read.Organizations.Where(x => x.Id == org).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Suspended"));
         Assert.Equal(StaffingOutcome.Forbidden, (await Submit(employer, "request-2", details)).Outcome);

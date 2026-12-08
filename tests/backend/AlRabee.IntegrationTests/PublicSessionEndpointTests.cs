@@ -873,6 +873,31 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
             Task.FromResult<IReadOnlyList<StaffingHistoryItem>?>(null);
     }
 
+    [Fact]
+    public async Task Employer_cannot_access_any_staff_job_management_route()
+    {
+        var store = new Store { AccountExists = true, Confirmed = true, Kind = "Employer" };
+        using var host = Enabled(store);
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        const string path = "/api/v1/staff/jobs";
+        using var anonymous = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var json = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", json.RootElement.GetProperty("accessToken").GetString());
+        using var list = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Forbidden, list.StatusCode);
+        using var create = await client.PostAsJsonAsync(path, new { staffingRequestId = Guid.NewGuid(), reason = "forged" });
+        Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
+        var id = Guid.NewGuid();
+        using var edit = await client.PutAsJsonAsync(path + "/" + id, new { revision = 0, reason = "forged" });
+        Assert.Equal(HttpStatusCode.Forbidden, edit.StatusCode);
+        using var publish = await client.PostAsJsonAsync(path + "/" + id + "/decisions", new { revision = 0, command = "Publish", reason = "forged" });
+        Assert.Equal(HttpStatusCode.Forbidden, publish.StatusCode);
+        using var history = await client.GetAsync(path + "/" + id + "/history");
+        Assert.Equal(HttpStatusCode.Forbidden, history.StatusCode);
+    }
+
     private WebApplicationFactory<Program> Enabled(Store store) => factory.WithWebHostBuilder(builder =>
     {
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
