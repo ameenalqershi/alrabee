@@ -35,6 +35,13 @@ internal static class ApplicationLifecycleScenarios
         db.StaffPermissions.Add(new StaffPermissionRecord { UserId = staff, Permission = (int)StaffPermission.ManageApplications });
         await db.SaveChangesAsync();
         Assert.Equal(LifecycleOutcome.Conflict, (await Change(staff, staffSession, false, 0, ApplicationCommand.Accept, "private")).Outcome);
+        var auditCount = await db.AuditEvents.CountAsync(x => x.TargetId == app);
+        await StaffRevocationRace.VerifyAsync(options, staff, now,
+            (context, auth, ct) => new EfApplicationLifecycle(context, clock).ChangeAsync(staff, auth, app, 0, ApplicationCommand.BeginReview, "Synthetic", false, ct),
+            result => Assert.Equal(LifecycleOutcome.Forbidden, result.Outcome));
+        await StaffRevocationRace.VerifyAsync(options, staff, now,
+            (context, auth, ct) => new EfApplicationLifecycle(context, clock).StaffHistoryAsync(staff, auth, app, ct), result => Assert.Null(result));
+        Assert.Equal(auditCount, await db.AuditEvents.CountAsync(x => x.TargetId == app));
         var race = await Task.WhenAll(Change(staff, staffSession, false, 0, ApplicationCommand.BeginReview, "private reason"), Change(staff, staffSession, false, 0, ApplicationCommand.BeginReview, "private reason"));
         Assert.Single(race, x => x.Outcome == LifecycleOutcome.Saved);
         Assert.Single(race, x => x.Outcome == LifecycleOutcome.Conflict);

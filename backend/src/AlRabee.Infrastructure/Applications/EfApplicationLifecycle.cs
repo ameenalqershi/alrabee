@@ -23,6 +23,7 @@ public sealed class EfApplicationLifecycle(AlRabeeDbContext db, TimeProvider clo
             return auth is not null && auth.RevokedAt is null && auth.CreatedAt <= now && auth.AccessExpiresAt > now && auth.ExpiresAt > now;
         }
         var staff = (await db.StaffAccounts.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffAccounts\" WHERE \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+        await db.StaffSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffSessions\" WHERE \"Id\" = {session} AND \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
         var time = clock.GetUtcNow();
         return staff is { Enabled: true } && await db.Users.AnyAsync(u => u.Id == actor && u.EmailConfirmed, ct) &&
             !await db.PublicAccounts.AnyAsync(a => a.UserId == actor, ct) &&

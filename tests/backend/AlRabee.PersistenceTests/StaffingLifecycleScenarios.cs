@@ -196,6 +196,12 @@ internal static class StaffingLifecycleScenarios
         Assert.Equal(5, (await jobService.HistoryAsync(staff, session, draft.Id, default))!.Count);
         Assert.Equal(5, await read.AuditEvents.CountAsync(a => a.TargetId == draft.Id && a.Action.StartsWith("Job.")));
         Assert.Contains((await jobService.ListAsync(staff, session, null, default))!, j => j.Id == draft.Id);
+        await StaffRevocationRace.VerifyAsync(options, staff, clock.Now,
+            (context, auth, ct) => new EfStaffJobs(context, clock).ChangeAsync(staff, auth, draft.Id, 4, JobCommand.Close, "Synthetic", ct),
+            result => Assert.Equal(JobOutcome.Forbidden, result.Outcome));
+        await StaffRevocationRace.VerifyAsync(options, staff, clock.Now,
+            (context, auth, ct) => new EfStaffJobs(context, clock).HistoryAsync(staff, auth, draft.Id, ct), result => Assert.Null(result));
+        Assert.Equal(5, await read.AuditEvents.CountAsync(a => a.TargetId == draft.Id && a.Action.StartsWith("Job.")));
         await read.StaffPermissions.Where(x => x.UserId == staff && x.Permission == (int)StaffPermission.CloseJob).ExecuteDeleteAsync();
         Assert.Equal(JobOutcome.Forbidden, (await Decide(staff, 4, JobCommand.Close)).Outcome);
 
