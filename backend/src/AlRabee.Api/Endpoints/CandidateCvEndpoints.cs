@@ -101,6 +101,7 @@ internal static class CandidateCvEndpoints
         }
         finally { ArrayPool<byte>.Shared.Return(chunk, clearArray: true); }
         var bytes = buffer.ToArray();
+        if (!CvPolicy.LooksLikePdf(bytes)) return Results.Problem(statusCode: 400, title: "Invalid PDF content.");
         var result = replaceId is { } id ? await documents.ReplaceAsync(owner, id, name, bytes, ct) :
             await documents.UploadAsync(owner, name, bytes, ct);
         return result.Outcome == CvWriteOutcome.Saved
