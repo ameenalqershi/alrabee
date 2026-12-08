@@ -1,0 +1,10 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Brand, Button, Input, JobCard } from './primitives';
+const meta={title:'ALRABEE/Primitives',component:Button} satisfies Meta<typeof Button>;
+export default meta;
+type Story=StoryObj<typeof meta>;
+export const Primary:Story={args:{children:'استكشف الوظائف',variant:'primary',style:{width:300}}};
+export const Accent:Story={args:{children:'قدّم الآن',variant:'accent',style:{width:300}}};
+export const InputDefault:Story={render:()=> <div style={{width:342}}><Input aria-label="المسمى الوظيفي أو المهارة" placeholder="المسمى الوظيفي أو المهارة"/></div>};
+export const Card:Story={render:()=> <div style={{width:342}}><JobCard title="مطوّر برمجيات" company="شركة آفاق التقنية" meta="صنعاء · دوام كامل" href="#job-preview"/></div>};
+export const Logo:Story={render:()=> <Brand/>};
