@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <ProjectReference Include="../../../backend/src/AlRabee.Infrastructure/AlRabee.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
