@@ -146,18 +146,25 @@ test('PDF upload uses raw body, encoded name, and quarantine cannot be selected'
  await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
  await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
  await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
- let uploaded=false;
- await page.route('**/api/v1/web/candidate/cvs',r=>{
+ let uploaded=false;let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve});
+ await page.route('**/api/v1/web/candidate/cvs',async r=>{
   if(r.request().method()==='POST'){
-   expect(r.request().headers()['content-type']).toBe('application/pdf');expect(r.request().headers()['x-file-name']).toBe(encodeURIComponent('اختبار.pdf'));expect(r.request().postData()).toBe('%PDF-1.4 synthetic');uploaded=true;return r.fulfill({status:201,json:{...cv,name:'اختبار.pdf',status:'Quarantined'}});
+   expect(r.request().headers()['content-type']).toBe('application/pdf');expect(r.request().headers()['x-file-name']).toBe(encodeURIComponent('اختبار.pdf'));expect(r.request().postData()).toBe('%PDF-1.4 synthetic');uploaded=true;await gate;return r.fulfill({status:201,json:{...cv,name:'اختبار.pdf',status:'Quarantined'}});
   }return r.fulfill({json:uploaded?[{...cv,name:'اختبار.pdf',status:'Quarantined'}]:[]});
  });
  await page.goto('/jobs/'+job.id+'/apply');
  await page.getByLabel('رفع سيرة ذاتية PDF').setInputFiles({name:'اختبار.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 synthetic')});
  await page.getByRole('button',{name:'رفع PDF'}).click();
+ try{
+  await expect(page.getByRole('progressbar',{name:'تقدم نقل السيرة الذاتية'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'جارٍ الرفع…'})).toBeDisabled();
+  await expect(page.getByText('السيرة قيد الفحص، لا يمكن التقديم بها الآن')).toHaveCount(0);
+  await expect.poll(()=>uploaded).toBe(true);
+ }finally{release();}
  await expect(page.getByText('السيرة قيد الفحص، لا يمكن التقديم بها الآن')).toBeVisible();
  await expect(page.getByRole('combobox').locator('option').filter({hasText:'اختبار.pdf'})).toBeDisabled();
  await expect(page.getByRole('button',{name:'إرسال الطلب'})).toBeDisabled();expect(uploaded).toBe(true);
+ await expect(page.getByLabel('رفع سيرة ذاتية PDF')).toHaveValue('');
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
 });
 
@@ -204,4 +211,24 @@ test('invalid PDF never leaves browser',async({page})=>{
  await page.getByLabel('رفع سيرة ذاتية PDF').setInputFiles({name:'fake.pdf',mimeType:'application/pdf',buffer:Buffer.from('not actually a PDF')});
  await page.getByRole('button',{name:'رفع PDF'}).click();
  await expect(page.getByText('تعذر إتمام العملية. تحقق من الجلسة وأعد المحاولة.')).toBeVisible();expect(posts).toBe(0);
+});
+
+test('quarantined CV can be rescanned through authenticated endpoint before selection',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ let scanned=false;
+ await page.route('**/api/v1/web/candidate/cvs',r=>r.fulfill({json:[{...cv,status:scanned?'Clean':'Quarantined'}]}));
+ await page.route('**/api/v1/web/candidate/cvs/'+cvId+'/rescan',r=>{
+  expect(r.request().method()).toBe('POST');expect(r.request().headers()['x-csrf-token']).toBe('synthetic');
+  scanned=true;return r.fulfill({json:cv});
+ });
+ await page.goto('/jobs/'+job.id+'/apply');
+ await expect(page.getByRole('combobox').locator('option').filter({hasText:cv.name})).toBeDisabled();
+ await page.getByRole('button',{name:'إعادة فحص '+cv.name}).click();
+ await expect(page.getByText('اجتازت السيرة الفحص')).toBeVisible();
+ await expect(page.getByRole('combobox').locator('option').filter({hasText:cv.name})).toBeEnabled();
+ await page.getByRole('combobox').selectOption(cvId);
+ await expect(page.getByRole('checkbox')).not.toBeChecked();
+ await expect(page.getByRole('button',{name:'إرسال الطلب'})).toBeDisabled();
 });

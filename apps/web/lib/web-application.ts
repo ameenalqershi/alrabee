@@ -1,3 +1,4 @@
+import {cvUploadTransport,type UploadProgress} from './cv-upload-transport';
 import {ApplicationsApi,CandidateCvsApi,Configuration,WebSessionsApi,type SubmissionInput} from '@alrabee/api-client';
 const config=()=>new Configuration({basePath:'',credentials:'same-origin'});
 export function httpStatus(error:unknown):number|undefined{
@@ -15,10 +16,10 @@ async function mutationToken(userId:string,sessionId?:string){
  const fresh=await currentSession();if(fresh.userId!==s.userId||fresh.sessionId!==s.sessionId||fresh.accountKind!=='Candidate')throw new Error('Session changed');
  return token;
 }
-export async function uploadCv(userId:string,file:File,sessionId?:string){
+export async function uploadCv(userId:string,file:File,sessionId?:string,onProgress?:(progress:UploadProgress)=>void){
  if(file.name.length<=4||file.name.length>120||!file.name.toLowerCase().endsWith('.pdf')||/[\p{Cc}\p{Cf}/\\:"]/u.test(file.name)||!file.name.slice(0,-4).trim()||file.size<8||file.size>5*1024*1024||await file.slice(0,5).text()!=='%PDF-')throw new Error('Invalid PDF');
  const token=await mutationToken(userId,sessionId);
- return new CandidateCvsApi(config()).uploadWebCandidateCv({xCSRFTOKEN:token,xFileName:encodeURIComponent(file.name),body:new Blob([file],{type:'application/pdf'})});
+ return new CandidateCvsApi(new Configuration({basePath:'',credentials:'same-origin',fetchApi:onProgress?cvUploadTransport(onProgress):undefined})).uploadWebCandidateCv({xCSRFTOKEN:token,xFileName:encodeURIComponent(file.name),body:new Blob([file],{type:'application/pdf'})});
 }
 export async function submitApplication(userId:string,id:string,documentId:string,coverLetter:string,consent:boolean,sessionId?:string){
  if(!consent||!documentId||coverLetter.length>8000)throw new Error('Invalid submission');
@@ -27,4 +28,10 @@ export async function submitApplication(userId:string,id:string,documentId:strin
  const receipt=await new ApplicationsApi(config()).submitWebApplication({id,xCSRFTOKEN:token,submissionInput:input});
  if(!receipt||receipt.jobId!==id||typeof receipt.id!=='string'||!receipt.id||!Number.isFinite(receipt.submittedAt?.getTime()))throw new Error('Invalid receipt');
  return receipt;
+}
+export async function rescanCv(userId:string,id:string,sessionId:string){
+ const token=await mutationToken(userId,sessionId);
+ const result=await new CandidateCvsApi(config()).rescanWebCandidateCv({id,xCSRFTOKEN:token});
+ if(result.id!==id)throw new Error('Unexpected scan receipt');
+ return result;
 }

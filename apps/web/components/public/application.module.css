@@ -29,3 +29,5 @@
  .consent {margin-top:8px;}
  .send {margin-top:3px;}
 }
+.uploadProgress{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:13px;margin:4px 0 12px;}
+.uploadProgress progress{width:100%;height:8px;accent-color:var(--accent);}
