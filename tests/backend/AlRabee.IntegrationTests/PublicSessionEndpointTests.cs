@@ -12,6 +12,7 @@ using AlRabee.Application.Notifications;
 using AlRabee.Application.Metrics;
 using AlRabee.Application.Moderation;
 using AlRabee.Application.Privacy;
+using AlRabee.Application.Coordination;
 using AlRabee.Domain.Applications;
 using AlRabee.Application.Organizations;
 using AlRabee.Application.Staffing;
@@ -985,7 +986,9 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
     public async Task Coordination_endpoints_reject_cross_role_requests()
     {
         var sessions=new Store{AccountExists=true,Confirmed=true,Kind="Employer"};
-        using var host=Enabled(sessions);
+        using var host=Enabled(sessions).WithWebHostBuilder(b=>b.ConfigureTestServices(services=>{
+            services.RemoveAll<ICoordination>();services.AddSingleton<ICoordination>(new CoordinationForbiddenStub());
+        }));
         using var client=host.CreateClient(new WebApplicationFactoryClientOptions{BaseAddress=new Uri("https://localhost")});
         var app=Guid.NewGuid();
         var candidate="/api/v1/candidate/applications/"+app+"/interviews";
@@ -998,6 +1001,19 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         sessions.Kind="Candidate";
         Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync("/api/v1/employer/staffing-requests/"+Guid.NewGuid()+"/messages")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,(await client.PostAsJsonAsync(candidate+"/"+Guid.NewGuid()+"/response",new{command="Confirm"})).StatusCode);
+    }
+
+    private sealed class CoordinationForbiddenStub:ICoordination
+    {
+        private static Task<T> Unexpected<T>()=>throw new InvalidOperationException("Unauthorized or malformed request reached service.");
+        public Task<MessagePage?> MessagesAsync(Guid actor,Guid session,Guid request,bool staff,Guid? after,int limit,CancellationToken ct)=>Unexpected<MessagePage?>();
+        public Task<CoordinationResult<StaffingMessage>> SendAsync(Guid actor,Guid session,Guid request,bool staff,Guid id,string? body,CancellationToken ct)=>Unexpected<CoordinationResult<StaffingMessage>>();
+        public Task<IReadOnlyList<InterviewItem>?> InterviewsAsync(Guid actor,Guid session,Guid application,bool staff,CancellationToken ct)=>Unexpected<IReadOnlyList<InterviewItem>?>();
+        public Task<CoordinationResult<InterviewItem>> InviteAsync(Guid actor,Guid session,Guid application,InterviewInput input,CancellationToken ct)=>Unexpected<CoordinationResult<InterviewItem>>();
+        public Task<CoordinationResult<InterviewItem>> ChangeAsync(Guid actor,Guid session,Guid application,Guid id,bool staff,long revision,string? command,CancellationToken ct)=>Unexpected<CoordinationResult<InterviewItem>>();
+        public Task<IReadOnlyList<InterviewHistory>?> HistoryAsync(Guid actor,Guid session,Guid application,Guid id,bool staff,CancellationToken ct)=>Unexpected<IReadOnlyList<InterviewHistory>?>();
+        public Task<MessagePage?> IncomingAsync(Guid actor,Guid session,Guid? after,int limit,CancellationToken ct)=>Unexpected<MessagePage?>();
+        public Task<IReadOnlyList<InterviewItem>?> InterviewQueueAsync(Guid actor,Guid session,string? status,Guid? after,CancellationToken ct)=>Unexpected<IReadOnlyList<InterviewItem>?>();
     }
 
     private sealed class PrivacyStub:IPrivacyService
