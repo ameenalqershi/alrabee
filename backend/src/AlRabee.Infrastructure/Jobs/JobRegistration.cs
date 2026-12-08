@@ -9,6 +9,7 @@ public static class JobRegistration
     {
         services.AddScoped<IStaffJobs, EfStaffJobs>();
         services.AddScoped<IPublicJobSearch, EfPublicJobSearch>();
+        services.AddScoped<IPublicJobDetail, EfPublicJobDetail>();
         return services;
     }
 }

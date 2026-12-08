@@ -19,7 +19,7 @@ internal static class PublicJobSearchScenarios
         var org = Guid.NewGuid();
         var suspended = Guid.NewGuid();
         db.Organizations.AddRange(
-            new OrganizationRecord { Id = org, Name = "Synthetic search", Status = "Verified", CreatedAt = created },
+            new OrganizationRecord { Id = org, Name = "Synthetic PRIVATE organization", ContactEmail = "private@example.invalid", ContactPhone = "+967777123456", Status = "Verified", CreatedAt = created },
             new OrganizationRecord { Id = suspended, Name = "Synthetic suspended search", Status = "Suspended", CreatedAt = created });
         await db.SaveChangesAsync();
         var rows = new List<JobRecord>();
@@ -43,6 +43,8 @@ internal static class PublicJobSearchScenarios
         Add("إدارة مخفية", "Draft", org);
         Add("إدارة معلقة", "Pending", org);
         Add("إدارة مغلقة", "Closed", org);
+        Add("إدارة مرفوضة", "Rejected", org);
+        Add("إدارة ملغاة", "Published", org, "Cancelled");
         Add("إدارة منتهية", "Published", org, expiry: now);
         Add("إدارة مستقبلية", "Published", org, date: now.AddDays(1));
         Add("إدارة غير معتمدة", "Published", org, "Submitted");
@@ -60,6 +62,30 @@ internal static class PublicJobSearchScenarios
         Assert.Equal(3, all.Items.Count);
         Assert.All(all.Items, x => Assert.Contains(x.Id, rows.Take(3).Select(r => r.Id)));
         Assert.Null(all.Next);
+        var detail = new EfPublicJobDetail(db, new FixedClock(now));
+        foreach (var visible in rows.Take(3))
+        {
+            var result = await detail.ReadAsync(visible.Id, default);
+            Assert.NotNull(result);
+            Assert.Equal(visible.Title, result.Title);
+            Assert.Equal(visible.Description, result.Description);
+            Assert.Equal(visible.Category, result.Category);
+            Assert.Equal(visible.MinimumExperienceYears, result.MinimumExperienceYears);
+        }
+        foreach (var hidden in rows.Skip(3))
+            Assert.Null(await detail.ReadAsync(hidden.Id, default));
+        Assert.Null(await detail.ReadAsync(Guid.NewGuid(), default));
+        Assert.Null(await detail.ReadAsync(Guid.Empty, default));
+        // Changes in origin/visibility apply immediately to the same public ID.
+        var changed = rows[0];
+        await db.StaffingRequests.Where(s => s.Id == changed.StaffingRequestId).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "CancellationRequested"));
+        Assert.Null(await detail.ReadAsync(changed.Id, default));
+        await db.StaffingRequests.Where(s => s.Id == changed.StaffingRequestId).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Approved"));
+        Assert.NotNull(await detail.ReadAsync(changed.Id, default));
+        await db.Jobs.Where(j => j.Id == changed.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Closed"));
+        Assert.Null(await detail.ReadAsync(changed.Id, default));
+        await db.Jobs.Where(j => j.Id == changed.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Published"));
+        Assert.NotNull(await detail.ReadAsync(changed.Id, default));
         Assert.Equal(2, (await Search(employment: "FullTime")).Items.Count);
         Assert.Single((await Search(employment: "Contract")).Items);
         Assert.Empty((await Search(city: "صنعاء")).Items);
@@ -117,6 +143,7 @@ internal static class PublicJobSearchScenarios
         await db.Database.CloseConnectionAsync();
         await db.Organizations.Where(o => o.Id == org).ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, "Suspended"));
         Assert.Empty((await Search()).Items);
+        Assert.Null(await detail.ReadAsync(rows[0].Id, default));
         var indexCount = await db.Database.SqlQueryRaw<int>("""
             SELECT count(*)::int AS "Value" FROM pg_indexes WHERE schemaname='recruitment' AND tablename='Jobs'
             AND indexname IN ('IX_Jobs_SearchText','IX_Jobs_PublishedAt_Id','IX_Jobs_SearchCity_EmploymentType_PublishedAt_Id','IX_Jobs_SearchCategory_MinimumExperienceYears')

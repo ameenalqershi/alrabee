@@ -10,17 +10,7 @@ public sealed class EfPublicJobSearch(AlRabeeDbContext db, TimeProvider clock) :
     public async Task<PublicJobPage> SearchAsync(JobSearchCriteria criteria, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        // Never read from the administrative list; verify current publication and origin in one SQL query.
-        var query = from job in db.Jobs.AsNoTracking()
-                    join origin in db.StaffingRequests.AsNoTracking()
-                        on new { job.StaffingRequestId, job.OrganizationId }
-                        equals new { StaffingRequestId = (Guid?)origin.Id, origin.OrganizationId }
-                    join organization in db.Organizations.AsNoTracking() on job.OrganizationId equals organization.Id
-                    where job.Status == "Published" && job.CreatedByAdminId != null &&
-                        job.PublishedByAdminId != null && job.PublishedAt != null && job.PublishedAt <= now &&
-                        (job.ExpiresAt == null || job.ExpiresAt > now) &&
-                        origin.Status == "Approved" && organization.Status == "Verified"
-                    select job;
+        var query = PublicJobVisibility.At(db, now);
         if (criteria.Query is { } term) query = query.Where(j => j.SearchText.Contains(term));
         if (criteria.City is { } city) query = query.Where(j => j.SearchCity == city);
         if (criteria.EmploymentType is { } employment) query = query.Where(j => j.EmploymentType == employment);
