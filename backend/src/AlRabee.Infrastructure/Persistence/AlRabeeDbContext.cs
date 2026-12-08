@@ -28,12 +28,17 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
     public DbSet<StaffingRequestRecord> StaffingRequests => Set<StaffingRequestRecord>();
     public DbSet<StaffingDecisionRecord> StaffingDecisions => Set<StaffingDecisionRecord>();
 
+    public DbSet<PublicAccountRecord> PublicAccounts => Set<PublicAccountRecord>();
+    public DbSet<EmailVerificationRecord> EmailVerifications => Set<EmailVerificationRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) => ConfigureModel(modelBuilder);
 
     internal static void ConfigureModel(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("recruitment");
         modelBuilder.ApplyConfiguration(new UserRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new PublicAccountRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new EmailVerificationRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ProfileRecordConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationRecordConfiguration());
         modelBuilder.ApplyConfiguration(new MembershipRecordConfiguration());
@@ -48,4 +53,3 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
         modelBuilder.ApplyConfiguration(new StaffingDecisionRecordConfiguration());
     }
 }
-

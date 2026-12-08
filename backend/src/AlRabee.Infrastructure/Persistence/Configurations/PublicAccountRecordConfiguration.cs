@@ -1,0 +1,22 @@
+using AlRabee.Infrastructure.Persistence.Records.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace AlRabee.Infrastructure.Persistence.Configurations;
+
+internal sealed class PublicAccountRecordConfiguration : IEntityTypeConfiguration<PublicAccountRecord>
+{
+    public void Configure(EntityTypeBuilder<PublicAccountRecord> builder)
+    {
+        builder.ToTable("PublicAccounts", t =>
+        {
+            t.HasCheckConstraint("CK_PublicAccounts_kind", "\"Kind\" IN ('Candidate','Employer')");
+            t.HasCheckConstraint("CK_PublicAccounts_email", "length(btrim(\"Email\")) > 0");
+        });
+        builder.HasKey(x => x.UserId);
+        builder.Property(x => x.UserId).ValueGeneratedNever();
+        builder.Property(x => x.Email).HasMaxLength(254).IsRequired();
+        builder.Property(x => x.Kind).HasMaxLength(24).IsRequired();
+        builder.HasOne<UserRecord>().WithOne().HasForeignKey<PublicAccountRecord>(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
