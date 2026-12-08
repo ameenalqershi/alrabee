@@ -24,3 +24,5 @@ least-privilege network rules, approved immutable collector image, bounded
 retention, access controls, and the chosen production alert recipient. Do not
 deploy this test override or debug exporter in production. Actual staging,
 external notification delivery and independent acceptance remain open.
+
+Dedicated extended worker notification qualification: [worker-alert-delivery-qualification.md](worker-alert-delivery-qualification.md).

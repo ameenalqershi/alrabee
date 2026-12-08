@@ -7,6 +7,9 @@ root=$(mktemp -d)
 project="alrabee-runtime-$$"
 pg="$project-pg"
 collector="$project-collector"
+worker_prometheus="$project-worker-prometheus"
+worker_alertmanager="$project-worker-alertmanager"
+worker_receiver="$project-worker-receiver"
 export ALRABEE_NETWORK="$project-net"
 export ALRABEE_IMAGE="$project:synthetic"
 export ALRABEE_ALLOWED_HOSTS=localhost
@@ -21,6 +24,12 @@ cleanup() {
   local rc=$?
   if ((rc)); then "${compose[@]}" ps || true; "${compose[@]}" logs --tail 35 --no-color api || true; docker logs --tail 30 "$collector" 2>&1 || true; fi
   "${compose[@]}" down --remove-orphans >/dev/null 2>&1 || true
+  if [[ "${QA06_WORKER_ALERTS:-0}" == 1 ]]; then
+    if ((rc)); then
+      for c in "$worker_prometheus" "$worker_alertmanager" "$worker_receiver"; do docker logs --tail 30 "$c" 2>&1 || true; done
+    fi
+    docker rm -f -v "$worker_prometheus" "$worker_alertmanager" "$worker_receiver" >/dev/null 2>&1 || true
+  fi
   docker rm -f "$collector" >/dev/null 2>&1 || true
   docker rm -f "$pg" >/dev/null 2>&1 || true
   docker network rm "$ALRABEE_NETWORK" >/dev/null 2>&1 || true
@@ -163,11 +172,42 @@ wait_metric() {
 }
 wait_metric success 1
 echo 'QA06_OTLP_SUCCESS actual expiration worker counter exported via Collector'
+# Long qualification is opt-in via the dedicated workflow. Keep the real rule's
+# five-minute range and two-minute hold unchanged. No external notification.
+wait_worker_receipt() {
+  local status=$1 limit=$2
+  for ((i=0;i<limit;i++)); do
+    if docker exec "$worker_receiver" python -c 'import json,sys,pathlib; p=pathlib.Path("/tmp/worker-receipts.jsonl"); rows=[json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []; fires=[x for x in rows if x["status"]=="firing"]; sys.exit(0 if (fires if sys.argv[1]=="firing" else any(x["status"]=="resolved" and any(f["startsAt"]==x["startsAt"] and f["time"]<x["time"] for f in fires) for x in rows)) else 1)' "$status" 2>/dev/null; then return 0; fi
+    sleep 5
+  done
+  echo "Expected worker alert receipt not delivered: $status" >&2
+  return 1
+}
+if [[ "${QA06_WORKER_ALERTS:-0}" == 1 ]]; then
+  for image in python:3.13-slim prom/prometheus:v3.5.0 prom/alertmanager:v0.28.1; do docker pull "$image" >/dev/null; done
+  docker run -d --name "$worker_receiver" --network "$ALRABEE_NETWORK" --network-alias worker-receiver --read-only --tmpfs /tmp:rw,nosuid,nodev,size=16m --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 -v "$PWD/infra/production/worker-alert-smoke/receiver.py:/receiver.py:ro" python:3.13-slim python -B /receiver.py >/dev/null
+  docker run -d --name "$worker_alertmanager" --network "$ALRABEE_NETWORK" --network-alias worker-alertmanager -v "$PWD/infra/production/worker-alert-smoke/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" prom/alertmanager:v0.28.1 --config.file=/etc/alertmanager/alertmanager.yml >/dev/null
+  docker run -d --name "$worker_prometheus" --network "$ALRABEE_NETWORK" --network-alias worker-prometheus -v "$PWD/infra/production/worker-alert-smoke/prometheus.yml:/etc/prometheus/prometheus.yml:ro" -v "$PWD/infra/production/alerts.yml:/etc/prometheus/alerts.yml:ro" prom/prometheus:v3.5.0 --config.file=/etc/prometheus/prometheus.yml >/dev/null
+  # Verify real baseline sample scraped by Prometheus before inducing an outage.
+  baseline=false
+  for ((i=0;i<30;i++)); do
+    if docker exec "$worker_receiver" python -c 'import json,urllib.parse,urllib.request; q=urllib.parse.urlencode({"query":"alrabee_worker_runs_total{worker=\"job-expiration\",result=\"success\"}"}); r=json.load(urllib.request.urlopen("http://worker-prometheus:9090/api/v1/query?"+q,timeout=3)); assert any(float(x["value"][1])>=1 for x in r["data"]["result"])' 2>/dev/null; then baseline=true; break; fi
+    sleep 2
+  done
+  test "$baseline" = true
+  docker exec "$worker_receiver" python -c 'from pathlib import Path; assert not Path("/tmp/worker-receipts.jsonl").exists()'
+fi
 docker stop "$pg" >/dev/null
 wait_status /health/ready 503
 test "$(request /health/live)" = 200
 wait_metric failure 1
 echo 'QA06_OTLP_FAILURE actual expiration worker failure counter exported via Collector'
+if [[ "${QA06_WORKER_ALERTS:-0}" == 1 ]]; then
+  wait_metric failure 2
+  wait_worker_receipt firing 60
+  test "$(request /health/ready)" = 503
+  echo 'QA06_WORKER_ALERT_FIRING verified: actual worker -> OTLP -> Collector -> Prometheus -> Alertmanager -> synthetic receipt'
+fi
 before=$(metric success)
 docker start "$pg" >/dev/null
 wait_status /health/ready 200
@@ -178,4 +218,9 @@ for ((i=0;i<30;i++)); do
 done
 docker logs "$collector" 2>&1 | grep -F 'worker.job-expiration' >/dev/null
 echo 'QA06_OTLP_RECOVERY verified new successful worker cycle after recovery and presence of exported worker trace'
+if [[ "${QA06_WORKER_ALERTS:-0}" == 1 ]]; then
+  wait_worker_receipt resolved 90
+  test "$(request /health/ready)" = 200
+  echo 'QA06_WORKER_ALERT_RESOLVED verified: actual worker recovery and matching resolved receipt'
+fi
 echo 'QA06_RUNTIME passed: production container, mounted secrets, non-root, HTTPS trust, PostgreSQL VerifyFull/non-owner LOGIN, hostname mismatch denial, DB outage recovery.'
