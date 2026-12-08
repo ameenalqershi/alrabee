@@ -31,6 +31,7 @@ public sealed class SchemaTests
         await VerifyUpgradePreservesLegacyJob(db, migrator);
         Assert.Equal(12, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.False(db.Database.HasPendingModelChanges());
         Assert.Equal(27, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
         try
         {
