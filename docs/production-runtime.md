@@ -12,3 +12,35 @@ The operator applies migrations with a separate migration identity and applies r
 
 ## Point-in-time recovery
 The synthetic physical recovery drill creates a new isolated cluster, enables WAL archiving, takes a cold consistent base copy, inserts a second marker, records a named recovery point, inserts a third marker, archives WAL and recovers into another directory. It verifies that only the first two committed markers are present after promotion. Run using `docker run --rm --user postgres --entrypoint bash -v "$PWD/infra/production/pitr-smoke.sh:/pitr-smoke.sh:ro" postgres:17 /pitr-smoke.sh`. Native testing can provide PGBIN and PGSHARE for an installed server. Requires a non-root user. This proves basic physical WAL replay and precise restore-point selection, not production continuous backup, encryption of physical archives, offsite redundancy, live base backup, or RPO/RTO. The synthetic archive is temporary and deleted; never copy an active database directory.
+
+
+## Offline preflight (REL-01)
+For the documented loopback single-host Compose profile, an operator on the authorized
+deployment host exports the intended nonsecret ALRABEE_* Compose variables into the
+environment and runs `python3 infra/production/preflight.py` before any deployment.
+The tool checks an immutable sha256 image reference (syntax only, not signature,
+registry availability or owner approval), explicit hostnames, loopback IPv4 bind,
+valid ports, required flags and authentication dependencies, and exact HTTPS web
+origins on the allowed hostname list. Separate UI-origin hostnames must be approved
+and accounted for explicitly in a reviewed alternative profile; this checker is
+intentionally conservative rather than a general topology validator.
+
+It checks mount paths and file metadata only: canonical absolute directories, no
+overlap or symlinks, private owner-only permissions, UID 1654, writable storage/key
+directories and required nonempty regular secret/certificate files. For this
+profile, the secret directory may contain only the three documented password
+files plus VerificationEmail__Password when email is enabled. Other settings
+must be reviewed explicitly instead of silently overriding security configuration
+through KeyPerFile. No contents, file paths, host values or secret values are
+printed in the result. Run as an authorized operator with access to inspect the
+metadata; never weaken permissions to make the check pass.
+
+This script is not invoked automatically by Compose and does not pull, start,
+modify or deploy anything. A successful preflight is not evidence of actual
+certificate validity or encryption at rest, database grants, TLS trust,
+key restoration, effective process environment, image provenance, directory
+contents outside the required files, network topology or staging acceptance.
+Review the effective Compose configuration privately, verify the runtime user
+and live dependencies in the approved isolated staging environment, then
+obtain owner and independent reviewer approval. No live service is created here.
+Synthetic unit tests: `python3 -m unittest discover -s infra/production -p test_preflight.py -v`.
