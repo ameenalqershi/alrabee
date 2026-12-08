@@ -1,5 +1,6 @@
 using AlRabee.Api.Configuration;
 using AlRabee.Api.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using AlRabee.Api.Endpoints;
 using AlRabee.Api.Errors;
 using AlRabee.Application.SystemInfo;
@@ -33,7 +34,7 @@ builder.Services.AddAlRabeePersistence();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
 builder.Services.AddPublicSessions();
-builder.Services.AddPublicSessionAuthentication(builder.Configuration, builder.Environment);
+builder.Services.AddPublicSessionAuthentication();
 builder.Services.AddOptions<DistributedCredentialLimitOptions>().BindConfiguration(DistributedCredentialLimitOptions.SectionName);
 
 var app = builder.Build();
@@ -43,7 +44,7 @@ _ = app.Services.GetRequiredService<IOptions<RuntimeDependencyOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value;
-_ = app.Services.GetService<PublicSessionAuthenticationRegistration.KeyRingCertificateLifetime>();
+_ = app.Services.GetRequiredService<IDataProtectionProvider>();
 AuthenticationDeploymentGuard.Validate(app.Services, app.Environment);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
