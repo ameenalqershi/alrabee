@@ -48,6 +48,7 @@ _ = app.Services.GetRequiredService<IOptions<RuntimeDependencyOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<StaffAuthenticationOptions>>().Value;
 _ = app.Services.GetRequiredService<IDataProtectionProvider>();
 AuthenticationDeploymentGuard.Validate(app.Services, app.Environment);
 if (provisionStaff)
@@ -74,6 +75,7 @@ app.MapSessionManagementEndpoints();
 app.MapWebSessionEndpoints();
 app.MapStaffSessionEndpoints();
 app.MapStaffPermissionEndpoints();
+app.MapStaffWebSessionEndpoints();
 app.Run();
 
 public partial class Program { }

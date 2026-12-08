@@ -40,7 +40,7 @@ internal sealed class DistributedCredentialLimitMiddleware(RequestDelegate next)
     {
         if (!HttpMethods.IsPost(request.Method)) return null;
         if (request.Path.StartsWithSegments("/api/v1/accounts")) return "registration";
-        if (request.Path.StartsWithSegments("/api/v1/staff/sessions/login")) return "sessions";
+        if (request.Path.StartsWithSegments("/api/v1/staff/sessions/login") || request.Path.StartsWithSegments("/api/v1/staff/web/sessions/login")) return "sessions";
         if (request.Path.StartsWithSegments("/api/v1/sessions/recovery")) return "sessions";
         if (!request.Path.StartsWithSegments("/api/v1/sessions") && !request.Path.StartsWithSegments("/api/v1/web/sessions")) return null;
         var path = request.Path.Value?.TrimEnd('/');
