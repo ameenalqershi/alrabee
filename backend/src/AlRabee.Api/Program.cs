@@ -5,13 +5,15 @@ using AlRabee.Api.Endpoints;
 using AlRabee.Api.Errors;
 using AlRabee.Application.SystemInfo;
 using AlRabee.Infrastructure;
+using AlRabee.Infrastructure.Authorization;
 using AlRabee.Infrastructure.Identity;
 using AlRabee.Infrastructure.Readiness;
 using AlRabee.Infrastructure.Persistence;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
-var builder = WebApplication.CreateBuilder(args);
+var provisionStaff = args.Length == 1 && args[0] == "--provision-staff";
+var builder = WebApplication.CreateBuilder(provisionStaff ? [] : args);
 
 builder.Services.AddOptions<ServiceOptions>()
     .BindConfiguration(ServiceOptions.SectionName)
@@ -31,10 +33,12 @@ builder.Services.AddHealthChecks()
     .AddCheck("process", () => HealthCheckResult.Healthy(), tags: ["ready"]);
 builder.Services.AddRuntimeDependencies(builder.Configuration);
 builder.Services.AddAlRabeePersistence();
+builder.Services.AddCentralAuthorization();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
 builder.Services.AddPublicSessions();
 builder.Services.AddPublicSessionAuthentication();
+builder.Services.AddStaffAuthentication();
 builder.Services.AddOptions<DistributedCredentialLimitOptions>().BindConfiguration(DistributedCredentialLimitOptions.SectionName);
 
 var app = builder.Build();
@@ -44,8 +48,15 @@ _ = app.Services.GetRequiredService<IOptions<RuntimeDependencyOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<StaffAuthenticationOptions>>().Value;
 _ = app.Services.GetRequiredService<IDataProtectionProvider>();
 AuthenticationDeploymentGuard.Validate(app.Services, app.Environment);
+if (provisionStaff)
+{
+    await StaffProvisionCommand.RunAsync(app.Services);
+    await app.DisposeAsync();
+    return;
+}
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();
@@ -62,6 +73,9 @@ app.MapPublicSessionEndpoints();
 app.MapPasswordRecoveryEndpoints();
 app.MapSessionManagementEndpoints();
 app.MapWebSessionEndpoints();
+app.MapStaffSessionEndpoints();
+app.MapStaffPermissionEndpoints();
+app.MapStaffWebSessionEndpoints();
 app.Run();
 
 public partial class Program { }

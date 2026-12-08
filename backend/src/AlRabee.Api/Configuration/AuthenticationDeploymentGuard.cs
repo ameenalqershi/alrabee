@@ -12,10 +12,13 @@ internal static class AuthenticationDeploymentGuard
         var sessions = services.GetRequiredService<IOptions<PublicSessionOptions>>().Value.Enabled;
         var web = services.GetRequiredService<IOptions<WebSessionOptions>>().Value.Enabled;
         var registration = services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value.Enabled;
+        var staff = services.GetRequiredService<IOptions<StaffAuthenticationOptions>>().Value.Enabled;
+        if (staff && !services.GetRequiredService<IOptions<WebSessionOptions>>().Value.HasSharedKeyConfiguration())
+            throw new InvalidOperationException("Staff authentication requires encrypted persistent Data Protection keys.");
         if (web && !sessions)
             throw new InvalidOperationException("Web sessions require public session services.");
         if (environment.IsDevelopment()) return;
-        if ((sessions || registration) &&
+        if ((sessions || registration || staff) &&
             (!services.GetRequiredService<IOptions<DistributedCredentialLimitOptions>>().Value.Enabled ||
              !services.GetRequiredService<IOptions<RuntimeDependencyOptions>>().Value.Enabled ||
              !services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value.Enabled))

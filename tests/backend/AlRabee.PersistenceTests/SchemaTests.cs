@@ -29,9 +29,9 @@ public sealed class SchemaTests
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         await VerifyUpgradePreservesLegacyJob(db, migrator);
-        Assert.Equal(6, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-        Assert.Equal(19, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
+        Assert.Equal(22, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
         try
         {
             var now = DateTimeOffset.UtcNow;
@@ -117,10 +117,12 @@ public sealed class SchemaTests
             Assert.Equal(2, await db.Documents.CountAsync());
             Assert.Equal(1, await db.StatusHistory.CountAsync());
             await VerifyCentralStaffing(db, options, candidate, other, company, company2, now);
+            await AuthorizationScenarios.VerifyAsync(options, candidate, other, company, company2, application.Id, doc);
             await RegistrationScenarios.VerifyAsync(options);
             await SessionScenarios.VerifyAsync(options);
             await RecoveryScenarios.VerifyAsync(options);
             await CredentialThrottleScenarios.VerifyAsync(options);
+            await StaffIdentityScenarios.VerifyAsync(options);
         }
         finally
         {
@@ -130,7 +132,7 @@ public sealed class SchemaTests
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"Users\"') IS NOT NULL AS \"Value\"").SingleAsync());
         await migrator.MigrateAsync();
-        Assert.Equal(6, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(0, await db.Users.CountAsync());
         Assert.Equal(0, await db.StaffingRequests.CountAsync());
         await migrator.MigrateAsync(Migration.InitialDatabase);
