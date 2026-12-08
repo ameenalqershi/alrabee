@@ -1,0 +1,210 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using AlRabee.Application.Identity;
+using AlRabee.Application.Identity.Sessions;
+using AlRabee.Infrastructure.Identity;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace AlRabee.IntegrationTests;
+
+public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private const string Root = "/api/v1/sessions";
+    private const string ExamplePassword = "synthetic confirmed phrase";
+
+    [Theory]
+    [InlineData("login")]
+    [InlineData("refresh")]
+    public async Task Disabled_credentials_endpoints_fail_closed(string route)
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.PostAsJsonAsync(Root + "/" + route, new { });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Protected_routes_reject_missing_and_wrong_token_types()
+    {
+        var store = new Store();
+        using var host = Enabled(store);
+        using var client = host.CreateClient();
+        var pair = new OpaqueSessionTokens().Issue();
+        using var missing = await client.GetAsync(Root + "/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
+        Assert.Equal("Bearer", Assert.Single(missing.Headers.WwwAuthenticate).Scheme);
+        using var query = await client.GetAsync(Root + "/current?access_token=" + pair.AccessToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, query.StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", pair.RefreshToken);
+        using var wrong = await client.GetAsync(Root + "/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+        Assert.Equal(0, store.AuthenticationCalls);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", pair.AccessToken);
+        using var invalid = await client.PostAsync(Root + "/logout", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, invalid.StatusCode);
+        Assert.Equal(0, store.RevocationCalls);
+    }
+
+    [Fact]
+    public async Task Login_refresh_current_and_logout_roundtrip()
+    {
+        var store = new Store { AccountExists = true, Confirmed = true };
+        using var host = Enabled(store);
+        using var client = host.CreateClient();
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword, accountKind = "Admin" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.True(login.Headers.CacheControl!.NoStore);
+        using var json = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var firstAccess = json.RootElement.GetProperty("accessToken").GetString()!;
+        var firstRefresh = json.RootElement.GetProperty("refreshToken").GetString()!;
+        Assert.Equal("Bearer", json.RootElement.GetProperty("tokenType").GetString());
+        Assert.Equal("Employer", json.RootElement.GetProperty("session").GetProperty("accountKind").GetString());
+        Assert.NotEqual(firstAccess, store.AccessDigest);
+        Assert.NotEqual(firstRefresh, store.RefreshDigest);
+        Assert.DoesNotContain(ExamplePassword, json.RootElement.GetRawText());
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", firstAccess);
+        using var current = await client.GetAsync(Root + "/current");
+        Assert.Equal(HttpStatusCode.OK, current.StatusCode);
+        var currentBody = await current.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(firstAccess, currentBody);
+        Assert.DoesNotContain(firstRefresh, currentBody);
+        client.DefaultRequestHeaders.Authorization = null;
+        using var refresh = await client.PostAsJsonAsync(Root + "/refresh", new { refreshToken = firstRefresh });
+        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+        using var next = JsonDocument.Parse(await refresh.Content.ReadAsStringAsync());
+        var access = next.RootElement.GetProperty("accessToken").GetString()!;
+        Assert.NotEqual(firstAccess, access);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", firstAccess);
+        using var old = await client.GetAsync(Root + "/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, old.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
+        using var logout = await client.PostAsync(Root + "/logout", null);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.Equal(1, store.RevocationCalls);
+        using var revoked = await client.GetAsync(Root + "/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+    }
+
+    [Fact]
+    public async Task Invalid_and_unconfirmed_accounts_have_same_public_failure()
+    {
+        var store = new Store();
+        using var host = Enabled(store);
+        using var client = host.CreateClient();
+        async Task<string?> Attempt(string password)
+        {
+            using var response = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password });
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return json.RootElement.GetProperty("title").GetString();
+        }
+        var unknown = await Attempt(ExamplePassword);
+        store.AccountExists = true;
+        Assert.Equal(unknown, await Attempt(ExamplePassword));
+        store.Confirmed = true;
+        Assert.Equal(unknown, await Attempt("incorrect synthetic phrase"));
+        store.Kind = "PlatformAdmin";
+        Assert.Equal(unknown, await Attempt(ExamplePassword));
+        Assert.Null(store.AccessDigest);
+    }
+
+    [Fact]
+    public async Task Credential_rate_limit_rejects_excess_requests()
+    {
+        using var host = Enabled(new Store());
+        using var client = host.CreateClient();
+        for (var i = 0; i < 20; i++)
+        {
+            using var result = await client.PostAsJsonAsync(Root + "/refresh", new { refreshToken = "invalid" });
+            Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
+        }
+        using var blocked = await client.PostAsJsonAsync(Root + "/refresh", new { refreshToken = "invalid" });
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        using var health = await client.GetAsync("/health/live");
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+    }
+
+    [Fact]
+    public async Task Live_openapi_contains_session_routes()
+    {
+        using var client = factory.CreateClient();
+        using var doc = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
+        var paths = doc.RootElement.GetProperty("paths");
+        foreach (var route in new[] { "login", "refresh", "logout" })
+            Assert.True(paths.GetProperty(Root + "/" + route).TryGetProperty("post", out _));
+        Assert.True(paths.GetProperty(Root + "/current").TryGetProperty("get", out _));
+    }
+
+    private WebApplicationFactory<Program> Enabled(Store store) => factory.WithWebHostBuilder(builder =>
+    {
+        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["PublicSessions:Enabled"] = "true"
+        }));
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ISessionStore>();
+            services.AddSingleton<ISessionStore>(store);
+        });
+    });
+
+    private sealed class Store : ISessionStore
+    {
+        private readonly Guid _user = Guid.NewGuid();
+        private readonly Guid _session = Guid.NewGuid();
+        private readonly string _hash = new IdentityPasswordCredentialService().Hash(ExamplePassword);
+        public bool AccountExists { get; set; }
+        public bool Confirmed { get; set; }
+        public string Kind { get; set; } = "Employer";
+        public string? AccessDigest { get; private set; }
+        public string? RefreshDigest { get; private set; }
+        public int AuthenticationCalls { get; private set; }
+        public int RevocationCalls { get; private set; }
+
+        public Task<PublicLoginAccount?> FindAsync(string normalizedEmail, CancellationToken cancellationToken) =>
+            Task.FromResult(AccountExists ? new PublicLoginAccount(_user, Kind, Confirmed, _hash) : null);
+
+        public Task<SessionIdentity?> CreateAsync(Guid userId, string expectedPasswordHash, string? upgradedHash,
+            string accessDigest, string refreshDigest, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            AccessDigest = accessDigest;
+            RefreshDigest = refreshDigest;
+            return Task.FromResult<SessionIdentity?>(Identity(now));
+        }
+
+        public Task<SessionIdentity?> RotateAsync(string refreshDigest, string nextAccessDigest, string nextRefreshDigest,
+            DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            if (RefreshDigest != refreshDigest) return Task.FromResult<SessionIdentity?>(null);
+            AccessDigest = nextAccessDigest;
+            RefreshDigest = nextRefreshDigest;
+            return Task.FromResult<SessionIdentity?>(Identity(now));
+        }
+
+        public Task<SessionIdentity?> AuthenticateAsync(string accessDigest, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            AuthenticationCalls++;
+            return Task.FromResult(AccessDigest == accessDigest ? Identity(now) : null);
+        }
+
+        public Task<bool> RevokeAsync(string accessDigest, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            RevocationCalls++;
+            if (AccessDigest != accessDigest) return Task.FromResult(false);
+            AccessDigest = null;
+            RefreshDigest = null;
+            return Task.FromResult(true);
+        }
+
+        private SessionIdentity Identity(DateTimeOffset now) =>
+            new(_session, _user, Kind, now.AddMinutes(10), now.AddDays(30));
+    }
+}

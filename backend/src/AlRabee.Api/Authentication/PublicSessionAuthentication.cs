@@ -48,6 +48,7 @@ internal sealed class PublicSessionAuthentication(IOptionsMonitor<Authentication
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
+        Response.Headers.CacheControl = "no-store";
         Response.Headers.WWWAuthenticate = "Bearer";
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         return Task.CompletedTask;
