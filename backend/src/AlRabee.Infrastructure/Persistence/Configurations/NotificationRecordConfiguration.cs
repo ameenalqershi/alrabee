@@ -24,5 +24,20 @@ internal sealed class NotificationRecordConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.Body).HasMaxLength(4000).IsRequired();
         builder.HasOne<UserRecord>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.UserId, x.ReadAt, x.CreatedAt });
+        builder.HasIndex(x => new { x.UserId, x.CreatedAt, x.Id }).IsDescending(false, true, true);
+        builder.HasIndex(x => x.SourceEventId).IsUnique();
+        builder.HasOne<ApplicationOutboxRecord>().WithMany().HasForeignKey(x => x.SourceEventId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationRecord>().WithMany().HasForeignKey(x => x.ApplicationId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class NotificationPreferenceConfiguration : IEntityTypeConfiguration<NotificationPreferenceRecord>
+{
+    public void Configure(EntityTypeBuilder<NotificationPreferenceRecord> b)
+    {
+        b.ToTable("NotificationPreferences");
+        b.HasKey(x => x.UserId);
+        b.Property(x => x.UserId).ValueGeneratedNever();
+        b.HasOne<PublicAccountRecord>().WithOne().HasForeignKey<NotificationPreferenceRecord>(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
     }
 }

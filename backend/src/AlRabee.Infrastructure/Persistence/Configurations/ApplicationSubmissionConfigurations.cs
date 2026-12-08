@@ -28,7 +28,8 @@ internal sealed class ApplicationOutboxConfiguration : IEntityTypeConfiguration<
     {
         b.ToTable("ApplicationOutbox", t =>
         {
-            t.HasCheckConstraint("CK_ApplicationOutbox_event", "\"EventType\" = 'Application.Submitted'");
+            t.HasCheckConstraint("CK_ApplicationOutbox_event", "\"EventType\" IN ('Application.Submitted','Application.Review','Application.Interview','Application.Accepted','Application.Rejected','Application.Withdrawn')");
+            t.HasCheckConstraint("CK_ApplicationOutbox_attempts", "\"Attempts\" BETWEEN 0 AND 5 AND (\"FailedAt\" IS NULL OR (\"Attempts\" = 5 AND \"ProcessedAt\" IS NULL))");
             t.HasCheckConstraint("CK_ApplicationOutbox_dates", "\"ProcessedAt\" IS NULL OR \"ProcessedAt\" >= \"OccurredAt\"");
         });
         b.HasKey(x => x.Id);
@@ -37,5 +38,6 @@ internal sealed class ApplicationOutboxConfiguration : IEntityTypeConfiguration<
         b.HasOne<ApplicationRecord>().WithMany().HasForeignKey(x => x.ApplicationId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.ApplicationId, x.EventType }).IsUnique();
         b.HasIndex(x => new { x.OccurredAt, x.Id }).HasFilter("\"ProcessedAt\" IS NULL");
+        b.HasIndex(x => new { x.NextAttemptAt, x.OccurredAt, x.Id }).HasFilter("\"ProcessedAt\" IS NULL AND \"FailedAt\" IS NULL");
     }
 }

@@ -7,4 +7,7 @@ public sealed class ApplicationOutboxRecord
     public string EventType { get; set; } = "";
     public DateTimeOffset OccurredAt { get; set; }
     public DateTimeOffset? ProcessedAt { get; set; }
+    public int Attempts { get; set; }
+    public DateTimeOffset? NextAttemptAt { get; set; }
+    public DateTimeOffset? FailedAt { get; set; }
 }

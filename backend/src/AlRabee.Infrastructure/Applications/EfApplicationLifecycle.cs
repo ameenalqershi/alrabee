@@ -56,6 +56,7 @@ public sealed class EfApplicationLifecycle(AlRabeeDbContext db, TimeProvider clo
             FromStatus = from, ToStatus = next, OccurredAt = now, Revision = app.Revision, Reason = candidate ? null : reason!.Trim() });
         db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actor, OrganizationId = app.OrganizationId,
             Action = "Application." + command, TargetId = id, OccurredAt = now });
+        db.Set<ApplicationOutboxRecord>().Add(new() { Id = Guid.NewGuid(), ApplicationId = id, EventType = "Application." + next, OccurredAt = now });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new(LifecycleOutcome.Saved, State(app));

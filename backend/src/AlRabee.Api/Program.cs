@@ -13,6 +13,7 @@ using AlRabee.Infrastructure.Jobs;
 using AlRabee.Infrastructure.Identity;
 using AlRabee.Infrastructure.Readiness;
 using AlRabee.Infrastructure.Persistence;
+using AlRabee.Infrastructure.Notifications;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
@@ -42,6 +43,7 @@ builder.Services.AddCandidateProfiles();
 builder.Services.AddOrganizations();
 builder.Services.AddStaffingRequests();
 builder.Services.AddStaffJobs();
+builder.Services.AddNotifications();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
 builder.Services.AddPublicSessions();
@@ -95,6 +97,7 @@ app.MapSavedJobEndpoints();
 app.MapApplicationSubmission();
 app.MapApplicationLifecycle();
 app.MapStaffCandidateEndpoints();
+app.MapNotifications();
 app.Run();
 
 public partial class Program { }

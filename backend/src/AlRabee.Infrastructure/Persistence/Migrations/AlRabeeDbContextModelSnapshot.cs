@@ -106,10 +106,19 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ApplicationId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone");
@@ -125,11 +134,16 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasIndex("OccurredAt", "Id")
                         .HasFilter("\"ProcessedAt\" IS NULL");
 
+                    b.HasIndex("NextAttemptAt", "OccurredAt", "Id")
+                        .HasFilter("\"ProcessedAt\" IS NULL AND \"FailedAt\" IS NULL");
+
                     b.ToTable("ApplicationOutbox", "recruitment", t =>
                         {
+                            t.HasCheckConstraint("CK_ApplicationOutbox_attempts", "\"Attempts\" BETWEEN 0 AND 5 AND (\"FailedAt\" IS NULL OR (\"Attempts\" = 5 AND \"ProcessedAt\" IS NULL))");
+
                             t.HasCheckConstraint("CK_ApplicationOutbox_dates", "\"ProcessedAt\" IS NULL OR \"ProcessedAt\" >= \"OccurredAt\"");
 
-                            t.HasCheckConstraint("CK_ApplicationOutbox_event", "\"EventType\" = 'Application.Submitted'");
+                            t.HasCheckConstraint("CK_ApplicationOutbox_event", "\"EventType\" IN ('Application.Submitted','Application.Review','Application.Interview','Application.Accepted','Application.Rejected','Application.Withdrawn')");
                         });
                 });
 
@@ -888,9 +902,25 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.ToTable("SavedJobs", "recruitment");
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Notifications.NotificationPreferenceRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ApplicationStatusUpdates")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("NotificationPreferences", "recruitment");
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Notifications.NotificationRecord", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ApplicationId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Body")
@@ -904,6 +934,9 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ReadAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("SourceEventId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -913,6 +946,14 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId");
+
+                    b.HasIndex("SourceEventId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
 
                     b.HasIndex("UserId", "ReadAt", "CreatedAt");
 
@@ -1470,8 +1511,27 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Notifications.NotificationPreferenceRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", null)
+                        .WithOne()
+                        .HasForeignKey("AlRabee.Infrastructure.Persistence.Records.Notifications.NotificationPreferenceRecord", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Notifications.NotificationRecord", b =>
                 {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationOutboxRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SourceEventId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
                         .WithMany()
                         .HasForeignKey("UserId")

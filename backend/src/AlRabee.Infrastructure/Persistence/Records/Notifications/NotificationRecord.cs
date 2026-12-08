@@ -8,4 +8,6 @@ public sealed class NotificationRecord
     public string Body { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? ReadAt { get; set; }
+    public Guid? SourceEventId { get; set; }
+    public Guid? ApplicationId { get; set; }
 }
