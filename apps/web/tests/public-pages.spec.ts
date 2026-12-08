@@ -87,3 +87,76 @@ test('plain detail is not fabricated into sections; 404 and auth failure handled
  await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({status:404,json:{}}));
  await page.reload();await expect(page.getByText('هذه الوظيفة غير متاحة.')).toBeVisible();
 });
+
+const cvId='44444444-4444-4444-8444-444444444444';
+const candidate={sessionId:'55555555-5555-4555-8555-555555555555',userId:'66666666-6666-4666-8666-666666666666',accountKind:'Candidate',accessExpiresAt:'2027-01-01T00:00:00Z',expiresAt:'2027-01-01T00:00:00Z'};
+const cv={id:cvId,name:'synthetic.pdf',sizeBytes:100,status:'Clean',createdAt:stamp};
+const receipt={id:'77777777-7777-4777-8777-777777777777',jobId:job.id,submittedAt:stamp};
+test('application requires clean CV and explicit consent; server receipt alone confirms',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/candidate/cvs',r=>r.fulfill({json:[cv,{...cv,id:'88888888-8888-4888-8888-888888888888',name:'pending.pdf',status:'Quarantined'}]}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic-csrf'}}));
+ let posts=0;
+ await page.route('**/api/v1/web/candidate/jobs/'+job.id+'/applications',r=>{posts++;expect(r.request().method()).toBe('POST');expect(r.request().headers()['x-csrf-token']).toBe('synthetic-csrf');expect(r.request().postDataJSON()).toEqual({documentId:cvId,coverLetter:'رسالة اختبار',consentVersion:'cv-sharing-v1'});return r.fulfill({status:201,json:receipt});});
+ await page.goto('/jobs/'+job.id+'/apply');
+ await expect(page.getByRole('heading',{name:'قدّم على الوظيفة'})).toBeVisible();
+ const select=page.getByRole('combobox',{name:'السيرة الذاتية PDF'});
+ await expect(select.locator('option').filter({hasText:'pending.pdf'})).toBeDisabled();
+ await select.selectOption(cvId);
+ await page.evaluate(()=>document.fonts.ready);
+ const panel=await page.locator('[data-figma-node="1:171"]').boundingBox();expect(panel).not.toBeNull();expect(panel!.x).toBe(370);expect(panel!.y).toBe(126);expect(panel!.width).toBe(700);expect(panel!.height).toBe(760);
+ const consent=page.getByRole('checkbox');await expect(consent).not.toBeChecked();
+ await expect(page.getByRole('button',{name:'إرسال الطلب'})).toBeDisabled();
+ await page.getByRole('textbox',{name:'رسالة تعريفية (اختياري)'}).fill('رسالة اختبار');
+ await consent.check();
+ expect(posts).toBe(0);
+ await page.getByRole('button',{name:'إرسال الطلب'}).click();
+ await expect(page.getByRole('heading',{name:'تم إرسال طلبك بنجاح'})).toBeVisible();expect(posts).toBe(1);
+ const b=await page.locator('[data-figma-node="1:198"]').boundingBox();expect(b).not.toBeNull();expect(b!.width).toBe(700);expect(b!.height).toBe(480);
+ await page.reload();await expect(page.getByRole('heading',{name:'تم إرسال طلبك بنجاح'})).toHaveCount(0);
+});
+test('submission transient failure retries the exact same payload and does not falsely confirm',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/candidate/cvs',r=>r.fulfill({json:[cv]}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ const payloads:unknown[]=[];
+ await page.route('**/api/v1/web/candidate/jobs/'+job.id+'/applications',r=>{payloads.push(r.request().postDataJSON());return payloads.length===1?r.fulfill({status:503,json:{}}):r.fulfill({status:200,json:receipt});});
+ await page.goto('/jobs/'+job.id+'/apply');
+ await page.getByRole('combobox',{name:'السيرة الذاتية PDF'}).selectOption(cvId);
+ await page.getByRole('checkbox').check();
+ await page.getByRole('button',{name:'إرسال الطلب'}).click();
+ await expect(page.getByText('الخدمة غير متاحة مؤقتاً. أعد المحاولة بالبيانات نفسها.')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'تم إرسال طلبك بنجاح'})).toHaveCount(0);
+ await expect(page.getByRole('combobox')).toBeDisabled();
+ await page.getByRole('button',{name:'إعادة إرسال الطلب نفسه'}).click();
+ await expect(page.getByRole('heading',{name:'تم إرسال طلبك بنجاح'})).toBeVisible();
+ expect(payloads).toHaveLength(2);expect(payloads[1]).toEqual(payloads[0]);
+});
+test('employer and anonymous cannot access candidate application controls',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.goto('/jobs/'+job.id+'/apply');await expect(page.getByText('التقديم متاح للباحثين عن عمل فقط.')).toBeVisible();await expect(page.getByRole('checkbox')).toHaveCount(0);
+ await page.unroute('**/api/v1/web/sessions/current');
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({status:401,json:{}}));
+ await page.reload();await expect(page.getByText('سجّل الدخول بحساب الباحث عن عمل.')).toBeVisible();await expect(page.getByRole('button',{name:'إرسال الطلب'})).toHaveCount(0);
+});
+test('PDF upload uses raw body, encoded name, and quarantine cannot be selected',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ let uploaded=false;
+ await page.route('**/api/v1/web/candidate/cvs',r=>{
+  if(r.request().method()==='POST'){
+   expect(r.request().headers()['content-type']).toBe('application/pdf');expect(r.request().headers()['x-file-name']).toBe(encodeURIComponent('اختبار.pdf'));expect(r.request().postData()).toBe('%PDF-1.4 synthetic');uploaded=true;return r.fulfill({status:201,json:{...cv,name:'اختبار.pdf',status:'Quarantined'}});
+  }return r.fulfill({json:uploaded?[{...cv,name:'اختبار.pdf',status:'Quarantined'}]:[]});
+ });
+ await page.goto('/jobs/'+job.id+'/apply');
+ await page.getByLabel('رفع سيرة ذاتية PDF').setInputFiles({name:'اختبار.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 synthetic')});
+ await page.getByRole('button',{name:'رفع PDF'}).click();
+ await expect(page.getByText('السيرة قيد الفحص، لا يمكن التقديم بها الآن')).toBeVisible();
+ await expect(page.getByRole('combobox').locator('option').filter({hasText:'اختبار.pdf'})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'إرسال الطلب'})).toBeDisabled();expect(uploaded).toBe(true);
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+});
