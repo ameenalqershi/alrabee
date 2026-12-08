@@ -241,6 +241,38 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.PasswordRecoveryRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("Digest")
+                        .IsUnique();
+
+                    b.ToTable("PasswordRecoveries", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_PasswordRecoveries_dates", "\"ExpiresAt\" > \"IssuedAt\" AND (\"ConsumedAt\" IS NULL OR (\"ConsumedAt\" >= \"IssuedAt\" AND \"ConsumedAt\" < \"ExpiresAt\"))");
+
+                            t.HasCheckConstraint("CK_PasswordRecoveries_digest", "\"Digest\" ~ '^[0-9A-F]{64}$'");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -742,6 +774,15 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", null)
                         .WithOne()
                         .HasForeignKey("AlRabee.Infrastructure.Persistence.Records.Identity.EmailVerificationRecord", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.PasswordRecoveryRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", null)
+                        .WithOne()
+                        .HasForeignKey("AlRabee.Infrastructure.Persistence.Records.Identity.PasswordRecoveryRecord", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
