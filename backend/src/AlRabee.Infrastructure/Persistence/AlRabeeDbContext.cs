@@ -31,6 +31,9 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
     public DbSet<PublicAccountRecord> PublicAccounts => Set<PublicAccountRecord>();
     public DbSet<EmailVerificationRecord> EmailVerifications => Set<EmailVerificationRecord>();
 
+    public DbSet<PublicSessionRecord> PublicSessions => Set<PublicSessionRecord>();
+    public DbSet<RefreshGrantRecord> RefreshGrants => Set<RefreshGrantRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) => ConfigureModel(modelBuilder);
 
     internal static void ConfigureModel(ModelBuilder modelBuilder)
@@ -39,6 +42,8 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
         modelBuilder.ApplyConfiguration(new UserRecordConfiguration());
         modelBuilder.ApplyConfiguration(new PublicAccountRecordConfiguration());
         modelBuilder.ApplyConfiguration(new EmailVerificationRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new PublicSessionRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new RefreshGrantRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ProfileRecordConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationRecordConfiguration());
         modelBuilder.ApplyConfiguration(new MembershipRecordConfiguration());
