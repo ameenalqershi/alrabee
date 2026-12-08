@@ -11,7 +11,8 @@
     "test:e2e": "playwright test",
     "storybook": "storybook dev -p 6006",
     "build:storybook": "storybook build",
-    "compare:figma": "node scripts/compare-figma.mjs"
+    "compare:figma": "node scripts/compare-figma.mjs",
+    "test:public": "playwright test -c playwright.public.config.ts"
   },
   "private": true,
   "dependencies": {

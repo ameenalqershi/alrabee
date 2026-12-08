@@ -1,0 +1,79 @@
+.page { min-height:1024px;background:var(--surface); }
+.page h1,.page h2,.page p { margin:0; }
+.header { height:88px;background:var(--paper); }
+.headerInner { direction:ltr;max-width:1440px;height:100%;padding:0 72px 0 64px;margin:auto;display:grid;grid-template-columns:144px 140px minmax(0,1fr) 150px;gap:16px;align-items:center; }
+.headerInner > :last-child { direction:rtl; }
+.employerButton { width:144px;white-space:nowrap; }
+.login { text-align:right;direction:rtl;font-weight:700;font-size:15px;text-decoration:none; }
+.nav { direction:rtl;display:flex;justify-content:flex-start;gap:32px;align-items:center;width:600px;max-width:100%;margin-right:54px;justify-self:end;font-size:17px;font-weight:700; }
+.nav a {text-decoration:none;white-space:nowrap;}
+.main { max-width:1440px;margin:auto;padding:24px 64px 36px; }
+.hero { direction:ltr;background:var(--ink);border-radius:24px;min-height:340px;padding:40px 52px 40px 40px;display:grid;grid-template-columns:304px minmax(0,1fr);gap:48px; }
+.graphic {background:var(--accent);border-radius:32px;height:260px;display:grid;place-items:center;}
+.inset {background:var(--accent-soft);border-radius:20px;width:244px;height:200px;display:flex;flex-direction:column;align-items:center;padding-top:22px;}
+.graphicNumber {font-weight:700;font-size:76px;line-height:91px;}
+.graphicLabel {font-weight:700;font-size:20px;line-height:24px;margin-top:10px;}
+.heroContent {direction:rtl;text-align:right;padding-top:2px;}
+.heroContent h1 {font-size:56px;line-height:67px;color:var(--paper);font-weight:700;}
+.heroContent p {font-size:20px;line-height:24px;color:var(--accent-soft);margin:21px 0 56px;}
+.search {display:grid;grid-template-columns:minmax(0,370fr) minmax(0,320fr) 150px;gap:12px;align-items:center;}
+.search button {margin-inline-start:4px;}
+.latest {margin-top:30px;}
+.latest h2 {font-size:34px;line-height:41px;font-weight:700;}
+.latest > p {font-size:16px;line-height:19px;color:var(--muted);margin-top:11px;}
+.jobs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:21px;}
+.categories {margin-top:38px;}
+.categories h2 {font-size:27px;line-height:32px;font-weight:700;}
+.chips {margin-top:23px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px;}
+.chips a {display:flex;align-items:center;justify-content:center;height:36px;border-radius:18px;border:1px solid var(--border);background:var(--paper);font-size:13px;text-decoration:none;}
+.chips .selected {background:var(--accent-soft);font-weight:700;}
+.banner {margin-top:35px;min-height:102px;background:var(--accent-soft);border-radius:18px;padding:18px 24px 28px;display:flex;align-items:center;justify-content:space-between;gap:36px;}
+.banner h2 {font-size:25px;line-height:30px;font-weight:700;}
+.banner p {font-size:15px;line-height:18px;color:var(--muted);margin-top:8px;}
+.banner button {width:190px;flex-shrink:0;align-self:center;}
+@media (max-width:1100px) {
+ .headerInner {padding:0 24px;grid-template-columns:144px 100px minmax(0,1fr) 150px;gap:12px;}
+ .nav {width:auto;margin-right:0;gap:16px;flex-wrap:wrap;}
+ .main {padding:24px;}
+ .hero {grid-template-columns:244px minmax(0,1fr);padding:32px;gap:24px;}
+ .inset {width:190px;}
+ .search {grid-template-columns:1fr 1fr;}
+ .search button {grid-column:1/-1;}
+}
+@media(max-width:700px) {
+ .page {min-height:100vh;}
+ .header {height:auto;}
+ .headerInner {grid-template-columns:1fr 150px;gap:12px;padding:16px;}
+ .headerInner > :last-child {grid-column:2;grid-row:1;}
+ .employerButton {grid-column:1;grid-row:1;width:100%;white-space:normal;}
+ .login {grid-column:1;grid-row:2;text-align:left;}
+ .nav {grid-column:1/-1;grid-row:3;width:100%;justify-content:center;gap:14px;}
+ .main {padding:16px;}
+ .hero {display:flex;flex-direction:column-reverse;padding:20px;gap:24px;}
+ .heroContent h1 {font-size:36px;line-height:44px;}
+ .heroContent p {font-size:17px;line-height:25px;margin:14px 0 24px;}
+ .search {grid-template-columns:1fr;}
+ .search button {margin-inline-start:0;}
+ .graphic {height:200px;}
+ .inset {height:152px;padding-top:10px;}
+ .graphicNumber {font-size:58px;line-height:70px;}
+ .jobs {grid-template-columns:1fr;}
+ .chips {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .banner {flex-direction:column;align-items:stretch;padding:20px;gap:16px;}
+ .banner button {width:100%;}
+}
+
+/* Align desktop content with the exported Figma text and button positions. */
+@media (min-width:1101px) {
+ .headerInner > :last-child {transform:translateY(-1px);}
+ .nav,.login {transform:translateY(-2px);}
+ .banner button {transform:translateY(5px);}
+}
+.accentLink,.darkLink {display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 12px;border-radius:var(--radius-control);font-size:15px;font-weight:700;text-decoration:none;text-align:center;}
+.accentLink {background:var(--accent);color:var(--ink);}
+.darkLink {background:var(--ink);color:white;width:190px;flex-shrink:0;}
+.brandLink {text-decoration:none;}
+.state {min-height:148px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;color:var(--muted);}
+.error {color:#a52626;margin-top:8px;}
+@media(min-width:1101px){.banner .darkLink{transform:translateY(5px);}}
+@media(max-width:700px){.darkLink{width:100%;}}
