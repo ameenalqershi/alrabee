@@ -40,5 +40,17 @@ public sealed class CvStorage(IOptions<RuntimeDependencyOptions> options)
         return bytes;
     }
 
+    public IEnumerable<Guid> OldCanonicalFiles(DateTimeOffset cutoff)
+    {
+        var root=Path.GetDirectoryName(PathFor(Guid.Empty))!;
+        foreach(var path in Directory.EnumerateFiles(root,"cv-*.pdf",SearchOption.TopDirectoryOnly))
+        {
+            var name=Path.GetFileName(path);
+            if(name.Length!=39 || !Guid.TryParseExact(name.AsSpan(3,32),"N",out var id) || name!=Key(id))continue;
+            var info=new FileInfo(path);
+            if((info.Attributes&FileAttributes.ReparsePoint)==0 && info.LastWriteTimeUtc<=cutoff.UtcDateTime)yield return id;
+        }
+    }
+
     public void Delete(Guid id) => File.Delete(PathFor(id));
 }

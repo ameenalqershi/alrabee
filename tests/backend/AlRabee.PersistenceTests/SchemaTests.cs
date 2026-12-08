@@ -29,10 +29,10 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         await VerifyUpgradePreservesLegacyJob(db, migrator);
-        Assert.Equal(19, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(20, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(33, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
+        Assert.Equal(34, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
         try
         {
             var now = DateTimeOffset.UtcNow;
@@ -137,12 +137,15 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
             await db.Notifications.Where(n => n.SourceEventId != null).ExecuteDeleteAsync();
             await db.Set<AlRabee.Infrastructure.Persistence.Records.Notifications.NotificationPreferenceRecord>().ExecuteDeleteAsync();
             await db.Set<AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationOutboxRecord>().ExecuteDeleteAsync();
+            await db.Set<AlRabee.Infrastructure.Persistence.Records.Privacy.ErasureRequestRecord>().ExecuteDeleteAsync();
+            await db.PublicAccounts.Where(a=>a.Erased).ExecuteUpdateAsync(s=>s.SetProperty(a=>a.Erased,false));
+            await db.Set<AlRabee.Infrastructure.Persistence.Records.Candidates.DocumentSecurityRecord>().ExecuteUpdateAsync(s=>s.SetProperty(a=>a.BytesErasedAt,(DateTimeOffset?)null));
             await migrator.MigrateAsync(Migration.InitialDatabase);
         }
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"Users\"') IS NOT NULL AS \"Value\"").SingleAsync());
         await migrator.MigrateAsync();
-        Assert.Equal(19, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(20, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(0, await db.Users.CountAsync());
         Assert.Equal(0, await db.StaffingRequests.CountAsync());
         await migrator.MigrateAsync(Migration.InitialDatabase);

@@ -90,8 +90,8 @@ internal static class CandidateCvScenarios
             Assert.Null(await documents.DownloadStaffAsync(staffId, Guid.NewGuid(), quarantined.Id, default));
             Assert.Null(await documents.DownloadStaffAsync(employer, grant.Identity.SessionId, quarantined.Id, default));
             Assert.Null(await documents.DownloadStaffAsync(staffId, grant.Identity.SessionId, rejected.Id, default));
-            Assert.Equal(data, (await documents.DownloadStaffAsync(staffId, grant.Identity.SessionId, quarantined.Id, default))!.Content);
-            Assert.True(await db.AuditEvents.AnyAsync(x => x.ActorUserId == staffId && x.TargetId == quarantined.Id && x.Action == "Staff.CvDownloaded"));
+            Assert.Null(await documents.DownloadStaffAsync(staffId, grant.Identity.SessionId, quarantined.Id, default));
+            Assert.False(await db.AuditEvents.AnyAsync(x => x.ActorUserId == staffId && x.TargetId == quarantined.Id && x.Action == "Staff.CvDownloaded"));
 
             scanner.Outcome = CvScanOutcome.Unavailable;
             async Task<CvWriteResult> Replace(Guid actor, Guid id)

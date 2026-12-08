@@ -10,11 +10,13 @@ internal sealed class DocumentSecurityRecordConfiguration : IEntityTypeConfigura
     {
         b.ToTable("DocumentSecurity", t =>
         {
+            t.HasCheckConstraint("CK_DocumentSecurity_erased", "\"BytesErasedAt\" IS NULL OR \"Status\" = 'Deleted'");
             t.HasCheckConstraint("CK_DocumentSecurity_digest", "\"Digest\" ~ '^[0-9A-F]{64}$'");
             t.HasCheckConstraint("CK_DocumentSecurity_status", "\"Status\" IN ('Quarantined','Clean','Rejected','Deleted')");
             t.HasCheckConstraint("CK_DocumentSecurity_scan", "\"Status\" NOT IN ('Clean','Rejected') OR \"ScannedAt\" IS NOT NULL");
         });
         b.HasKey(x => x.DocumentId);
+        b.HasIndex(x=>new{x.Status,x.BytesErasedAt,x.DocumentId});
         b.Property(x => x.DocumentId).ValueGeneratedNever();
         b.Property(x => x.Digest).HasMaxLength(64).IsRequired();
         b.Property(x => x.Status).HasMaxLength(24).IsRequired();

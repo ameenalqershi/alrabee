@@ -10,6 +10,7 @@ internal sealed class PublicAccountRecordConfiguration : IEntityTypeConfiguratio
     {
         builder.ToTable("PublicAccounts", t =>
         {
+            t.HasCheckConstraint("CK_PublicAccounts_erasure", "\"Erased\" = FALSE OR \"Suspended\" = TRUE");
             t.HasCheckConstraint("CK_PublicAccounts_moderation", "\"ModerationRevision\" >= 0");
             t.HasCheckConstraint("CK_PublicAccounts_kind", "\"Kind\" IN ('Candidate','Employer')");
             t.HasCheckConstraint("CK_PublicAccounts_email", "length(btrim(\"Email\")) > 0");

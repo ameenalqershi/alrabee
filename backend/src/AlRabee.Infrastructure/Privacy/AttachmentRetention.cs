@@ -1,0 +1,86 @@
+using AlRabee.Infrastructure.Candidates;
+using AlRabee.Infrastructure.Persistence;
+using AlRabee.Infrastructure.Persistence.Records.Candidates;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+namespace AlRabee.Infrastructure.Privacy;
+public sealed class PrivacyRetentionOptions
+{
+    public bool Enabled {get;init;}
+    public int UnlinkedDays {get;init;}=365;
+    public int OrphanGraceHours {get;init;}=48;
+    public int BatchSize {get;init;}=25;
+    public int IntervalMinutes {get;init;}=60;
+    public bool Valid()=>UnlinkedDays is >=30 and <=3650 && OrphanGraceHours is >=24 and <=720 && BatchSize is >=1 and <=100 && IntervalMinutes is >=1 and <=1440;
+}
+public sealed class AttachmentRetention(AlRabeeDbContext db,CvStorage storage,IOptions<PrivacyRetentionOptions> options,TimeProvider clock)
+{
+    public async Task<int> SweepAsync(CancellationToken ct)
+    {
+        var policy=options.Value;
+        if(!policy.Valid())throw new InvalidOperationException("Invalid retention policy.");
+        var now=clock.GetUtcNow();
+        var cutoff=now.AddDays(-policy.UnlinkedDays);
+        var candidates=await (from s in db.Set<DocumentSecurityRecord>()
+            join d in db.Documents on s.DocumentId equals d.Id
+            where s.BytesErasedAt==null && (s.Status=="Deleted" || d.CreatedAt<=cutoff)
+            && !db.Applications.Any(a=>a.DocumentId==d.Id)
+            orderby d.CreatedAt,d.Id select new{d.Id,d.UserId}).Take(policy.BatchSize).ToListAsync(ct);
+        int removed=0;
+        foreach(var item in candidates)
+        {
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
+            await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {item.UserId} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+            var row=await db.Set<DocumentSecurityRecord>().SingleOrDefaultAsync(s=>s.DocumentId==item.Id&&s.BytesErasedAt==null,ct);
+            if(row==null||await db.Applications.AnyAsync(a=>a.DocumentId==item.Id,ct))continue;
+            row.Status="Deleted";
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            try{storage.Delete(item.Id);}
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){db.ChangeTracker.Clear();continue;}
+            await db.Set<DocumentSecurityRecord>().Where(s=>s.DocumentId==item.Id&&s.Status=="Deleted").ExecuteUpdateAsync(s=>s.SetProperty(x=>x.BytesErasedAt,now),ct);
+            db.ChangeTracker.Clear();removed++;
+        }
+        await using var orphanTx=await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(160016)",ct);
+        // Check all canonical names, but cap removals. Operator-controlled, shared storage only.
+        foreach(var id in storage.OldCanonicalFiles(now.AddHours(-policy.OrphanGraceHours)))
+        {
+            ct.ThrowIfCancellationRequested();
+            if(await db.Documents.AnyAsync(d=>d.Id==id,ct))continue;
+            try{storage.Delete(id);removed++;}
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){ }
+            if(removed>=policy.BatchSize*2)break;
+        }
+        await orphanTx.CommitAsync(ct);
+        return removed;
+    }
+}
+internal sealed class PrivacyRetentionWorker(IServiceScopeFactory scopes,IOptions<PrivacyRetentionOptions> options,TimeProvider clock,ILogger<PrivacyRetentionWorker> logger):BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        if(!options.Value.Enabled)return;
+        using var timer=new PeriodicTimer(TimeSpan.FromMinutes(options.Value.IntervalMinutes),clock);
+        while(await timer.WaitForNextTickAsync(ct))
+        {
+            try{await using var scope=scopes.CreateAsyncScope();await scope.ServiceProvider.GetRequiredService<AttachmentRetention>().SweepAsync(ct);}
+            catch(OperationCanceledException) when(ct.IsCancellationRequested){return;}
+            catch(Exception){logger.LogWarning("Private attachment retention cycle failed.");}
+        }
+    }
+}
+public static class PrivacyRegistration
+{
+    public static IServiceCollection AddPrivacy(this IServiceCollection services)
+    {
+        services.AddOptions<PrivacyRetentionOptions>().BindConfiguration("PrivacyRetention").Validate(o=>o.Valid(),"Invalid retention policy.").ValidateOnStart();
+        services.AddScoped<AlRabee.Application.Privacy.IPrivacyService,EfPrivacyService>();
+        services.AddScoped<AttachmentRetention>();
+        services.AddHostedService<PrivacyRetentionWorker>();
+        return services;
+    }
+}

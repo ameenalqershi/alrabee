@@ -26,8 +26,9 @@ public sealed class ApplicationNotificationDispatcher(AlRabeeDbContext db, TimeP
         try
         {
             var owner = await db.Applications.Where(a => a.Id == item.ApplicationId).Select(a => a.CandidateId).SingleAsync(ct);
+            await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {owner} FOR UPDATE").AsNoTracking().ToListAsync(ct);
             var message = NotificationPolicy.Message(item.EventType) ?? throw new InvalidOperationException("Unknown event.");
-            var eligible = await db.PublicAccounts.AnyAsync(a => a.UserId == owner && a.Kind == "Candidate", ct);
+            var eligible = await db.PublicAccounts.AnyAsync(a => a.UserId == owner && !a.Erased && a.Kind == "Candidate", ct);
             var optedOut = await db.Set<NotificationPreferenceRecord>().AnyAsync(p => p.UserId == owner && !p.ApplicationStatusUpdates, ct);
             if (eligible && (item.EventType == "Application.Submitted" || !optedOut) &&
                 !await db.Notifications.AnyAsync(n => n.SourceEventId == id, ct))

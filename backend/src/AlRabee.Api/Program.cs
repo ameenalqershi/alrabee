@@ -14,11 +14,18 @@ using AlRabee.Infrastructure.Identity;
 using AlRabee.Infrastructure.Readiness;
 using AlRabee.Infrastructure.Persistence;
 using AlRabee.Infrastructure.Notifications;
+using AlRabee.Infrastructure.Privacy;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
 var provisionStaff = args.Length == 1 && args[0] == "--provision-staff";
 var builder = WebApplication.CreateBuilder(provisionStaff ? [] : args);
+// Do not log request bodies, raw URLs, SQL parameters or provider exception detail.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.Logging.AddFilter("Microsoft.AspNetCore.HttpLogging", LogLevel.None);
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.None);
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Update", LogLevel.None);
+builder.Logging.AddFilter("Npgsql", LogLevel.None);
 
 builder.Services.AddOptions<ServiceOptions>()
     .BindConfiguration(ServiceOptions.SectionName)
@@ -45,6 +52,7 @@ builder.Services.AddStaffingRequests();
 builder.Services.AddScoped<AlRabee.Application.Metrics.IRecruitmentDashboard, AlRabee.Infrastructure.Metrics.EfRecruitmentDashboard>();
 builder.Services.AddStaffJobs();
 builder.Services.AddNotifications();
+builder.Services.AddPrivacy();
 builder.Services.AddScoped<AlRabee.Application.Moderation.IPlatformModeration, AlRabee.Infrastructure.Moderation.EfPlatformModeration>();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
@@ -102,6 +110,7 @@ app.MapStaffCandidateEndpoints();
 app.MapNotifications();
 app.MapDashboards();
 app.MapModeration();
+app.MapPrivacy();
 app.Run();
 
 public partial class Program { }

@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using AlRabee.Application.Candidates;
 using AlRabee.Domain.Authorization;
+using AlRabee.Domain.Applications;
+using AlRabee.Infrastructure.Persistence.Records.Applications;
 using AlRabee.Domain.Candidates;
 using AlRabee.Infrastructure.Persistence;
 using AlRabee.Infrastructure.Persistence.Records.Audit;
@@ -53,6 +55,7 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
         }
         if (previous is null && await Entries().CountAsync(x => x.Document.UserId == ownerId && x.Security.Status != "Deleted", ct) >= CvPolicy.MaximumDocuments)
             return new(CvWriteOutcome.Quota);
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock_shared(160016)", ct);
         var id = Guid.NewGuid();
         var now = clock.GetUtcNow();
         var digest = Convert.ToHexString(SHA256.HashData(content));
@@ -119,9 +122,15 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
             !await db.Users.AnyAsync(x => x.Id == actorId && x.EmailConfirmed, ct) ||
             await db.PublicAccounts.AnyAsync(x => x.UserId == actorId, ct) ||
             !await db.StaffSessions.AnyAsync(s => s.Id == sessionId && s.UserId == actorId && s.RevokedAt == null && s.CreatedAt <= now && s.ExpiresAt > now, ct) ||
-            !await db.StaffPermissions.AnyAsync(p => p.UserId == actorId && p.Permission == (int)StaffPermission.ReadCandidateDocuments, ct))
+            !await db.StaffPermissions.AnyAsync(p => p.UserId == actorId && p.Permission == (int)StaffPermission.ReadCandidateDocuments, ct) ||
+            !await db.StaffPermissions.AnyAsync(p => p.UserId == actorId && p.Permission == (int)StaffPermission.ManageApplications, ct))
             return null;
         var row = await Entries().AsNoTracking().SingleOrDefaultAsync(x => x.Document.Id == id && x.Security.Status == "Clean", ct);
+        if (row is null || !await (from a in db.Applications
+            join snap in db.Set<ApplicationCvSnapshotRecord>() on a.Id equals snap.ApplicationId
+            where a.DocumentId == id && a.CandidateId == row.Document.UserId && snap.ConsentVersion == ApplicationSubmission.ConsentVersion &&
+                snap.Digest == row.Security.Digest && snap.SizeBytes == row.Document.SizeBytes && snap.OriginalName == row.Document.OriginalName
+            select a).AnyAsync(ct)) return null;
         var file = await Download(row, ct);
         if (file is null) return null;
         db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actorId, Action = "Staff.CvDownloaded", TargetId = id, OccurredAt = now });

@@ -35,11 +35,11 @@ internal static class CandidateCvEndpoints
         }
         endpoints.MapGet("/api/v1/staff/cvs/{id:guid}/download", StaffDownload)
             .WithName("DownloadStaffCv").WithTags("StaffCvs")
-            .RequireAuthorization(StaffAuthenticationHandler.PermissionPolicy(StaffPermission.ReadCandidateDocuments))
+            .RequireAuthorization(StaffAuthenticationHandler.PermissionPolicy(StaffPermission.ReadCandidateDocuments), StaffAuthenticationHandler.PermissionPolicy(StaffPermission.ManageApplications))
             .Produces(200, contentType: "application/pdf").ProducesProblem(401).ProducesProblem(403).ProducesProblem(404);
         endpoints.MapGet("/api/v1/staff/web/cvs/{id:guid}/download", StaffDownload)
             .WithName("DownloadStaffWebCv").WithTags("StaffCvs")
-            .RequireAuthorization(StaffAuthenticationHandler.PermissionPolicy(StaffPermission.ReadCandidateDocuments, true))
+            .RequireAuthorization(StaffAuthenticationHandler.PermissionPolicy(StaffPermission.ReadCandidateDocuments, true), StaffAuthenticationHandler.PermissionPolicy(StaffPermission.ManageApplications, true))
             .Produces(200, contentType: "application/pdf").ProducesProblem(401).ProducesProblem(403).ProducesProblem(404);
         return endpoints;
     }
