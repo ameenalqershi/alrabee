@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using AlRabee.Domain.Common;
 
 namespace AlRabee.Application.Identity;
@@ -10,13 +9,8 @@ public static class RegistrationRules
 
     public static Result<RegistrationDetails> Validate(string? email, string? displayName, string? accountKind, string? password)
     {
-        // This initial version accepts ASCII email addresses; IDN domains may use their punycode form.
-        var address = email?.Trim(' ');
-        if (string.IsNullOrEmpty(address) || address.Length > 254 ||
-            address.Any(c => !char.IsAscii(c) || char.IsControl(c) || char.IsWhiteSpace(c)) ||
-            !MailAddress.TryCreate(address, out var parsed) ||
-            !string.Equals(parsed.Address, address, StringComparison.Ordinal) ||
-            parsed.User.Length > 64)
+        var address = PublicEmail.NormalizeInput(email);
+        if (address is null)
             return Reject("registration.invalid_email", "Enter a valid email address.");
 
         var name = displayName?.Trim();

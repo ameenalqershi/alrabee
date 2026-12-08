@@ -38,6 +38,26 @@ public sealed class EfRegistrationStore(AlRabeeDbContext db) : IRegistrationStor
         }
     }
 
+    public async Task<string?> TryRotateAsync(string normalizedEmail, string digest, DateTimeOffset issuedAt,
+        DateTimeOffset expiresAt, DateTimeOffset issuedBeforeOrAt, CancellationToken cancellationToken = default)
+    {
+        var target = await (from account in db.PublicAccounts.AsNoTracking()
+                            join user in db.Users.AsNoTracking() on account.UserId equals user.Id
+                            where user.NormalizedEmail == normalizedEmail && !user.EmailConfirmed
+                            select new { account.UserId, account.Email }).SingleOrDefaultAsync(cancellationToken);
+        if (target is null)
+            return null;
+
+        // The row predicate is re-evaluated by PostgreSQL after concurrent updates.
+        // Confirmation and rotation contend for the same verification row.
+        var changed = await db.EmailVerifications
+            .Where(x => x.UserId == target.UserId && x.ConsumedAt == null && x.IssuedAt <= issuedBeforeOrAt)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Digest, digest)
+                .SetProperty(x => x.IssuedAt, issuedAt)
+                .SetProperty(x => x.ExpiresAt, expiresAt), cancellationToken);
+        return changed == 1 ? target.Email : null;
+    }
+
     public async Task<bool> TryConfirmAsync(string digest, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         // PostgreSQL rechecks the predicate after waiting for a concurrent writer.

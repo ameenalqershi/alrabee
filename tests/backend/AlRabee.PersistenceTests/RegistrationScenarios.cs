@@ -56,6 +56,38 @@ internal static class RegistrationScenarios
         Assert.True((await read.Users.AsNoTracking().SingleAsync(x => x.Id == user.Id)).EmailConfirmed);
         Assert.NotNull((await read.EmailVerifications.AsNoTracking().SingleAsync(x => x.UserId == user.Id)).ConsumedAt);
 
+        async Task<VerificationDelivery?> Resend(string? email)
+        {
+            await using var db = new AlRabeeDbContext(options);
+            return await new ResendVerificationService(new EfRegistrationStore(db), tokens).ResendAsync(email);
+        }
+
+        Assert.Null(await Resend(address));
+        Assert.Null(await Resend("unknown@example.invalid"));
+        Assert.Null(await Resend("invalid"));
+        var original = (await Register("resend@example.invalid", "Candidate")).DeliveryToken!;
+        Assert.Null(await Resend("resend@example.invalid"));
+        clock.Now = original.IssuedAt.AddMinutes(2).AddMilliseconds(-1);
+        Assert.Null(await Resend("resend@example.invalid"));
+        clock.Now = original.IssuedAt.AddMinutes(2);
+        var resends = await Task.WhenAll(Resend("resend@example.invalid"), Resend("RESEND@EXAMPLE.INVALID"));
+        var replacement = Assert.Single(resends, x => x is not null)!;
+        Assert.Single(resends, x => x is null);
+        Assert.Equal("resend@example.invalid", replacement.Email);
+        Assert.NotEqual(original.Digest, replacement.Token.Digest);
+        Assert.False(await Confirm(original.Secret));
+        Assert.True(await Confirm(replacement.Token.Secret));
+        Assert.Null(await Resend("resend@example.invalid"));
+
+        var race = (await Register("race@example.invalid", "Candidate")).DeliveryToken!;
+        clock.Now = race.IssuedAt.AddMinutes(2);
+        var confirmation = Confirm(race.Secret);
+        var rotation = Resend("race@example.invalid");
+        await Task.WhenAll(confirmation, rotation);
+        Assert.NotEqual(confirmation.Result, rotation.Result is not null);
+        if (rotation.Result is not null)
+            Assert.True(await Confirm(rotation.Result.Token.Secret));
+
         var expiring = (await Register("expiry@example.invalid", "Employer")).DeliveryToken!;
         clock.Now = expiring.ExpiresAt;
         Assert.False(await Confirm(expiring.Secret));
