@@ -2,6 +2,7 @@ name: PostgreSQL schema integration
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['backend/**', 'infra/database-schema-smoke.sh', 'infra/production/**', 'tests/backend/AlRabee.PersistenceTests/**', '.github/workflows/backend-schema.yml']
   pull_request:
     paths: ['backend/**', 'infra/database-schema-smoke.sh', 'infra/production/**', 'tests/backend/AlRabee.PersistenceTests/**', '.github/workflows/backend-schema.yml']
