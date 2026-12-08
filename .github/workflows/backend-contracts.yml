@@ -42,5 +42,3 @@ jobs:
           name: alrabee-api-clients-v1
           path: contracts/generated/
           if-no-files-found: error
-
-
