@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using AlRabee.Application.Identity;
 using AlRabee.Application.Identity.Sessions;
@@ -342,6 +344,63 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
         using var health = await client.GetAsync("/health/live");
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+    }
+
+    [Fact]
+    public async Task Shared_encrypted_key_ring_accepts_csrf_across_independent_hosts()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "alrabee-key-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var certPath = Path.Combine(directory, "test.pfx");
+            const string passphrase = "synthetic test certificate password";
+            using var rsa = RSA.Create(2048);
+            var request = new CertificateRequest("CN=AlRabee test only", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddDays(1));
+            await File.WriteAllBytesAsync(certPath, cert.Export(X509ContentType.Pfx, passphrase));
+            var store = new Store { AccountExists = true, Confirmed = true };
+            using var first = Shared();
+            using var second = Shared();
+            WebApplicationFactory<Program> Shared() => Enabled(store).WithWebHostBuilder(builder =>
+                builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["WebSessions:KeyRingDirectory"] = directory,
+                    ["WebSessions:KeyEncryptionCertificatePath"] = certPath,
+                    ["WebSessions:KeyEncryptionCertificatePassword"] = passphrase
+                })));
+            using var left = first.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
+            using var csrf = await left.GetAsync("/api/v1/web/sessions/csrf");
+            Assert.Equal(HttpStatusCode.OK, csrf.StatusCode);
+            using var json = JsonDocument.Parse(await csrf.Content.ReadAsStringAsync());
+            var cookie = Assert.Single(csrf.Headers.GetValues("Set-Cookie"), x => x.StartsWith("__Host-AlRabeeCsrf=", StringComparison.Ordinal)).Split(';')[0];
+            var key = Assert.Single(Directory.GetFiles(directory, "key-*.xml"));
+            Assert.Contains("encryptedSecret", await File.ReadAllTextAsync(key));
+            using var right = second.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
+            right.DefaultRequestHeaders.Add("Cookie", cookie);
+            right.DefaultRequestHeaders.Add("Origin", "https://localhost");
+            right.DefaultRequestHeaders.Add("X-CSRF-TOKEN", json.RootElement.GetProperty("requestToken").GetString());
+            using var login = await right.PostAsJsonAsync("/api/v1/web/sessions/login", new { email = "user@example.invalid", password = ExamplePassword });
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public void Production_public_auth_requires_shared_protection()
+    {
+        using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PublicSessions:Enabled"] = "true", ["DistributedCredentialLimits:Enabled"] = "false",
+                ["WebSessions:Enabled"] = "false"
+            }));
+        });
+        var error = Record.Exception(() => { using var client = host.CreateClient(); });
+        Assert.NotNull(error);
+        Assert.Contains("Production authentication requires", error.ToString());
     }
 
     private sealed class RecoveryStore : IPasswordRecoveryStore
