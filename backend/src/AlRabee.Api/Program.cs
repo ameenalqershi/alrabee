@@ -86,6 +86,7 @@ app.MapStaffWebSessionEndpoints();
 app.MapCandidateProfileEndpoints();
 app.MapCandidateCvEndpoints();
 app.MapOrganizationEndpoints();
+app.MapStaffingEndpoints();
 app.Run();
 
 public partial class Program { }
