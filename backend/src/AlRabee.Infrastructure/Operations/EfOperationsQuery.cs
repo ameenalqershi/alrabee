@@ -11,9 +11,12 @@ public sealed class EfOperationsQuery(AlRabeeDbContext db,TimeProvider clock):IO
     private async Task<bool> Authorized(Guid actor,Guid session,bool accounts,CancellationToken ct)
     {
         await db.StaffAccounts.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffAccounts\" WHERE \"UserId\"={actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+        // Serialize sensitive audit reads with concurrent session revocation.
+        var auth=(await db.StaffSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffSessions\" WHERE \"Id\"={session} AND \"UserId\"={actor} FOR UPDATE")
+            .AsNoTracking().ToListAsync(ct)).SingleOrDefault();
         var now=clock.GetUtcNow();
         if(!await db.StaffAccounts.AnyAsync(a=>a.UserId==actor&&a.Enabled,ct)||!await db.Users.AnyAsync(u=>u.Id==actor&&u.EmailConfirmed,ct)||
-            await db.PublicAccounts.AnyAsync(a=>a.UserId==actor,ct)||!await db.StaffSessions.AnyAsync(s=>s.Id==session&&s.UserId==actor&&s.RevokedAt==null&&s.CreatedAt<=now&&s.ExpiresAt>now,ct))return false;
+            await db.PublicAccounts.AnyAsync(a=>a.UserId==actor,ct)||auth is null||auth.RevokedAt!=null||auth.CreatedAt>now||auth.ExpiresAt<=now)return false;
         var grants=await db.StaffPermissions.Where(p=>p.UserId==actor).Select(p=>p.Permission).ToListAsync(ct);
         return grants.Contains((int)StaffPermission.ReadAudit)&&(!accounts||grants.Contains((int)StaffPermission.ManageUsers));
     }
@@ -43,7 +46,14 @@ public sealed class EfOperationsQuery(AlRabeeDbContext db,TimeProvider clock):IO
     public async Task<OperationsStatus?> StatusAsync(Guid actor,Guid session,CancellationToken ct)
     {
         await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct);
-        if(!await Authorized(actor,session,false,ct))return null;
+        try
+        {
+            if(!await Authorized(actor,session,false,ct))return null;
+        }
+        catch(Npgsql.PostgresException ex) when(ex.SqlState==Npgsql.PostgresErrorCodes.SerializationFailure)
+        {
+            return null;
+        }
         var events=db.Set<ApplicationOutboxRecord>().AsNoTracking();var now=clock.GetUtcNow();
         var pending=await events.LongCountAsync(e=>e.ProcessedAt==null&&e.FailedAt==null,ct);
         var failed=await events.LongCountAsync(e=>e.FailedAt!=null,ct);
