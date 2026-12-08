@@ -1,5 +1,6 @@
 name: Repository foundation checks
 on:
+  workflow_dispatch:
   push:
   pull_request:
 permissions:
@@ -18,3 +19,5 @@ jobs:
           grep -q 'Backend must not create or alter UI' AGENTS.md
           grep -q 'https://trello.com/b/ttF40Klr' README.md
       # Actual backend and UI build workflows will be introduced after scaffolding.
+      - name: Verify backend evidence gate tests
+        run: python3 -m unittest discover -s infra/quality -p test_release_evidence.py -v

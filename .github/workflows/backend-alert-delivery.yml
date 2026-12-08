@@ -1,5 +1,6 @@
 name: Isolated monitoring delivery
 on:
+  workflow_dispatch:
   push:
     paths: ['infra/production/alert*/**', 'infra/production/alert*.sh', 'infra/production/alerts.yml', '.github/workflows/backend-alert-delivery.yml']
   pull_request:

@@ -1,5 +1,6 @@
 name: Isolated ClamAV engine qualification
 on:
+  workflow_dispatch:
   push:
     paths: ['backend/**', 'tests/backend/AlRabee.CvScannerTests/**', '.github/workflows/backend-cv-scanner.yml']
   pull_request:

@@ -1,5 +1,6 @@
 name: Backend quality gates
 on:
+  workflow_dispatch:
   push:
     paths: ['backend/**', 'tests/backend/**', 'infra/**', 'contracts/**', '.github/workflows/backend-quality.yml']
   pull_request:
