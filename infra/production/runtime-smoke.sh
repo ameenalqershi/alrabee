@@ -81,6 +81,15 @@ SQL
 docker exec -i "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -1 -v ON_ERROR_STOP=1 < infra/production/runtime-grants.sql >/dev/null
 docker build -f infra/api.Dockerfile -t "$ALRABEE_IMAGE" . >/dev/null
 "${compose[@]}" config --quiet
+# An absent secret mount path must stop the host, not silently fall back.
+set +e
+timeout 20 "${compose[@]}" run --rm --no-deps -e ALRABEE_SECRETS_DIRECTORY=/nonexistent api > "$root/missing-secret.log" 2>&1
+missing_rc=$?
+set -e
+test "$missing_rc" -ne 0
+test "$missing_rc" -ne 124
+grep -q 'Configured secret directory is unavailable' "$root/missing-secret.log"
+
 "${compose[@]}" up -d
 url="https://localhost:$ALRABEE_HTTPS_PORT"
 request() { curl --cacert "$root/ca.pem" -sS --max-time 8 -o /dev/null -w '%{http_code}' "$url$1" 2>/dev/null; }
