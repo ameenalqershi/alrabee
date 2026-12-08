@@ -43,3 +43,19 @@ test('record row preserves desktop geometry and reflows on a narrow viewport',as
  const bounds=await r.boundingBox(); expect(bounds).not.toBeNull();expect(bounds!.width).toBeLessThanOrEqual(390);
  await expect(r.getByRole('heading')).toHaveText('اسم السجل');
 });
+
+for (const [story,selector] of [
+ ['primary','[data-figma-component="1:2"]'], ['accent','[data-figma-component="1:4"]'],
+ ['input-default','[data-figma-component="1:6"]'], ['card','[data-figma-component="1:8"]'],
+ ['record','[data-figma-component="14:167"]'], ['row','[data-figma-component="14:171"]'],
+] as const) {
+ test(`primitive ${story} remains within 320px and 768px viewport`,async({page})=>{
+  for(const width of [320,768]) {
+   await page.setViewportSize({width,height:844});
+   await page.goto('/iframe.html?id=alrabee-primitives--'+story+'&viewMode=story');
+   const element=page.locator(selector); await expect(element).toBeVisible();
+   await page.evaluate(()=>document.fonts.ready);
+   await expect.poll(async()=>{const b=await element.boundingBox();return !!b && b.x>=-1 && b.x+b.width<=width+1}).toBe(true);
+  }
+ });
+}

@@ -26,8 +26,8 @@
 .recordRow h3 {font-size:17px;font-weight:700;}
 .recordRow p {font-size:14px;color:var(--muted);padding-top:2px;}
 .recordRow p:last-child {font-weight:700;color:var(--success);}
-@media(max-width:600px) { .recordRow {grid-template-columns:minmax(0,1fr);gap:8px;padding:14px 16px;} .recordRow p {padding-top:0;} }
-@media(max-width:600px) {
+@media(max-width:1100px) { .recordRow {grid-template-columns:minmax(0,1fr);gap:8px;padding:14px 16px;} .recordRow p {padding-top:0;} }
+@media(max-width:1100px) {
  .recordCard {width:min(342px,calc(100vw - 32px));}
  .recordRow {width:min(1060px,calc(100vw - 32px));}
 }
