@@ -6,6 +6,7 @@ using AlRabee.Api.Errors;
 using AlRabee.Application.SystemInfo;
 using AlRabee.Infrastructure;
 using AlRabee.Infrastructure.Authorization;
+using AlRabee.Infrastructure.Candidates;
 using AlRabee.Infrastructure.Identity;
 using AlRabee.Infrastructure.Readiness;
 using AlRabee.Infrastructure.Persistence;
@@ -34,6 +35,7 @@ builder.Services.AddHealthChecks()
 builder.Services.AddRuntimeDependencies(builder.Configuration);
 builder.Services.AddAlRabeePersistence();
 builder.Services.AddCentralAuthorization();
+builder.Services.AddCandidateProfiles();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
 builder.Services.AddPublicSessions();
@@ -49,6 +51,7 @@ _ = app.Services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<StaffAuthenticationOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<CvScannerOptions>>().Value;
 _ = app.Services.GetRequiredService<IDataProtectionProvider>();
 AuthenticationDeploymentGuard.Validate(app.Services, app.Environment);
 if (provisionStaff)
@@ -76,6 +79,8 @@ app.MapWebSessionEndpoints();
 app.MapStaffSessionEndpoints();
 app.MapStaffPermissionEndpoints();
 app.MapStaffWebSessionEndpoints();
+app.MapCandidateProfileEndpoints();
+app.MapCandidateCvEndpoints();
 app.Run();
 
 public partial class Program { }

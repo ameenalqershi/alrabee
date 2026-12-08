@@ -182,6 +182,36 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Candidates.DocumentSecurityRecord", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("ScannedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.HasKey("DocumentId");
+
+                    b.ToTable("DocumentSecurity", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentSecurity_digest", "\"Digest\" ~ '^[0-9A-F]{64}$'");
+
+                            t.HasCheckConstraint("CK_DocumentSecurity_scan", "\"Status\" NOT IN ('Clean','Rejected') OR \"ScannedAt\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_DocumentSecurity_status", "\"Status\" IN ('Quarantined','Clean','Rejected','Deleted')");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Candidates.ProfileRecord", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -194,6 +224,12 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DetailsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
                     b.Property<string>("Headline")
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
@@ -202,9 +238,18 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
                     b.HasKey("UserId");
 
-                    b.ToTable("Profiles", "recruitment");
+                    b.ToTable("Profiles", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_Profiles_version", "\"Version\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.CredentialThrottleRecord", b =>
@@ -866,6 +911,15 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Candidates.DocumentSecurityRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Candidates.DocumentRecord", null)
+                        .WithOne()
+                        .HasForeignKey("AlRabee.Infrastructure.Persistence.Records.Candidates.DocumentSecurityRecord", "DocumentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

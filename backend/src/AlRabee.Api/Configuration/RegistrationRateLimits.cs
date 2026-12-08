@@ -22,6 +22,7 @@ internal static class RegistrationRateLimits
                        context.Request.Path.StartsWithSegments("/api/v1/sessions/recovery"))
                         ? RateLimitPartition.GetFixedWindowLimiter("sessions-global", _ => Window(120))
                         : RateLimitPartition.GetNoLimiter("other"));
+            options.AddConcurrencyLimiter("cv-upload", limits => { limits.PermitLimit = 8; limits.QueueLimit = 0; });
             options.AddPolicy(Policy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => Window(20)));

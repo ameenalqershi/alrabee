@@ -5,6 +5,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using AlRabee.Application.Identity;
+using AlRabee.Application.Candidates;
+using AlRabee.Domain.Candidates;
 using AlRabee.Application.Identity.Sessions;
 using AlRabee.Application.Identity.Recovery;
 using AlRabee.Application.Identity.Security;
@@ -461,6 +463,214 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
             Scope = scope;
             if (Unavailable) throw new TimeoutException();
             return Task.FromResult(false);
+        }
+    }
+
+    [Fact]
+    public async Task Candidate_profile_requires_candidate_and_uses_claimed_owner_with_version_conflict()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var profiles = new ProfileStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ICandidateProfiles>();
+            services.AddSingleton<ICandidateProfiles>(profiles);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        const string path = "/api/v1/candidate/profile";
+        using var anonymous = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        using var initial = await client.GetAsync(path + "?userId=" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.OK, initial.StatusCode);
+        Assert.Equal(owner, profiles.Owner);
+        using var invalid = await client.PutAsJsonAsync(path, new { version = 0, skills = new[] { "SQL", "sql" } });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(0, profiles.Writes);
+        using var saved = await client.PutAsJsonAsync(path, new { userId = Guid.NewGuid(), version = 0, headline = "مطور", skills = new[] { "SQL" } });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using var response = JsonDocument.Parse(await saved.Content.ReadAsStringAsync());
+        Assert.Equal(1L, response.RootElement.GetProperty("version").GetInt64());
+        Assert.Equal("مطور", response.RootElement.GetProperty("headline").GetString());
+        Assert.Equal(owner, profiles.Owner);
+        using var stale = await client.PutAsJsonAsync(path, new { version = 0 });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        sessions.Kind = "Employer";
+        using var forbidden = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+    }
+
+    [Fact]
+    public async Task Candidate_cv_http_bounds_body_and_preserves_attachment_and_owner()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var documents = new DocumentsStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ICandidateDocuments>();
+            services.AddSingleton<ICandidateDocuments>(documents);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        const string path = "/api/v1/candidate/cvs";
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        async Task<HttpResponseMessage> Upload(byte[] bytes, string name, string type = "application/pdf", string? replacement = null)
+        {
+            using var body = new ByteArrayContent(bytes);
+            body.Headers.ContentType = new MediaTypeHeaderValue(type);
+            using var request = new HttpRequestMessage(replacement is null ? HttpMethod.Post : HttpMethod.Put, path + replacement) { Content = body };
+            request.Headers.Add("X-File-Name", Uri.EscapeDataString(name));
+            return await client.SendAsync(request);
+        }
+        var data = "%PDF-1.7 synthetic"u8.ToArray();
+        using var wrongType = await Upload(data, "cv.pdf", "text/plain");
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, wrongType.StatusCode);
+        using var traversal = await Upload(data, "../cv.pdf");
+        Assert.Equal(HttpStatusCode.BadRequest, traversal.StatusCode);
+        using var malformed = await Upload("bad body"u8.ToArray(), "cv.pdf");
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        using var huge = await Upload(new byte[CvPolicy.MaximumBytes + 1], "cv.pdf");
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, huge.StatusCode);
+        Assert.Equal(0, documents.Uploads);
+        using var uploaded = await Upload(data, "سيرة.pdf");
+        Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+        Assert.Equal(owner, documents.Owner);
+        Assert.Equal("سيرة.pdf", documents.Name);
+        using var list = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        using var quarantined = await client.GetAsync(path + "/" + documents.Id + "/download");
+        Assert.Equal(HttpStatusCode.NotFound, quarantined.StatusCode);
+        using var scanned = await client.PostAsync(path + "/" + documents.Id + "/rescan", null);
+        Assert.Equal(HttpStatusCode.OK, scanned.StatusCode);
+        using var download = await client.GetAsync(path + "/" + documents.Id + "/download");
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("application/pdf", download.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("attachment", download.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.True(download.Headers.CacheControl!.NoStore);
+        Assert.Equal(data, await download.Content.ReadAsByteArrayAsync());
+        using var replacement = await Upload(data, "new.pdf", replacement: "/" + documents.Id);
+        Assert.Equal(HttpStatusCode.Created, replacement.StatusCode);
+        Assert.Equal(owner, documents.Owner);
+        using var deleted = await client.DeleteAsync(path + "/" + documents.Id);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        sessions.Kind = "Employer";
+        using var forbidden = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+    }
+
+    [Fact]
+    public async Task Candidate_browser_mutations_require_csrf_and_never_accept_public_bearer_as_cookie()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var profiles = new ProfileStub();
+        var documents = new DocumentsStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ICandidateProfiles>();
+            services.RemoveAll<ICandidateDocuments>();
+            services.AddSingleton<ICandidateProfiles>(profiles);
+            services.AddSingleton<ICandidateDocuments>(documents);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
+        async Task Csrf()
+        {
+            using var response = await client.GetAsync("/api/v1/web/sessions/csrf");
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+            client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", body.RootElement.GetProperty("requestToken").GetString());
+        }
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        await Csrf();
+        using var login = await client.PostAsJsonAsync("/api/v1/web/sessions/login", new { email = "user@example.invalid", password = ExamplePassword });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        const string path = "/api/v1/web/candidate/profile";
+        const string cvs = "/api/v1/web/candidate/cvs";
+        using var bearer = await client.GetAsync("/api/v1/candidate/profile");
+        Assert.Equal(HttpStatusCode.Unauthorized, bearer.StatusCode);
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        using var missing = await client.PutAsJsonAsync(path, new { version = 0 });
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        using var missingDelete = await client.DeleteAsync(cvs + "/" + documents.Id);
+        Assert.Equal(HttpStatusCode.BadRequest, missingDelete.StatusCode);
+        await Csrf();
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://foreign.example.invalid");
+        using var crossSite = await client.PutAsJsonAsync(path, new { version = 0 });
+        Assert.Equal(HttpStatusCode.BadRequest, crossSite.StatusCode);
+        Assert.Equal(0, profiles.Writes);
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        using var allowed = await client.PutAsJsonAsync(path, new { version = 0, city = "عدن" });
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        using var deleted = await client.DeleteAsync(cvs + "/" + documents.Id);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+    }
+
+    private sealed class ProfileStub : ICandidateProfiles
+    {
+        public Guid Owner { get; private set; }
+        public int Writes { get; private set; }
+        private long _version;
+        private CandidateProfile _profile = CandidateProfile.Create(null, null, null, null, null, null, null, new DateOnly(2026, 1, 1)).Value;
+        public Task<CandidateProfileSnapshot?> ReadAsync(Guid userId, CancellationToken ct)
+        {
+            Owner = userId;
+            return Task.FromResult<CandidateProfileSnapshot?>(new(_version, _profile));
+        }
+        public Task<ProfileWriteOutcome> SaveAsync(Guid userId, long expectedVersion, CandidateProfile profile, CancellationToken ct)
+        {
+            Owner = userId;
+            Writes++;
+            if (expectedVersion != _version) return Task.FromResult(ProfileWriteOutcome.Conflict);
+            _profile = profile;
+            _version++;
+            return Task.FromResult(ProfileWriteOutcome.Saved);
+        }
+    }
+
+    private sealed class DocumentsStub : ICandidateDocuments
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+        public Guid Owner { get; private set; }
+        public string Name { get; private set; } = "cv.pdf";
+        public int Uploads { get; private set; }
+        private byte[] _content = [];
+        private bool _clean;
+        private CvMetadata Metadata => new(Id, Name, _content.Length, _clean ? "Clean" : "Quarantined", DateTimeOffset.UtcNow);
+        public Task<IReadOnlyList<CvMetadata>?> ListAsync(Guid ownerId, CancellationToken ct)
+        {
+            Owner = ownerId;
+            return Task.FromResult<IReadOnlyList<CvMetadata>?>([Metadata]);
+        }
+        public Task<CvWriteResult> UploadAsync(Guid ownerId, string name, byte[] content, CancellationToken ct)
+        {
+            Owner = ownerId; Name = name; _content = content; Uploads++;
+            return Task.FromResult(new CvWriteResult(CvWriteOutcome.Saved, Metadata));
+        }
+        public Task<CvWriteResult> ReplaceAsync(Guid ownerId, Guid previousId, string name, byte[] content, CancellationToken ct) =>
+            UploadAsync(ownerId, name, content, ct);
+        public Task<CvWriteResult> RescanAsync(Guid ownerId, Guid id, CancellationToken ct)
+        {
+            Owner = ownerId; _clean = true;
+            return Task.FromResult(new CvWriteResult(CvWriteOutcome.Saved, Metadata));
+        }
+        public Task<CvDownload?> DownloadAsync(Guid ownerId, Guid id, CancellationToken ct)
+        {
+            Owner = ownerId;
+            return Task.FromResult<CvDownload?>(_clean ? new(Name, _content) : null);
+        }
+        public Task<CvDownload?> DownloadStaffAsync(Guid actorId, Guid sessionId, Guid id, CancellationToken ct) =>
+            Task.FromResult<CvDownload?>(null);
+        public Task<CvWriteOutcome> DeleteAsync(Guid ownerId, Guid id, CancellationToken ct)
+        {
+            Owner = ownerId;
+            return Task.FromResult(CvWriteOutcome.Saved);
         }
     }
 

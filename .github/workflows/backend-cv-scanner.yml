@@ -1,0 +1,51 @@
+name: Isolated ClamAV engine qualification
+on:
+  push:
+    paths: ['backend/**', 'tests/backend/AlRabee.CvScannerTests/**', '.github/workflows/backend-cv-scanner.yml']
+  pull_request:
+    paths: ['backend/**', 'tests/backend/AlRabee.CvScannerTests/**', '.github/workflows/backend-cv-scanner.yml']
+permissions:
+  contents: read
+jobs:
+  scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install actual ClamAV engine
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clamav-daemon
+          clamd --version
+      - name: Start isolated scanner and qualify synthetic signature
+        working-directory: backend
+        run: |
+          set -eu
+          umask 077
+          dir="$(mktemp -d)"
+          pid=""
+          cleanup() {
+            if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+            rm -rf "$dir"
+          }
+          trap cleanup EXIT
+          mkdir "$dir/db"
+          marker="$(printf '%s' ALRABEE_CV_SCANNER_SYNTHETIC_TEST_MARKER_2026 | od -An -v -tx1 | tr -d ' \n')"
+          printf 'AlRabee.Synthetic.Cv.Test:0:*:%s\n' "$marker" > "$dir/db/synthetic.ndb"
+          printf 'DatabaseDirectory %s/db\nForeground yes\nTCPSocket 33107\nTCPAddr 127.0.0.1\nStreamMaxLength 6M\nMaxFileSize 6M\nMaxScanSize 30M\n' "$dir" > "$dir/clamd.conf"
+          clamd --config-file="$dir/clamd.conf" > "$dir/engine.log" 2>&1 &
+          pid=$!
+          if ! timeout 60 bash -c 'until (echo > /dev/tcp/127.0.0.1/33107) 2>/dev/null; do sleep 1; done'; then
+            cat "$dir/engine.log"
+            exit 1
+          fi
+          ALRABEE_CLAMD_TEST_PORT=33107 dotnet test ../tests/backend/AlRabee.CvScannerTests/AlRabee.CvScannerTests.csproj -c Release --logger trx --results-directory ../test-results/cv-scanner
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cv-scanner-test-results
+          path: test-results/cv-scanner/
+          if-no-files-found: warn
