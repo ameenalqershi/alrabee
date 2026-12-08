@@ -1,5 +1,5 @@
 # Final backend qualification — QA-01 to QA-06
-Baseline: merged BE-01–19, main 7bd604375a0b5c458b923324c3996798a12dda17.
+Historical baseline: merged BE-01–19, main 7bd604375a0b5c458b923324c3996798a12dda17.
 This is backend-only engineering qualification, not a declaration of OWASP ASVS compliance, an independent penetration test, UI acceptance or approval to deploy.
 
 ## Threat model and regression gates
@@ -40,3 +40,5 @@ Additional QA-05 mixed-write regression: [submission-load-qualification.md](subm
 Additional QA-06 controls: [production-operations-qualification.md](production-operations-qualification.md).
 
 BE-20 extends the baseline inventory to 166 paths, 194 operations, 176 protected operations and 23 migrations (38 tables). See [candidate-application-list.md](candidate-application-list.md).
+
+For current evidence and updated remaining gates see [backend-handoff-ar.md](backend-handoff-ar.md). Earlier observations above describe the initial qualification baseline, not the status after subsequent PRs.

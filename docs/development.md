@@ -7,15 +7,14 @@
 | Web & Admin | Next.js, TypeScript, CSS Modules/Tailwind, TanStack Query | Node.js supported LTS, VS Code; versions pinned by UI owner |
 | Mobile | Flutter, Dart, Riverpod | Flutter SDK, Android Studio/Android SDK; macOS + Xcode for iOS |
 | Contracts | OpenAPI | Versioned schema, generated clients, synthetic fixtures |
-| Quality | xUnit, Testcontainers, Playwright, Flutter Golden Tests | GitHub Actions and local tooling |
+| Quality | xUnit, disposable PostgreSQL, Playwright / Flutter Golden Tests (UI plan) | GitHub Actions and local tooling |
 | Observability | OpenTelemetry, health checks | Docker, structured logs, synthetic load testing |
 
-## Planned setup gates
-1. FND-02 creates the solution and layered projects. Install .NET 10 SDK and pin exact available version in global.json when implemented. Run restore/build/test.
-2. FND-03 creates Docker Compose and local dependencies. No production secrets in .env.example.
-3. FND-04 creates initial EF Core migration and PostgreSQL integration tests.
-4. FND-05 publishes OpenAPI schema and client generation instructions.
-5. WEB-00, MOB-00 and ADM-01 independently scaffold UI tooling; do not implement them in backend PRs.
-6. FND-06 introduces build CI once actual projects exist; current CI validates the repository skeleton only.
+## Implemented backend setup
+1. Install the .NET 10 SDK compatible with backend/global.json. From backend run dotnet restore AlRabee.sln, dotnet build AlRabee.sln -c Release and dotnet test AlRabee.sln -c Release.
+2. Local Compose is development-only: see [infra README](../infra/README.md). Use isolated PostgreSQL and private storage. Apply migrations explicitly with a separate migration identity; design-time connection is supplied securely through ALRABEE_MIGRATION_CONNECTION. No live migration.
+3. Run real PostgreSQL scenarios via bash infra/database-schema-smoke.sh and production-template smoke via bash infra/production/runtime-smoke.sh on an isolated Docker runner. The persistence suite requires an actual database; ordinary solution tests alone do not prove it.
+4. The versioned [API contract](../contracts/README.md) generates TypeScript and Dart clients. UI agents own scaffolding and acceptance independently.
+5. For exact evidence and current open gates see [backend handoff](backend-handoff-ar.md).
 
-Do not claim runnable application before these gates. Verify exact package/SDK compatibility and pin lockfiles during implementation.
+Backend uses actual xUnit and disposable Docker/native PostgreSQL scenarios, not an implemented Testcontainers library. UI testing tools in the table are planned independently. Do not claim production readiness from development setup.

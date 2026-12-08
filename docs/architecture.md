@@ -1,6 +1,6 @@
-# المعمارية المقترحة
+# معمارية الباك إند المنفذة وحدود تكامل الواجهات
 
-نبدأ بـ Modular Monolith قابل للفصل عند وجود دليل على الحاجة، مع وحدات واضحة وخادم موحد. القرار مقترح وليس تطبيقاً مثبتاً.
+الباك إند المنفذ Modular Monolith بأربع طبقات C#/.NET 10: Domain، Application، Infrastructure، API. الخادم موحد مع وحدات وظيفية، PostgreSQL/EF Core وتخزين PDF خاص على نظام الملفات. واجهات Next.js وFlutter في المخطط تمثل حدود التكامل المستهدفة وليست قبولاً لتطبيقاتها. Redis اختياري وغير مطلوب للتشغيل المثبت.
 
 ```mermaid
 flowchart TD
@@ -18,11 +18,13 @@ flowchart TD
   J --> DB
   AP --> DB
   MOD --> DB
-  AP --> S[Private CV Object Storage]
+  AP --> S[Private CV Filesystem]
   AP --> O[Transactional Outbox]
   O --> Q[Background Worker]
   Q --> N[Notifications]
-  API -. optional .-> R[(Redis)]
+  API --> T[OpenTelemetry]
+  T --> C[Collector]
+  C --> P[Prometheus]
 ```
 
 ## حدود الوحدات
@@ -33,7 +35,7 @@ flowchart TD
 - Applications: التقديم، اللقطات التاريخية للسيرة، الحالات وسجلها وملاحظات إدارة الربيع الداخلية؛ لا وصول لصاحب العمل إلى المرشحين.
 - Moderation: التحقق والبلاغات وإدارة المنصة؛ Audit: سجل حساس؛ Notifications: الأحداث وتفضيلات الإرسال.
 
-## نموذج البيانات المبدئي
+## نموذج البيانات المختصر (ليس ERD كاملاً)
 ```mermaid
 erDiagram
   USER ||--o| PROFILE : owns
@@ -49,10 +51,10 @@ erDiagram
   APPLICATION ||--o{ STATUS_HISTORY : records
   USER ||--o{ SAVED_JOB : saves
   JOB ||--o{ SAVED_JOB : referenced
-  PROFILE ||--o{ DOCUMENT : owns
+  USER ||--o{ DOCUMENT : owns
   USER ||--o{ NOTIFICATION : receives
 ```
-قيود فريدة للتقديم والحفظ لكل مستخدم/وظيفة، مفاتيح أجنبية وفهارس، UTC، بيانات السيرة خاصة، سجل تدقيق. FND-04 يثبت النموذج السابق؛ STAFFING_REQUEST وSTAFFING_DECISION وعلاقة الإعلان الجديدة نطاق FND-07 المقترح، وليست جداول منفذة بعد.
+قيود فريدة للتقديم والحفظ لكل مستخدم/وظيفة، مفاتيح أجنبية وفهارس، UTC، بيانات السيرة خاصة، سجل تدقيق. المخطط يختصر العلاقات الوظيفية؛ المخطط الفعلي في EF Core migrations وModelSnapshot يتضمن 38 جدولاً و23 هجرة حتى PR #37.
 
 ## تسلسل التقديم
 ```mermaid
@@ -63,7 +65,7 @@ sequenceDiagram
   participant DB
   participant Worker
   Candidate->>UI: Submit
-  UI->>API: POST /api/v1/jobs/{id}/applications + idempotency key
+  UI->>API: POST /api/v1/candidate/jobs/{id}/applications
   API->>API: Authenticate, validate ownership and CV
   API->>DB: Transaction: verify job open, insert application + outbox
   DB-->>API: Commit or conflict
@@ -74,7 +76,9 @@ sequenceDiagram
 ```
 
 ## Security and contracts
-HTTPS; ASP.NET Core Identity; resource authorization on every protected object; tenant scope from membership, not untrusted IDs; web secure cookies/BFF decision and mobile refresh-token rotation; rate limiting; private object storage with upload validation and quarantine. OpenAPI versioned contracts, pagination and ProblemDetails. No production credentials or real CVs in Git.
+HTTPS; opaque public and staff sessions, ASP.NET Core password hashing; resource authorization on every protected object; tenant scope from membership, not untrusted IDs; web secure cookies/BFF decision and mobile refresh-token rotation; rate limiting; private filesystem storage with upload validation and quarantine. OpenAPI versioned contracts, pagination and ProblemDetails. No production credentials or real CVs in Git.
 
 ## قاعدة الصلاحيات المركزية
 راجع [قرار المنتج](centralized-recruitment.md). لا يملك أي صاحب عمل أو عضو شركة صلاحيات نشر أو إدارة المرشحين؛ فرض الصلاحيات في API والتطبيق وليس إخفاء الأزرار فقط.
+
+[دليل التسليم والتأهيل](backend-handoff-ar.md).
