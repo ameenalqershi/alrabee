@@ -41,9 +41,23 @@ public sealed class RegistrationUseCaseTests
     public async Task Confirmation_rejects_malformed_secrets_without_accessing_store()
     {
         var store = new Store();
-        var service = new ConfirmEmailService(store, new EmailVerificationTokens(TimeProvider.System), TimeProvider.System);
-        Assert.False(await service.ConfirmAsync(null));
-        Assert.False(await service.ConfirmAsync(new string('z', 64)));
+        var service = new ConfirmEmailService(store, new EmailVerificationTokens(TimeProvider.System), new Credentials(), TimeProvider.System);
+        Assert.False(await service.ConfirmAsync(null, "synthetic phrase"));
+        Assert.False(await service.ConfirmAsync(new string('z', 64), "synthetic phrase"));
+        Assert.Equal(0, store.Calls);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("short")]
+    public async Task Confirmation_requires_valid_mailbox_owner_password(string? password)
+    {
+        var store = new Store();
+        var credentials = new Credentials();
+        var tokens = new EmailVerificationTokens(TimeProvider.System);
+        var service = new ConfirmEmailService(store, tokens, credentials, TimeProvider.System);
+        Assert.False(await service.ConfirmAsync(tokens.Issue().Secret, password));
+        Assert.Equal(0, credentials.Calls);
         Assert.Equal(0, store.Calls);
     }
 
@@ -55,10 +69,11 @@ public sealed class RegistrationUseCaseTests
         var store = new Store { Confirmed = confirmed };
         var tokens = new EmailVerificationTokens(TimeProvider.System);
         var token = tokens.Issue();
-        var service = new ConfirmEmailService(store, tokens, TimeProvider.System);
-        Assert.Equal(confirmed, await service.ConfirmAsync(token.Secret));
+        var service = new ConfirmEmailService(store, tokens, new Credentials(), TimeProvider.System);
+        Assert.Equal(confirmed, await service.ConfirmAsync(token.Secret, "synthetic final phrase"));
         Assert.Equal(token.Digest, store.Digest);
         Assert.NotEqual(token.Secret, store.Digest);
+        Assert.Equal("encoded-credential", store.Hash);
     }
 
     [Fact]
@@ -113,10 +128,11 @@ public sealed class RegistrationUseCaseTests
             return Task.FromResult(Created);
         }
 
-        public Task<bool> TryConfirmAsync(string digest, DateTimeOffset now, CancellationToken cancellationToken = default)
+        public Task<bool> TryConfirmAsync(string digest, string finalPasswordHash, DateTimeOffset now, CancellationToken cancellationToken = default)
         {
             Calls++;
             Digest = digest;
+            Hash = finalPasswordHash;
             return Task.FromResult(Confirmed);
         }
 

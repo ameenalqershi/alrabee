@@ -9,5 +9,5 @@ public interface IRegistrationStore
     Task<string?> TryRotateAsync(string normalizedEmail, string digest, DateTimeOffset issuedAt,
         DateTimeOffset expiresAt, DateTimeOffset issuedBeforeOrAt, CancellationToken cancellationToken = default);
 
-    Task<bool> TryConfirmAsync(string digest, DateTimeOffset now, CancellationToken cancellationToken = default);
+    Task<bool> TryConfirmAsync(string digest, string finalPasswordHash, DateTimeOffset now, CancellationToken cancellationToken = default);
 }

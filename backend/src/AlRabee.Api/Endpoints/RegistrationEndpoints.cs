@@ -50,9 +50,9 @@ internal static class RegistrationEndpoints
         if (!options.Value.Enabled)
             return Unavailable();
         var service = context.RequestServices.GetRequiredService<ConfirmEmailService>();
-        return await service.ConfirmAsync(request.Token, cancellationToken)
+        return await service.ConfirmAsync(request.Token, request.Password, cancellationToken)
             ? Results.NoContent()
-            : Results.Problem(statusCode: 400, title: "Verification token is invalid or expired.",
+            : Results.Problem(statusCode: 400, title: "Verification token or password is invalid.",
                 extensions: new Dictionary<string, object?> { ["code"] = "verification.invalid_token" });
     }
 

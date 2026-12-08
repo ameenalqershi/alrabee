@@ -58,7 +58,7 @@ public sealed class EfRegistrationStore(AlRabeeDbContext db) : IRegistrationStor
         return changed == 1 ? target.Email : null;
     }
 
-    public async Task<bool> TryConfirmAsync(string digest, DateTimeOffset now, CancellationToken cancellationToken = default)
+    public async Task<bool> TryConfirmAsync(string digest, string finalPasswordHash, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         // PostgreSQL rechecks the predicate after waiting for a concurrent writer.
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -73,7 +73,8 @@ public sealed class EfRegistrationStore(AlRabeeDbContext db) : IRegistrationStor
         if (claimed != 1)
             return false;
         var confirmed = await db.Users.Where(x => x.Id == userId && !x.EmailConfirmed)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EmailConfirmed, true), cancellationToken);
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EmailConfirmed, true)
+                .SetProperty(x => x.PasswordHash, finalPasswordHash), cancellationToken);
         if (confirmed != 1)
             return false;
         await tx.CommitAsync(cancellationToken);

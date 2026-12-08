@@ -1,11 +1,16 @@
 namespace AlRabee.Application.Identity;
 
-/// <summary>Accepts the delivered secret, never a stored digest as an authentication credential.</summary>
-public sealed class ConfirmEmailService(IRegistrationStore store, IEmailVerificationTokens tokens, TimeProvider clock)
+/// <summary>The mailbox owner selects the final credential; an unverified signup credential is never activated.</summary>
+public sealed class ConfirmEmailService(IRegistrationStore store, IEmailVerificationTokens tokens,
+    IPasswordCredentialService passwords, TimeProvider clock)
 {
-    public async Task<bool> ConfirmAsync(string? secret, CancellationToken cancellationToken = default)
+    public async Task<bool> ConfirmAsync(string? secret, string? password, CancellationToken cancellationToken = default)
     {
         var digest = tokens.DigestOf(secret);
-        return digest is not null && await store.TryConfirmAsync(digest, clock.GetUtcNow(), cancellationToken);
+        if (digest is null || !RegistrationRules.IsValidPassword(password))
+            return false;
+
+        var hash = passwords.Hash(password!);
+        return await store.TryConfirmAsync(digest, hash, clock.GetUtcNow(), cancellationToken);
     }
 }

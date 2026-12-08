@@ -100,11 +100,14 @@ public sealed class RegistrationEndpointTests(ApiFactory factory) : IClassFixtur
         var store = new Store();
         using var host = Enabled(store, new Sender());
         using var client = host.CreateClient();
-        using var invalid = await client.PostAsJsonAsync("/api/v1/accounts/confirm-email", new { token = "bad" });
+        using var invalid = await client.PostAsJsonAsync("/api/v1/accounts/confirm-email", new { token = "bad", password = "synthetic final phrase" });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         var token = new EmailVerificationTokens(TimeProvider.System).Issue();
         store.Confirmed = true;
-        using var confirmed = await client.PostAsJsonAsync("/api/v1/accounts/confirm-email", new { token = token.Secret });
+        using var missingPassword = await client.PostAsJsonAsync("/api/v1/accounts/confirm-email", new { token = token.Secret });
+        Assert.Equal(HttpStatusCode.BadRequest, missingPassword.StatusCode);
+        Assert.Null(store.Digest);
+        using var confirmed = await client.PostAsJsonAsync("/api/v1/accounts/confirm-email", new { token = token.Secret, password = "synthetic final phrase" });
         Assert.Equal(HttpStatusCode.NoContent, confirmed.StatusCode);
         Assert.Equal(token.Digest, store.Digest);
         Assert.NotEqual(token.Secret, store.Digest);
@@ -186,7 +189,7 @@ public sealed class RegistrationEndpointTests(ApiFactory factory) : IClassFixtur
             return Task.FromResult(Created);
         }
 
-        public Task<bool> TryConfirmAsync(string digest, DateTimeOffset now, CancellationToken cancellationToken = default)
+        public Task<bool> TryConfirmAsync(string digest, string finalPasswordHash, DateTimeOffset now, CancellationToken cancellationToken = default)
         {
             Digest = digest;
             return Task.FromResult(Confirmed);

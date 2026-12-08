@@ -15,6 +15,7 @@ internal static class RegistrationScenarios
         var passwords = new IdentityPasswordCredentialService();
         var tokens = new EmailVerificationTokens(clock);
         const string password = "synthetic phrase for test";
+        const string finalPassword = "mailbox owner final phrase";
         const string address = "register@example.invalid";
 
         async Task<RegistrationOutcome> Register(string email, string kind)
@@ -29,7 +30,7 @@ internal static class RegistrationScenarios
         async Task<bool> Confirm(string? secret)
         {
             await using var db = new AlRabeeDbContext(options);
-            return await new ConfirmEmailService(new EfRegistrationStore(db), tokens, clock).ConfirmAsync(secret);
+            return await new ConfirmEmailService(new EfRegistrationStore(db), tokens, passwords, clock).ConfirmAsync(secret, finalPassword);
         }
 
         var results = await Task.WhenAll(Register(address, "Candidate"), Register(address.ToUpperInvariant(), "Employer"));
@@ -53,7 +54,10 @@ internal static class RegistrationScenarios
         var confirmed = await Task.WhenAll(Confirm(issued.Secret), Confirm(issued.Secret));
         Assert.Single(confirmed, x => x);
         Assert.False(await Confirm(issued.Secret));
-        Assert.True((await read.Users.AsNoTracking().SingleAsync(x => x.Id == user.Id)).EmailConfirmed);
+        var confirmedUser = await read.Users.AsNoTracking().SingleAsync(x => x.Id == user.Id);
+        Assert.True(confirmedUser.EmailConfirmed);
+        Assert.Equal(CredentialVerification.Valid, passwords.Verify(finalPassword, confirmedUser.PasswordHash!));
+        Assert.Equal(CredentialVerification.Invalid, passwords.Verify(password, confirmedUser.PasswordHash!));
         Assert.NotNull((await read.EmailVerifications.AsNoTracking().SingleAsync(x => x.UserId == user.Id)).ConsumedAt);
 
         async Task<VerificationDelivery?> Resend(string? email)

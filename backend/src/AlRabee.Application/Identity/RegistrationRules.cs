@@ -27,12 +27,15 @@ public static class RegistrationRules
         if (kind is null)
             return Reject("registration.invalid_account_kind", "Select a public account type.");
 
-        if (password is null || password.Length < MinimumPasswordLength || password.Length > MaximumPasswordLength ||
-            string.IsNullOrWhiteSpace(password) || password.Any(char.IsControl))
+        if (!IsValidPassword(password))
             return Reject("registration.invalid_password", "Password must contain 12 to 128 characters and no control characters.");
 
         return Result<RegistrationDetails>.Success(new RegistrationDetails(address, address.ToUpperInvariant(), name, kind.Value));
     }
+
+    internal static bool IsValidPassword(string? password) =>
+        password is not null && password.Length is >= MinimumPasswordLength and <= MaximumPasswordLength &&
+        !string.IsNullOrWhiteSpace(password) && !password.Any(char.IsControl);
 
     private static Result<RegistrationDetails> Reject(string code, string message) =>
         Result<RegistrationDetails>.Failure(new Error(code, message));
