@@ -29,6 +29,8 @@ internal sealed class ApplicationRecordConfiguration : IEntityTypeConfiguration<
         builder.HasOne<UserRecord>().WithMany().HasForeignKey(x => x.CandidateId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<DocumentRecord>().WithMany().HasForeignKey(x => new { x.DocumentId, x.CandidateId }).HasPrincipalKey(x => new { x.Id, x.UserId }).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.CandidateId, x.JobId }).IsUnique();
+        builder.HasIndex(x => new { x.JobId, x.CreatedAt, x.Id }).IsDescending(false, true, true);
+        builder.HasIndex(x => new { x.JobId, x.Status, x.CreatedAt, x.Id }).IsDescending(false, false, true, true);
         builder.HasIndex(x => new { x.OrganizationId, x.Status, x.CreatedAt });
     }
 }

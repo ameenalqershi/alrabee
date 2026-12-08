@@ -11,7 +11,7 @@ namespace AlRabee.PersistenceTests;
 
 internal static class ApplicationLifecycleScenarios
 {
-    public static async Task VerifyAsync(DbContextOptions<AlRabeeDbContext> options, Guid app, Guid owner, Guid session, Guid other, Guid otherSession, Guid employer, Guid employerSession, DateTimeOffset now)
+    public static async Task VerifyAsync(DbContextOptions<AlRabeeDbContext> options, AlRabee.Infrastructure.Candidates.CvStorage storage, Guid app, Guid owner, Guid session, Guid other, Guid otherSession, Guid employer, Guid employerSession, DateTimeOffset now)
     {
         await using var db = new AlRabeeDbContext(options);
         var staff = Guid.NewGuid();
@@ -41,6 +41,7 @@ internal static class ApplicationLifecycleScenarios
         var review = await service.ReadAsync(owner, session, app, true, default);
         Assert.Equal("Review", review.State!.Status);
         Assert.Equal(1L, review.State.Revision);
+        await StaffCandidateScenarios.VerifyAsync(options, storage, app, staff, staffSession, owner, session, employer, employerSession, now);
         var internalHistory = (await service.StaffHistoryAsync(staff, staffSession, app, default))!;
         Assert.Equal("private reason", internalHistory[0].Reason);
         Assert.Equal(staff, internalHistory[0].ActorUserId);
@@ -55,7 +56,7 @@ internal static class ApplicationLifecycleScenarios
         Assert.Single(terminal, x => x.Outcome == LifecycleOutcome.Conflict);
         Assert.Equal(LifecycleOutcome.Conflict, (await Change(owner, session, true, 3, ApplicationCommand.Withdraw)).Outcome);
         Assert.Equal(4, await db.StatusHistory.CountAsync(x => x.ApplicationId == app));
-        Assert.Equal(4, await db.AuditEvents.CountAsync(x => x.TargetId == app && x.Action.StartsWith("Application.")));
+        Assert.Equal(4, await db.AuditEvents.CountAsync(x => x.TargetId == app && (x.Action == "Application.Submitted" || x.Action == "Application.BeginReview" || x.Action == "Application.MarkInterview" || x.Action == "Application.Accept" || x.Action == "Application.Withdraw")));
         await db.StaffPermissions.Where(x => x.UserId == staff).ExecuteDeleteAsync();
         Assert.Equal(LifecycleOutcome.Forbidden, (await service.ReadAsync(staff, staffSession, app, false, default)).Outcome);
         Assert.Null(await service.StaffHistoryAsync(staff, staffSession, app, default));

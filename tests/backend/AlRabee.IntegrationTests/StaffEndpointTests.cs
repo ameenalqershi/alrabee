@@ -8,6 +8,7 @@ using AlRabee.Application.Authorization;
 using AlRabee.Application.Staffing;
 using AlRabee.Application.Jobs;
 using AlRabee.Application.Applications;
+using AlRabee.Application.Candidates;
 using AlRabee.Domain.Applications;
 using AlRabee.Domain.Jobs;
 using AlRabee.Domain.Staffing;
@@ -53,6 +54,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             var staffing = new StaffingStub();
             var jobs = new JobStub();
             var applications = new ApplicationLifecycleStub();
+            var candidates = new StaffCandidatesStub();
             using var host = factory.WithWebHostBuilder(builder =>
             {
                 builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -76,6 +78,8 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
                     services.AddSingleton<IStaffJobs>(jobs);
                     services.RemoveAll<IApplicationLifecycle>();
                     services.AddSingleton<IApplicationLifecycle>(applications);
+                    services.RemoveAll<IStaffCandidates>();
+                    services.AddSingleton<IStaffCandidates>(candidates);
                 });
             });
             using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
@@ -161,17 +165,37 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             using var privateHistory = await client.GetAsync(applicationPath + "/history");
             Assert.Equal(HttpStatusCode.OK, privateHistory.StatusCode);
             Assert.Contains("Private", await privateHistory.Content.ReadAsStringAsync());
+            var candidatesPath = Root + "/jobs/" + jobs.Id + "/candidates";
+            auth.Permissions = [StaffPermission.PublishJob];
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(candidatesPath)).StatusCode);
+            auth.Permissions = [StaffPermission.ManageApplications];
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(candidatesPath + "?limit=51")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(candidatesPath)).StatusCode);
+            var detailPath = candidatesPath + "/" + candidates.Id;
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(detailPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(detailPath + "/cv")).StatusCode);
+            auth.Permissions = [..auth.Permissions, StaffPermission.ReadCandidateDocuments, StaffPermission.ManageStaff, StaffPermission.ReviewStaffing, StaffPermission.PublishJob];
+            using var file = await client.GetAsync(detailPath + "/cv");
+            Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+            Assert.Equal("application/pdf", file.Content.Headers.ContentType!.MediaType);
+            Assert.True(file.Headers.CacheControl!.NoStore);
+            Assert.Equal("attachment", file.Content.Headers.ContentDisposition!.DispositionType);
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(detailPath + "/evaluations", new { evaluationId = Guid.NewGuid(), note = "Evidence" })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(detailPath + "/evaluations", new { evaluationId = Guid.NewGuid(), revision = 1, note = "Evidence" })).StatusCode);
+            Assert.Equal(auth.User, candidates.Actor);
+            Assert.Equal(jobs.Id, candidates.Job);
+            Assert.Equal(1, candidates.Writes);
             using var logout = await client.PostAsync(Root + "/sessions/logout", null);
             Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
             using var revoked = await client.GetAsync(Root + "/sessions/current");
             Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
-            await VerifyBrowser(host, auth, management, staffing, jobs, applications, target);
+            await VerifyBrowser(host, auth, management, staffing, jobs, applications, candidates, target);
         }
         finally { Directory.Delete(directory, true); }
     }
 
     private static async Task VerifyBrowser(WebApplicationFactory<Program> host, AuthenticationStub auth,
-        ManagementStub management, StaffingStub staffing, JobStub jobs, ApplicationLifecycleStub applications, Guid target)
+        ManagementStub management, StaffingStub staffing, JobStub jobs, ApplicationLifecycleStub applications, StaffCandidatesStub candidates, Guid target)
     {
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
         const string web = Root + "/web";
@@ -242,6 +266,13 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         await SetCsrf();
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(applicationPath, new { revision = 1, command = "MarkInterview", reason = "Private" })).StatusCode);
         Assert.Equal(2, applications.Writes);
+        var evaluationPath = web + "/jobs/" + jobs.Id + "/candidates/" + candidates.Id + "/evaluations";
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        var evaluation = new { evaluationId = Guid.NewGuid(), revision = 1, note = "Evidence" };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(evaluationPath, evaluation)).StatusCode);
+        await SetCsrf();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(evaluationPath, evaluation)).StatusCode);
+        Assert.Equal(2, candidates.Writes);
         using var logout = await client.PostAsync(web + "/sessions/logout", null);
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
         using var revoked = await client.GetAsync(web + "/sessions/current");
@@ -297,6 +328,25 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         }
         public Task<IReadOnlyList<StaffingHistoryItem>?> HistoryAsync(Guid actor, Guid staffSession, Guid id, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<StaffingHistoryItem>?>([]);
+    }
+
+    private sealed class StaffCandidatesStub : IStaffCandidates
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+        public Guid Actor { get; private set; }
+        public Guid Job { get; private set; }
+        public int Writes { get; private set; }
+        private StaffCandidateItem Item => new(Id, Guid.NewGuid(), "Synthetic", "Aden", "Review", 1, DateTimeOffset.UnixEpoch);
+        public Task<StaffCandidatePage?> ListAsync(Guid actor, Guid session, Guid job, string? status, DateTimeOffset? before, Guid? beforeId, int limit, CancellationToken ct) =>
+            Task.FromResult<StaffCandidatePage?>(new([Item], null));
+        public Task<StaffCandidateDetail?> ReadAsync(Guid actor, Guid session, Guid job, Guid application, CancellationToken ct) =>
+            Task.FromResult<StaffCandidateDetail?>(new(Item, null, null, true));
+        public Task<CvDownload?> DownloadAsync(Guid actor, Guid session, Guid job, Guid application, CancellationToken ct) =>
+            Task.FromResult<CvDownload?>(new("synthetic.pdf", "%PDF-1.7 synthetic"u8.ToArray()));
+        public Task<EvaluationResult> EvaluateAsync(Guid actor, Guid session, Guid job, Guid application, Guid evaluationId, long revision, string? note, CancellationToken ct)
+        { Actor = actor; Job = job; Writes++; return Task.FromResult(new EvaluationResult(EvaluationOutcome.Saved, new(evaluationId, actor, revision, note!, DateTimeOffset.UnixEpoch))); }
+        public Task<IReadOnlyList<StaffEvaluation>?> EvaluationsAsync(Guid actor, Guid session, Guid job, Guid application, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<StaffEvaluation>?>([]);
     }
 
     private sealed class ApplicationLifecycleStub : IApplicationLifecycle

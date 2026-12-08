@@ -108,7 +108,7 @@ internal static class ApplicationSubmissionScenarios
                 Assert.Equal(SubmissionOutcome.NotFound, (await pending).Outcome);
             }
             await db.Jobs.Where(j => j.Id == visible[1]).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Published"));
-            await ApplicationLifecycleScenarios.VerifyAsync(options, created.Id, candidate, session, other, otherSession, employer, employerSession, now);
+            await ApplicationLifecycleScenarios.VerifyAsync(options, storage, created.Id, candidate, session, other, otherSession, employer, employerSession, now);
             await db.PublicSessions.Where(s => s.Id == session).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now));
             Assert.Equal(SubmissionOutcome.Forbidden, (await Submit(candidate, session, visible[2], document)).Outcome);
             Assert.Equal(1, await db.Set<ApplicationOutboxRecord>().CountAsync(x => x.ApplicationId == created.Id));
