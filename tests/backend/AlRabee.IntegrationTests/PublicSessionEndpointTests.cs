@@ -9,6 +9,7 @@ using AlRabee.Application.Candidates;
 using AlRabee.Application.Jobs;
 using AlRabee.Application.Applications;
 using AlRabee.Application.Notifications;
+using AlRabee.Application.Metrics;
 using AlRabee.Domain.Applications;
 using AlRabee.Application.Organizations;
 using AlRabee.Application.Staffing;
@@ -877,6 +878,50 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         client.DefaultRequestHeaders.Add("Origin", "https://localhost");
         Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(path, payload)).StatusCode);
         Assert.False(notifications.StatusUpdates);
+    }
+
+    [Fact]
+    public async Task Employer_dashboard_returns_only_staffing_and_rejects_candidate_role()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var dashboard = new DashboardStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IRecruitmentDashboard>();
+            services.AddSingleton<IRecruitmentDashboard>(dashboard);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        const string path = "/api/v1/employer/dashboard";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
+        sessions.Kind = "Employer";
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(path + "?organization=" + Guid.Empty)).StatusCode);
+        var org = Guid.NewGuid();
+        using var result = await client.GetAsync(path + "?organization=" + org);
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        Assert.True(result.Headers.CacheControl!.NoStore);
+        using var body = JsonDocument.Parse(await result.Content.ReadAsStringAsync());
+        Assert.Equal(new[] { "asOf", "staffing" }, body.RootElement.EnumerateObject().Select(x => x.Name).OrderBy(x => x, StringComparer.Ordinal));
+        Assert.Equal(owner, dashboard.Owner);
+        Assert.Equal(org, dashboard.Organization);
+        dashboard.Deny = true;
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path + "?organization=" + org)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/staff/dashboard")).StatusCode);
+    }
+
+    private sealed class DashboardStub : IRecruitmentDashboard
+    {
+        public Guid Owner { get; private set; }
+        public Guid? Organization { get; private set; }
+        public bool Deny { get; set; }
+        public Task<EmployerDashboard?> EmployerAsync(Guid actor, Guid session, Guid? organization, CancellationToken ct)
+        { Owner = actor; Organization = organization; return Task.FromResult<EmployerDashboard?>(Deny ? null : new(DateTimeOffset.UnixEpoch, new(1,1,0,0,0,0,0,0))); }
+        public Task<StaffDashboard?> StaffAsync(Guid actor, Guid session, Guid? organization, CancellationToken ct) =>
+            Task.FromResult<StaffDashboard?>(null);
     }
 
     private sealed class NotificationStub : IUserNotifications
