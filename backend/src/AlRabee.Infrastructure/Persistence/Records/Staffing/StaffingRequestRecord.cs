@@ -8,6 +8,7 @@ public sealed class StaffingRequestRecord
     public string Title { get; set; } = string.Empty;
     public int Headcount { get; set; }
     public string City { get; set; } = string.Empty;
+    public string? WorkMode { get; set; }
     public string EmploymentType { get; set; } = string.Empty;
     public string Requirements { get; set; } = string.Empty;
     public string Status { get; set; } = "Submitted";

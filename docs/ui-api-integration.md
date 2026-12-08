@@ -37,3 +37,5 @@
 
 ## معيار تسليم UI
 لكل شاشة: سجل معرف Figma، operationId، حالة نجاح، empty/loading/error، فشل الصلاحيات، معالجة 409/429/503، نتيجة الاختبار على إصدار العقد ذاته، ومعرف PR ولقطة/تقرير visual diff. لا قبول جزئي كإصدار كامل. راجع design-handoff.md.
+
+BE-REMOTE: [WorkMode and combined search handoff](work-mode-search.md).

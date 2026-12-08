@@ -4,7 +4,7 @@ namespace AlRabee.Domain.Candidates;
 
 public sealed record ExperienceEntry(string? Employer, string? Title, DateOnly Start, DateOnly? End, string? Description);
 public sealed record EducationEntry(string? Institution, string? Qualification, DateOnly Start, DateOnly? End);
-public sealed record CandidatePreferences(string? DesiredTitle, string? DesiredCity, string? EmploymentType, bool Remote);
+public sealed record CandidatePreferences(string? DesiredTitle, string? DesiredCity, string? EmploymentType, bool Remote, string? WorkMode = null);
 
 /// <summary>Validated profile snapshot. Collections are copied; no persistence or HTTP dependencies.</summary>
 public sealed class CandidateProfile
@@ -54,11 +54,11 @@ public sealed class CandidateProfile
             abilities.Add(skill.Trim());
         }
         var p = preferences ?? new CandidatePreferences(null, null, null, false);
-        if (!Valid(p.DesiredTitle, 160) || !Valid(p.DesiredCity, 120) ||
+        if (!AlRabee.Domain.Jobs.WorkMode.IsOptional(p.WorkMode) || !Valid(p.DesiredTitle, 160) || !Valid(p.DesiredCity, 120) ||
             p.EmploymentType is not (null or "FullTime" or "PartTime" or "Contract" or "Internship" or "Temporary"))
             return Invalid();
         return Result<CandidateProfile>.Success(new CandidateProfile(Clean(headline), Clean(summary), Clean(city),
-            work.ToArray(), study.ToArray(), abilities.ToArray(), p with { DesiredTitle = Clean(p.DesiredTitle), DesiredCity = Clean(p.DesiredCity) }));
+            work.ToArray(), study.ToArray(), abilities.ToArray(), p with { DesiredTitle = Clean(p.DesiredTitle), DesiredCity = Clean(p.DesiredCity), Remote = p.WorkMode is null ? p.Remote : p.WorkMode == "Remote" }));
     }
 
     private static bool Dates(DateOnly start, DateOnly? end, DateOnly today) =>
