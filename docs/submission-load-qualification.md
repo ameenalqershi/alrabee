@@ -14,3 +14,5 @@ Correctness gates:
 Reproduce: `bash infra/database-schema-smoke.sh`, inspect TRX lines beginning SUBMISSION_LOAD and SUBMISSION_LOAD_KIND. The original 5,000-ad read workload remains in the same suite.
 
 Limitations: a bounded burst in three waves, not hours-long soak, external HTTP/TLS load, distributed multi-replica traffic, login/password hashing, malicious PDF scanning, large attachments, or continuous worker delivery. The test verifies durable pending outbox events, not external delivery. Production SLO/RPO/RTO and realistic staging workload remain to be agreed and measured. No real personal data.
+
+Sustained optional phase: [sustained-load-qualification.md](sustained-load-qualification.md).

@@ -1,0 +1,34 @@
+name: Isolated sustained backend load
+on:
+  pull_request:
+    paths: ['tests/backend/AlRabee.PersistenceTests/SubmissionLoadScenarios.cs', '.github/workflows/backend-soak.yml']
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: 'Synthetic sustained test duration in seconds'
+        type: choice
+        required: true
+        default: '900'
+        options: ['60', '900', '3600']
+permissions:
+  contents: read
+jobs:
+  sustained:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      ALRABEE_SYNTHETIC_SOAK_SECONDS: ${{ inputs.duration || '60' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: bash infra/database-schema-smoke.sh
+      - name: Verify actual sustained test evidence
+        run: grep -q 'QA05_SOAK durationSeconds=' test-results/schema/persistence.trx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sustained-load-evidence
+          path: test-results/schema/
+          if-no-files-found: error
