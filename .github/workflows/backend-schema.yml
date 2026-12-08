@@ -1,9 +1,9 @@
 name: PostgreSQL schema integration
 on:
   push:
-    paths: ['backend/**', 'infra/database-schema-smoke.sh', 'tests/backend/AlRabee.PersistenceTests/**', '.github/workflows/backend-schema.yml']
+    paths: ['backend/**', 'infra/database-schema-smoke.sh', 'infra/production/**', 'tests/backend/AlRabee.PersistenceTests/**', '.github/workflows/backend-schema.yml']
   pull_request:
-    paths: ['backend/**', 'infra/database-schema-smoke.sh', 'tests/backend/AlRabee.PersistenceTests/**', '.github/workflows/backend-schema.yml']
+    paths: ['backend/**', 'infra/database-schema-smoke.sh', 'infra/production/**', 'tests/backend/AlRabee.PersistenceTests/**', '.github/workflows/backend-schema.yml']
 permissions:
   contents: read
 jobs:
@@ -15,6 +15,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Verify alert rules with synthetic time series
+        run: docker run --rm --entrypoint /bin/promtool -v "$PWD/infra/production:/rules:ro" -w /rules prom/prometheus:v3.5.0 test rules alerts.test.yml
+      - run: bash infra/production/backup-crypto-smoke.sh
       - run: bash infra/database-schema-smoke.sh --backup-drill
       - uses: actions/upload-artifact@v4
         if: always()

@@ -36,3 +36,5 @@ Use current-revision CI links, TRX and coverage artifact; evidence is not inferr
 6. Run complete authenticated HTTP workflow, UI/contract acceptance, DAST, production-like load/soak and independent reviewer sign-off. Document approved retention, employer shared-text policy, data subject support and consent. Owner approves launch; no release without verified gates.
 
 Additional QA-05 mixed-write regression: [submission-load-qualification.md](submission-load-qualification.md).
+
+Additional QA-06 controls: [production-operations-qualification.md](production-operations-qualification.md).

@@ -80,6 +80,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
             Assert.Equal(job, (await db.SavedJobs.SingleAsync()).JobId);
             Assert.Equal(candidate, (await db.Notifications.SingleAsync()).UserId);
             Assert.Equal(application.Id, (await db.AuditEvents.SingleAsync()).TargetId);
+            await RuntimeGrantScenarios.VerifyAsync(db, candidate, output);
             Assert.Equal("Submitted", (await db.StatusHistory.SingleAsync()).ToStatus);
             db.ChangeTracker.Clear();
 
