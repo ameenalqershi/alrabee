@@ -1,0 +1,23 @@
+name: Isolated worker alert delivery
+on:
+  pull_request:
+    paths: ['infra/production/worker-alert-smoke/**', '.github/workflows/backend-worker-alerts.yml', 'infra/production/alerts.yml', 'infra/production/telemetry-smoke/**', 'infra/production/runtime-smoke.sh', 'backend/src/AlRabee.Infrastructure/Operations/**']
+  push:
+    branches: [main]
+    paths: ['infra/production/worker-alert-smoke/**', '.github/workflows/backend-worker-alerts.yml', 'infra/production/alerts.yml', 'infra/production/telemetry-smoke/**', 'infra/production/runtime-smoke.sh', 'backend/src/AlRabee.Infrastructure/Operations/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  worker-alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      QA06_WORKER_ALERTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: python3 -m unittest discover -s infra/production/worker-alert-smoke -p test_receiver.py -v
+      - run: bash infra/production/runtime-smoke.sh
