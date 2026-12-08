@@ -397,6 +397,88 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.StaffAccountRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<long?>("LastTotpStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<string>("ProtectedTotpSeed")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("StaffAccounts", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffAccounts_step", "\"LastTotpStep\" IS NULL OR \"LastTotpStep\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.StaffPermissionRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Permission")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "Permission");
+
+                    b.ToTable("StaffPermissions", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffPermissions_permission", "\"Permission\" BETWEEN 1 AND 14");
+                        });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.StaffSessionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Digest")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ExpiresAt");
+
+                    b.ToTable("StaffSessions", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffSessions_dates", "\"ExpiresAt\" > \"CreatedAt\" AND (\"RevokedAt\" IS NULL OR \"RevokedAt\" >= \"CreatedAt\")");
+
+                            t.HasCheckConstraint("CK_StaffSessions_digest", "\"Digest\" ~ '^[0-9A-F]{64}$'");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -838,6 +920,33 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.PublicSessionRecord", null)
                         .WithMany()
                         .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.StaffAccountRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
+                        .WithOne()
+                        .HasForeignKey("AlRabee.Infrastructure.Persistence.Records.Identity.StaffAccountRecord", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.StaffPermissionRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.StaffAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.StaffSessionRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.StaffAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
