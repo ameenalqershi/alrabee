@@ -1,0 +1,6 @@
+# BE-01 registration foundation (partial)
+Public registration accepts exactly Candidate or Employer. No public role grants platform administrative permissions. Email normalization is ASCII-only at present (punycode domains accepted where syntactically valid), display names support Arabic; passwords are 12–128 UTF-16 code units and are not trimmed. These are initial policy decisions, subject to owner/product review.
+
+Infrastructure uses ASP.NET Core Identity's salted versioned password format (210,000 iterations) and recognizes legacy hashes requiring rehash. Verification tokens use 32 cryptographically random bytes; only the SHA-256 digest should be stored. Tokens expire after 30 minutes. Token matching alone does NOT make tokens one-time: the future atomic store must consume the token, check purpose/account, and confirm the account in a single transaction.
+
+This slice deliberately exposes no HTTP endpoint and does not yet persist user roles, credentials or verification tokens. The remaining BE-01 work includes an additive EF migration, atomic registration/confirmation and resend throttling, non-enumerating responses, trusted delivery provider, abuse controls, PostgreSQL and HTTP tests, and OpenAPI. Do not log secrets or send them to a client other than the intended verification delivery channel. No UI change.
