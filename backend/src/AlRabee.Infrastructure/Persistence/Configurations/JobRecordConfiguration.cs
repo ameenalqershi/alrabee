@@ -17,6 +17,7 @@ internal sealed class JobRecordConfiguration : IEntityTypeConfiguration<JobRecor
     {
         builder.ToTable("Jobs", table =>
         {
+            table.HasCheckConstraint("CK_Jobs_revision", "\"Revision\" >= 0");
             table.HasCheckConstraint("CK_Jobs_status", "\"Status\" IN ('Draft','Pending','Published','Closed','Rejected')");
             table.HasCheckConstraint("CK_Jobs_dates", "(\"ExpiresAt\" IS NULL OR \"ExpiresAt\" > \"CreatedAt\") AND (\"PublishedAt\" IS NULL OR \"PublishedAt\" >= \"CreatedAt\")");
             table.HasCheckConstraint("CK_Jobs_published", "\"Status\" <> 'Published' OR \"PublishedAt\" IS NOT NULL");
@@ -24,6 +25,7 @@ internal sealed class JobRecordConfiguration : IEntityTypeConfiguration<JobRecor
         });
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Revision).HasDefaultValue(0L).IsConcurrencyToken();
         builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(16000).IsRequired();
         builder.Property(x => x.City).HasMaxLength(120).IsRequired();
@@ -40,4 +42,3 @@ internal sealed class JobRecordConfiguration : IEntityTypeConfiguration<JobRecor
         builder.HasIndex(x => new { x.OrganizationId, x.Status });
     }
 }
-
