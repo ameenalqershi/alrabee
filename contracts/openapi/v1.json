@@ -6403,6 +6403,131 @@
           }
         }
       }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "operationId": "SearchPublicJobs",
+        "tags": [
+          "PublicJobs"
+        ],
+        "summary": "Search eligible published jobs using a stable descending publication cursor",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "employmentType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FullTime",
+                "PartTime",
+                "Contract",
+                "Internship",
+                "Temporary"
+              ]
+            }
+          },
+          {
+            "name": "publishedSince",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "beforePublishedAt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "beforeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "experienceYears",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50
+            },
+            "description": "Candidate experience; matches jobs with known minimum experience no higher than this value."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public job search page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicJobPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid search parameters or incomplete cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7438,6 +7563,17 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 120,
+            "nullable": true
+          },
+          "minimumExperienceYears": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "nullable": true
           }
         }
       },
@@ -7599,6 +7735,17 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 120,
+            "nullable": true
+          },
+          "minimumExperienceYears": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "nullable": true
           }
         }
       },
@@ -7656,6 +7803,94 @@
             "format": "date-time"
           }
         }
+      },
+      "PublicJobSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "employmentType": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 120,
+            "nullable": true
+          },
+          "minimumExperienceYears": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city",
+          "employmentType",
+          "publishedAt",
+          "expiresAt",
+          "category",
+          "minimumExperienceYears"
+        ]
+      },
+      "PublicJobCursor": {
+        "type": "object",
+        "properties": {
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "publishedAt",
+          "id"
+        ]
+      },
+      "PublicJobPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicJobSummary"
+            }
+          },
+          "next": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicJobCursor"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
       }
     },
     "securitySchemes": {

@@ -17,6 +17,8 @@ internal sealed class JobRecordConfiguration : IEntityTypeConfiguration<JobRecor
     {
         builder.ToTable("Jobs", table =>
         {
+            table.HasCheckConstraint("CK_Jobs_minimum_experience", "\"MinimumExperienceYears\" IS NULL OR \"MinimumExperienceYears\" BETWEEN 0 AND 50");
+            table.HasCheckConstraint("CK_Jobs_category", "\"Category\" IS NULL OR length(btrim(\"Category\")) > 0");
             table.HasCheckConstraint("CK_Jobs_revision", "\"Revision\" >= 0");
             table.HasCheckConstraint("CK_Jobs_status", "\"Status\" IN ('Draft','Pending','Published','Closed','Rejected')");
             table.HasCheckConstraint("CK_Jobs_dates", "(\"ExpiresAt\" IS NULL OR \"ExpiresAt\" > \"CreatedAt\") AND (\"PublishedAt\" IS NULL OR \"PublishedAt\" >= \"CreatedAt\")");
@@ -38,6 +40,18 @@ internal sealed class JobRecordConfiguration : IEntityTypeConfiguration<JobRecor
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UserRecord>().WithMany().HasForeignKey(x => x.CreatedByAdminId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UserRecord>().WithMany().HasForeignKey(x => x.PublishedByAdminId).OnDelete(DeleteBehavior.Restrict);
+        // Stored projections keep Arabic normalization at the database boundary, including legacy rows.
+        const string visible = "\"Status\" = 'Published' AND \"PublishedByAdminId\" IS NOT NULL";
+        static string Normalize(string expression) =>
+            $"regexp_replace(translate(lower({expression}), 'أإآٱى', 'ااااي'), '[ً-ٰٟـ]', '', 'g')";
+        builder.Property(x => x.Category).HasMaxLength(120);
+        builder.Property(x => x.SearchCategory).HasComputedColumnSql(Normalize("\"Category\""), stored: true);
+        builder.HasIndex(x => new { x.SearchCategory, x.MinimumExperienceYears }).HasFilter(visible);
+        builder.Property(x => x.SearchText).HasComputedColumnSql(Normalize("\"Title\" || ' ' || \"Description\""), stored: true);
+        builder.Property(x => x.SearchCity).HasComputedColumnSql(Normalize("\"City\""), stored: true);
+        builder.HasIndex(x => x.SearchText).HasMethod("gin").HasOperators("gin_trgm_ops").HasFilter(visible);
+        builder.HasIndex(x => new { x.PublishedAt, x.Id }).IsDescending(true, true).HasFilter(visible);
+        builder.HasIndex(x => new { x.SearchCity, x.EmploymentType, x.PublishedAt, x.Id }).IsDescending(false, false, true, true).HasFilter(visible);
         builder.HasIndex(x => new { x.Status, x.PublishedAt });
         builder.HasIndex(x => new { x.OrganizationId, x.Status });
     }

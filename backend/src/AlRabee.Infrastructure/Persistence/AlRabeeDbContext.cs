@@ -47,6 +47,7 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
     internal static void ConfigureModel(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("recruitment");
+        modelBuilder.HasPostgresExtension("pg_trgm");
         modelBuilder.ApplyConfiguration(new UserRecordConfiguration());
         modelBuilder.ApplyConfiguration(new PublicAccountRecordConfiguration());
         modelBuilder.ApplyConfiguration(new EmailVerificationRecordConfiguration());

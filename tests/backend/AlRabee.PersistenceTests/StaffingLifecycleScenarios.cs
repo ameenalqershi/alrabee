@@ -127,7 +127,7 @@ internal static class StaffingLifecycleScenarios
             return await new EfStaffingRequests(context, clock).ChangeAsync(staff, session, newRequest.Id, revision, command,
                 "Synthetic review", null, default);
         }
-        var jobDetails = JobDetails.Create("مطور", "Synthetic description", "عدن", "FullTime", clock.Now.AddDays(5), clock.Now).Value;
+        var jobDetails = JobDetails.Create("مطور", "Synthetic description", "عدن", "FullTime", clock.Now.AddDays(5), clock.Now, "تقنية", 3).Value;
         async Task<JobResult> CreateJob(Guid actor, Guid currentSession)
         {
             await using var context = new AlRabeeDbContext(options);
@@ -149,6 +149,8 @@ internal static class StaffingLifecycleScenarios
         Assert.Single(createRace, x => x.Outcome == JobOutcome.Conflict);
         Assert.Equal("Draft", draft.Status);
         Assert.Equal(staff, draft.CreatedByAdminId);
+        Assert.Equal("تقنية", draft.Category);
+        Assert.Equal(3, draft.MinimumExperienceYears);
         Assert.Null(draft.PublishedAt);
         async Task<JobResult> Decide(Guid actor, long revision, JobCommand command)
         {
@@ -170,7 +172,13 @@ internal static class StaffingLifecycleScenarios
             Assert.Equal(JobOutcome.Conflict, (await jobs.EditAsync(staff, session, draft.Id, 1, jobDetails, "Stale", default)).Outcome);
         }
         await using (var edit = new AlRabeeDbContext(options))
-            Assert.Equal(JobOutcome.Saved, (await new EfStaffJobs(edit, clock).EditAsync(staff, session, draft.Id, 2, jobDetails, "Edited", default)).Outcome);
+            {
+            var revisedDetails = JobDetails.Create("مطور", "Synthetic description", "عدن", "FullTime", clock.Now.AddDays(5), clock.Now, "هندسة", 5).Value;
+            var edited = await new EfStaffJobs(edit, clock).EditAsync(staff, session, draft.Id, 2, revisedDetails, "Edited", default);
+            Assert.Equal(JobOutcome.Saved, edited.Outcome);
+            Assert.Equal("هندسة", edited.Job!.Category);
+            Assert.Equal(5, edited.Job.MinimumExperienceYears);
+        }
         await read.Organizations.Where(x => x.Id == org).ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, "Suspended"));
         Assert.Equal("Closed", (await Decide(staff, 3, JobCommand.Close)).Job!.Status);
         Assert.Equal(JobOutcome.Conflict, (await Decide(staff, 4, JobCommand.Publish)).Outcome);

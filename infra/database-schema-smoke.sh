@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 container="alrabee-schema-$$"
 password="$(openssl rand -hex 24)"
-docker run -d --name "$container" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=alrabee_test -p 127.0.0.1::5432 postgres:17 >/dev/null
+docker run -d --name "$container" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=alrabee_test -e POSTGRES_INITDB_ARGS="--locale=C.UTF-8 --encoding=UTF8" -p 127.0.0.1::5432 postgres:17 >/dev/null
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 for ((i=0; i<60; i++)); do
   if docker exec "$container" pg_isready -U postgres -d alrabee_test >/dev/null 2>&1; then break; fi
