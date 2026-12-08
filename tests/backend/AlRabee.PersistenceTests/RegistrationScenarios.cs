@@ -33,8 +33,8 @@ internal static class RegistrationScenarios
         }
 
         var results = await Task.WhenAll(Register(address, "Candidate"), Register(address.ToUpperInvariant(), "Employer"));
-        var issued = Assert.Single(results.Where(x => x.DeliveryToken is not null)).DeliveryToken!;
-        Assert.Single(results.Where(x => x.DeliveryToken is null));
+        var issued = Assert.Single(results, x => x.DeliveryToken is not null).DeliveryToken!;
+        Assert.Single(results, x => x.DeliveryToken is null);
         await using var read = new AlRabeeDbContext(options);
         var user = await read.Users.AsNoTracking().SingleAsync(x => x.NormalizedEmail == address.ToUpperInvariant());
         Assert.False(user.EmailConfirmed);
@@ -51,7 +51,7 @@ internal static class RegistrationScenarios
         Assert.False(await Confirm(null));
 
         var confirmed = await Task.WhenAll(Confirm(issued.Secret), Confirm(issued.Secret));
-        Assert.Single(confirmed.Where(x => x));
+        Assert.Single(confirmed, x => x);
         Assert.False(await Confirm(issued.Secret));
         Assert.True((await read.Users.AsNoTracking().SingleAsync(x => x.Id == user.Id)).EmailConfirmed);
         Assert.NotNull((await read.EmailVerifications.AsNoTracking().SingleAsync(x => x.UserId == user.Id)).ConsumedAt);
