@@ -29,7 +29,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         await VerifyUpgradePreservesLegacyJob(db, migrator);
-        Assert.Equal(23, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(24, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Equal(38, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
@@ -150,7 +150,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"Users\"') IS NOT NULL AS \"Value\"").SingleAsync());
         await migrator.MigrateAsync();
-        Assert.Equal(23, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(24, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(0, await db.Users.CountAsync());
         Assert.Equal(0, await db.StaffingRequests.CountAsync());
         if(Environment.GetEnvironmentVariable("ALRABEE_SYNTHETIC_BACKUP_DRILL")=="1")
@@ -182,6 +182,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
         await migrator.MigrateAsync();
         var legacy = await db.Jobs.AsNoTracking().SingleAsync();
         Assert.Equal("Legacy job", legacy.Title);
+        Assert.Null(legacy.WorkMode);
         Assert.Null(legacy.StaffingRequestId);
         Assert.Null(legacy.CreatedByAdminId);
         Assert.Null(legacy.PublishedByAdminId);

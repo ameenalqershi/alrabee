@@ -49,7 +49,10 @@ public sealed class EfStaffingRequests(AlRabeeDbContext db, TimeProvider clock) 
     public async Task<StaffingResult> SubmitAsync(Guid employer, Guid organization, string key, StaffingDetails details, CancellationToken ct)
     {
         if (IdempotencyKey.Create(key).IsFailure) return new(StaffingOutcome.Invalid);
-        var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(details)));
+        var payload = details.WorkMode is null
+            ? JsonSerializer.SerializeToUtf8Bytes(new { details.Title, details.Headcount, details.City, details.EmploymentType, details.Requirements })
+            : JsonSerializer.SerializeToUtf8Bytes(details);
+        var fingerprint = Convert.ToHexString(SHA256.HashData(payload));
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockActor(employer, false, ct);
         if (!await IsEmployer(employer, ct)) return new(StaffingOutcome.Forbidden);
@@ -169,7 +172,7 @@ public sealed class EfStaffingRequests(AlRabeeDbContext db, TimeProvider clock) 
             .Where(x => x.StaffingRequestId == row.Id && x.ToStatus == "NeedsInformation")
             .OrderByDescending(x => x.OccurredAt).ThenByDescending(x => x.Id).Select(x => x.Reason).FirstOrDefaultAsync(ct) : null;
         return new StaffingSnapshot(row.Id, row.OrganizationId, row.Title, row.Headcount, row.City, row.EmploymentType,
-            row.Requirements, row.Status, row.Revision, row.CreatedAt, row.UpdatedAt, message);
+            row.Requirements, row.Status, row.Revision, row.CreatedAt, row.UpdatedAt, message, row.WorkMode);
     }
 
     private void Audit(Guid actor, StaffingRequestRecord row, string action, DateTimeOffset now) =>
@@ -179,6 +182,6 @@ public sealed class EfStaffingRequests(AlRabeeDbContext db, TimeProvider clock) 
     private static void Apply(StaffingRequestRecord row, StaffingDetails details)
     {
         row.Title = details.Title; row.Headcount = details.Headcount; row.City = details.City;
-        row.EmploymentType = details.EmploymentType; row.Requirements = details.Requirements;
+        row.EmploymentType = details.EmploymentType; row.Requirements = details.Requirements; row.WorkMode = details.WorkMode ?? row.WorkMode;
     }
 }

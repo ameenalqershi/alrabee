@@ -11,7 +11,7 @@ namespace AlRabee.Api.Endpoints;
 
 internal static class StaffingEndpoints
 {
-    public sealed record DetailsInput(string? Title, int Headcount, string? City, string? EmploymentType, string? Requirements);
+    public sealed record DetailsInput(string? Title, int Headcount, string? City, string? EmploymentType, string? Requirements, string? WorkMode = null);
     public sealed record SubmitInput(Guid OrganizationId, DetailsInput? Details);
     public sealed record ChangeInput(long Revision, string? Command, string? Reason, DetailsInput? Details);
 
@@ -64,7 +64,7 @@ internal static class StaffingEndpoints
     private static StaffingDetails? Details(DetailsInput? input)
     {
         if (input is null) return null;
-        var validated = StaffingDetails.Create(input.Title, input.Headcount, input.City, input.EmploymentType, input.Requirements);
+        var validated = StaffingDetails.Create(input.Title, input.Headcount, input.City, input.EmploymentType, input.Requirements, input.WorkMode);
         return validated.IsSuccess ? validated.Value : null;
     }
 

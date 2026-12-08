@@ -17,6 +17,8 @@ internal sealed class JobRecordConfiguration : IEntityTypeConfiguration<JobRecor
     {
         builder.ToTable("Jobs", table =>
         {
+            table.HasCheckConstraint("CK_Jobs_work_mode", """ "WorkMode" IS NULL OR "WorkMode" IN ('OnSite','Remote','Hybrid') """);
+            table.HasCheckConstraint("CK_Jobs_work_mode_city", """ "WorkMode" IS NULL OR "WorkMode" = 'Remote' OR length(btrim("City")) > 0 """);
             table.HasCheckConstraint("CK_Jobs_minimum_experience", "\"MinimumExperienceYears\" IS NULL OR \"MinimumExperienceYears\" BETWEEN 0 AND 50");
             table.HasCheckConstraint("CK_Jobs_category", "\"Category\" IS NULL OR length(btrim(\"Category\")) > 0");
             table.HasCheckConstraint("CK_Jobs_revision", "\"Revision\" >= 0");
@@ -31,6 +33,7 @@ internal sealed class JobRecordConfiguration : IEntityTypeConfiguration<JobRecor
         builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(16000).IsRequired();
         builder.Property(x => x.City).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.WorkMode).HasMaxLength(24);
         builder.Property(x => x.EmploymentType).HasMaxLength(24).IsRequired();
         builder.Property(x => x.Status).HasMaxLength(24).IsRequired();
         builder.HasOne<OrganizationRecord>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
@@ -50,6 +53,7 @@ internal sealed class JobRecordConfiguration : IEntityTypeConfiguration<JobRecor
         builder.Property(x => x.SearchText).HasComputedColumnSql(Normalize("\"Title\" || ' ' || \"Description\""), stored: true);
         builder.Property(x => x.SearchCity).HasComputedColumnSql(Normalize("\"City\""), stored: true);
         builder.HasIndex(x => x.SearchText).HasMethod("gin").HasOperators("gin_trgm_ops").HasFilter(visible);
+        builder.HasIndex(x => new { x.WorkMode, x.PublishedAt, x.Id }).IsDescending(false,true,true).HasFilter(visible);
         builder.HasIndex(x => new { x.PublishedAt, x.Id }).IsDescending(true, true).HasFilter(visible);
         builder.HasIndex(x => new { x.SearchCity, x.EmploymentType, x.PublishedAt, x.Id }).IsDescending(false, false, true, true).HasFilter(visible);
         builder.HasIndex(x => new { x.Status, x.PublishedAt });

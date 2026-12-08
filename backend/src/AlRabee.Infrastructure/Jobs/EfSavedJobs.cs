@@ -28,7 +28,7 @@ public sealed class EfSavedJobs(AlRabeeDbContext db, TimeProvider clock) : ISave
                     orderby s.CreatedAt descending, s.JobId descending
                     select new SavedJobItem(s.JobId, s.CreatedAt, j == null ? "Unavailable" : "Available",
                         j == null ? null : new PublicJobSummary(j.Id, j.Title, j.City, j.EmploymentType,
-                            j.PublishedAt!.Value, j.ExpiresAt, j.Category, j.MinimumExperienceYears));
+                            j.PublishedAt!.Value, j.ExpiresAt, j.Category, j.MinimumExperienceYears, j.WorkMode));
         var rows = await query.Take(limit + 1).ToListAsync(ct);
         var more = rows.Count > limit;
         if (more) rows.RemoveAt(rows.Count - 1);

@@ -1020,6 +1020,10 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("WorkMode")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByAdminId");
@@ -1048,6 +1052,10 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "PublishedAt");
 
+                    b.HasIndex("WorkMode", "PublishedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasFilter("\"Status\" = 'Published' AND \"PublishedByAdminId\" IS NOT NULL");
+
                     b.HasIndex("SearchCity", "EmploymentType", "PublishedAt", "Id")
                         .IsDescending(false, false, true, true)
                         .HasFilter("\"Status\" = 'Published' AND \"PublishedByAdminId\" IS NOT NULL");
@@ -1067,6 +1075,10 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Jobs_revision", "\"Revision\" >= 0");
 
                             t.HasCheckConstraint("CK_Jobs_status", "\"Status\" IN ('Draft','Pending','Published','Closed','Rejected')");
+
+                            t.HasCheckConstraint("CK_Jobs_work_mode", " \"WorkMode\" IS NULL OR \"WorkMode\" IN ('OnSite','Remote','Hybrid') ");
+
+                            t.HasCheckConstraint("CK_Jobs_work_mode_city", " \"WorkMode\" IS NULL OR \"WorkMode\" = 'Remote' OR length(btrim(\"City\")) > 0 ");
                         });
                 });
 
@@ -1595,6 +1607,10 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("WorkMode")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("SubmittedByUserId");
@@ -1614,6 +1630,10 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_StaffingRequests_status", "\"Status\" IN ('Submitted','UnderReview','NeedsInformation','Approved','Rejected','CancellationRequested','Cancelled')");
 
                             t.HasCheckConstraint("CK_StaffingRequests_title", "length(btrim(\"Title\")) > 0");
+
+                            t.HasCheckConstraint("CK_StaffingRequests_work_mode", " \"WorkMode\" IS NULL OR \"WorkMode\" IN ('OnSite','Remote','Hybrid') ");
+
+                            t.HasCheckConstraint("CK_StaffingRequests_work_mode_city", " \"WorkMode\" IS NULL OR \"WorkMode\" = 'Remote' OR length(btrim(\"City\")) > 0 ");
                         });
                 });
 

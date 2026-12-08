@@ -142,9 +142,9 @@ public sealed class EfStaffJobs(AlRabeeDbContext db, TimeProvider clock) : IStaf
 
     private IQueryable<JobRecord> CentralJobs() => db.Jobs.AsNoTracking().Where(x => x.StaffingRequestId != null && x.CreatedByAdminId != null);
     private static JobSnapshot Snapshot(JobRecord j) => new(j.Id, j.OrganizationId, j.StaffingRequestId!.Value, j.Title, j.Description,
-        j.City, j.EmploymentType, j.Status, j.Revision, j.CreatedAt, j.PublishedAt, j.ExpiresAt, j.CreatedByAdminId!.Value, j.PublishedByAdminId, j.Category, j.MinimumExperienceYears);
+        j.City, j.EmploymentType, j.Status, j.Revision, j.CreatedAt, j.PublishedAt, j.ExpiresAt, j.CreatedByAdminId!.Value, j.PublishedByAdminId, j.Category, j.MinimumExperienceYears, j.WorkMode);
     private static void Apply(JobRecord j, JobDetails d)
-    { j.Title = d.Title; j.Description = d.Description; j.City = d.City; j.EmploymentType = d.EmploymentType; j.ExpiresAt = d.ExpiresAt; j.Category = d.Category; j.MinimumExperienceYears = d.MinimumExperienceYears; }
+    { j.Title = d.Title; j.Description = d.Description; j.City = d.City; j.EmploymentType = d.EmploymentType; j.ExpiresAt = d.ExpiresAt; j.Category = d.Category; j.MinimumExperienceYears = d.MinimumExperienceYears; j.WorkMode = d.WorkMode ?? j.WorkMode; }
     private void Record(Guid actor, JobRecord j, string action, string? from, string reason, DateTimeOffset now)
     {
         db.Set<JobHistoryRecord>().Add(new JobHistoryRecord { JobId = j.Id, Revision = j.Revision, ActorUserId = actor,

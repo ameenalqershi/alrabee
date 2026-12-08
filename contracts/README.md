@@ -21,3 +21,5 @@ Run `bash contracts/generate-clients.sh` on a Docker-capable host. The API contr
 Employer: own organization and staffing requests, clarification/cancellation, messages, dashboard limited to staffing. No employer publishing, candidate list, CV, evaluation, interview administration or employment decision.
 Candidate: public jobs, own profile/CVs/saved jobs, application submission, own paginated application list, application and history by ID, own interview response and notifications.
 Staff: /api/v1/staff/ for bearer and /api/v1/staff/web/ for cookie-based operations; access depends on current grants. No /api/v1/admin alias.
+
+BE-REMOTE combined search and generated SDK array parameters: [handoff](../docs/work-mode-search.md).
