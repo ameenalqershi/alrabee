@@ -62,6 +62,42 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationEvaluationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ApplicationRevision")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("ApplicationId", "CreatedAt", "Id");
+
+                    b.ToTable("ApplicationEvaluations", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_ApplicationEvaluations_note", "length(btrim(\"Note\")) > 0");
+
+                            t.HasCheckConstraint("CK_ApplicationEvaluations_revision", "\"ApplicationRevision\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationOutboxRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -142,7 +178,13 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("JobId", "OrganizationId");
 
+                    b.HasIndex("JobId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
                     b.HasIndex("OrganizationId", "Status", "CreatedAt");
+
+                    b.HasIndex("JobId", "Status", "CreatedAt", "Id")
+                        .IsDescending(false, false, true, true);
 
                     b.ToTable("Applications", "recruitment", t =>
                         {
@@ -1195,6 +1237,21 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord", null)
                         .WithOne()
                         .HasForeignKey("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationCvSnapshotRecord", "ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationEvaluationRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.StaffAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

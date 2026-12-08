@@ -13,6 +13,7 @@ public static class JobRegistration
         services.AddScoped<ISavedJobs, EfSavedJobs>();
         services.AddScoped<AlRabee.Application.Applications.ICandidateApplications, AlRabee.Infrastructure.Applications.EfCandidateApplications>();
         services.AddScoped<AlRabee.Application.Applications.IApplicationLifecycle, AlRabee.Infrastructure.Applications.EfApplicationLifecycle>();
+        services.AddScoped<AlRabee.Application.Applications.IStaffCandidates, AlRabee.Infrastructure.Applications.EfStaffCandidates>();
         return services;
     }
 }

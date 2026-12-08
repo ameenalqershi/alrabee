@@ -94,6 +94,7 @@ app.MapPublicJobEndpoints();
 app.MapSavedJobEndpoints();
 app.MapApplicationSubmission();
 app.MapApplicationLifecycle();
+app.MapStaffCandidateEndpoints();
 app.Run();
 
 public partial class Program { }
