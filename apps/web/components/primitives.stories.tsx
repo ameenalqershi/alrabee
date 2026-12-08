@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Brand, Button, Input, JobCard } from './primitives';
+import { Brand, Button, Input, JobCard, RecordCard, RecordRow } from './primitives';
 const meta={title:'ALRABEE/Primitives',component:Button} satisfies Meta<typeof Button>;
 export default meta;
 type Story=StoryObj<typeof meta>;
@@ -8,3 +8,5 @@ export const Accent:Story={args:{children:'قدّم الآن',variant:'accent',s
 export const InputDefault:Story={render:()=> <div style={{width:342}}><Input aria-label="المسمى الوظيفي أو المهارة" placeholder="المسمى الوظيفي أو المهارة"/></div>};
 export const Card:Story={render:()=> <div style={{width:342}}><JobCard title="مطوّر برمجيات" company="شركة آفاق التقنية" meta="صنعاء · دوام كامل" href="#job-preview"/></div>};
 export const Logo:Story={render:()=> <Brand/>};
+export const Record:Story={render:()=> <RecordCard title="اسم السجل" detail="التفاصيل" status="الحالة"/>};
+export const Row:Story={render:()=> <RecordRow title="اسم السجل" detail="التفاصيل" status="الحالة"/>};

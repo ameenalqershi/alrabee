@@ -10,12 +10,12 @@ const browser=await chromium.launch();
 const page=await browser.newPage({viewport:{width:1440,height:1024},deviceScaleFactor:1});
 const entries=[
  ['primary','[data-figma-component="1:2"]','primary-1-2.png'],['accent','[data-figma-component="1:4"]','accent-1-4.png'],
- ['input-default','[data-figma-component="1:6"]','input-1-6.png'],['card','[data-figma-component="1:8"]','job-1-8.png']
+ ['input-default','[data-figma-component="1:6"]','input-1-6.png'],['card','[data-figma-component="1:8"]','job-1-8.png'], ['record','[data-figma-component="14:167"]','record-14-167.png'], ['row','[data-figma-component="14:171"]','row-14-171.png']
 ];
 const report=[];
 try{
  for(const [story,selector,file] of entries){
-  await page.goto('http://127.0.0.1:6006/iframe.html?id=alrabee-primitives--'+story+'&viewMode=story');
+  await page.goto('http://127.0.0.1:'+(process.env.STORYBOOK_PORT ?? 6006)+'/iframe.html?id=alrabee-primitives--'+story+'&viewMode=story');
   await page.locator(selector).waitFor();await page.evaluate(()=>document.fonts.ready);
   const expected=PNG.sync.read(readFileSync(resolve(reference,file)));
   // Figma isolated component exports have an opaque #e5e5e5 canvas. Normalize only the test canvas, not the product UI.

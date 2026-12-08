@@ -25,3 +25,21 @@ test('original brand asset loads and has expected geometry',async({page})=>{
  const img=page.locator('img[src="/assets/brand.svg"]'); await expect(img).toBeVisible();
  await expect(img).toHaveJSProperty('naturalWidth',44); await expect(img).toHaveCSS('width','44px');
 });
+test('record card preserves Figma geometry and visible data',async({page})=>{
+ await page.goto('/iframe.html?id=alrabee-primitives--record&viewMode=story');
+ const c=page.locator('[data-figma-component="14:167"]');
+ await expect(c).toBeVisible(); await expect(c).toHaveCSS('width','342px');
+ await expect(c).toHaveCSS('min-height','108px'); await expect(c).toHaveCSS('border-radius','14px');
+ await expect(c.getByRole('heading')).toHaveText('اسم السجل');
+ await expect(c.locator('p').last()).toHaveCSS('color','rgb(38, 114, 82)');
+});
+test('record row preserves desktop geometry and reflows on a narrow viewport',async({page})=>{
+ await page.setViewportSize({width:1440,height:1024});
+ await page.goto('/iframe.html?id=alrabee-primitives--row&viewMode=story');
+ const r=page.locator('[data-figma-component="14:171"]');
+ await expect(r).toBeVisible(); await expect(r).toHaveCSS('width','1060px');
+ await expect(r).toHaveCSS('min-height','68px'); await expect(r).toHaveCSS('border-radius','8px');
+ await page.setViewportSize({width:390,height:844});
+ const bounds=await r.boundingBox(); expect(bounds).not.toBeNull();expect(bounds!.width).toBeLessThanOrEqual(390);
+ await expect(r.getByRole('heading')).toHaveText('اسم السجل');
+});

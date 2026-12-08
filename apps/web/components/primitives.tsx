@@ -13,3 +13,21 @@ export function JobCard({title,company,meta,href,className=''}:JobCardProps) {
 export function Brand() {
   return <div className={styles.brand} data-figma-node="1:17"><img src="/assets/brand.svg" alt="" width={44} height={44}/><span className={styles.brandText}><span className={styles.brandArabic}>الربيع</span><span className={styles.brandEnglish} lang="en">ALRABEE</span></span></div>;
 }
+
+export type RecordProps = { title: string; detail: string; status: string; className?: string };
+/** Figma 14:167 — reusable read-only record summary. */
+export function RecordCard({title,detail,status,className=''}:RecordProps) {
+  return <article className={[styles.recordCard,className].join(' ')} data-figma-component="14:167">
+    <h3 data-figma-node="14:168">{title}</h3>
+    <p data-figma-node="14:169">{detail}</p>
+    <p data-figma-node="14:170">{status}</p>
+  </article>;
+}
+/** Figma 14:171 — record list row; stacks for narrow viewports. */
+export function RecordRow({title,detail,status,className=''}:RecordProps) {
+  return <article className={[styles.recordRow,className].join(' ')} data-figma-component="14:171">
+    <h3 data-figma-node="14:172">{title}</h3>
+    <p data-figma-node="14:173">{detail}</p>
+    <p data-figma-node="14:174">{status}</p>
+  </article>;
+}
