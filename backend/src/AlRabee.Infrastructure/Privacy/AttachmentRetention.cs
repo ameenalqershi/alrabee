@@ -13,10 +13,11 @@ public sealed class PrivacyRetentionOptions
     public int UnlinkedDays {get;init;}=365;
     public int OrphanGraceHours {get;init;}=48;
     public int BatchSize {get;init;}=25;
+    public int OrphanScanLimit {get;init;}=500;
     public int IntervalMinutes {get;init;}=60;
-    public bool Valid()=>UnlinkedDays is >=30 and <=3650 && OrphanGraceHours is >=24 and <=720 && BatchSize is >=1 and <=100 && IntervalMinutes is >=1 and <=1440;
+    public bool Valid()=>UnlinkedDays is >=30 and <=3650 && OrphanGraceHours is >=24 and <=720 && BatchSize is >=1 and <=100 && OrphanScanLimit is >=1 and <=5000 && IntervalMinutes is >=1 and <=1440;
 }
-public sealed class AttachmentRetention(AlRabeeDbContext db,CvStorage storage,IOptions<PrivacyRetentionOptions> options,TimeProvider clock)
+public sealed class AttachmentRetention(AlRabeeDbContext db,CvStorage storage,IOptions<PrivacyRetentionOptions> options,TimeProvider clock,OrphanScanCursor cursor)
 {
     public async Task<int> SweepAsync(CancellationToken ct)
     {
@@ -44,16 +45,24 @@ public sealed class AttachmentRetention(AlRabeeDbContext db,CvStorage storage,IO
             await db.Set<DocumentSecurityRecord>().Where(s=>s.DocumentId==item.Id&&s.Status=="Deleted").ExecuteUpdateAsync(s=>s.SetProperty(x=>x.BytesErasedAt,now),ct);
             db.ChangeTracker.Clear();removed++;
         }
+        // Enumerate at most the configured number of entries outside the upload lock.
+        // The per-process cursor advances across cycles; it is not a database snapshot.
+        var ids=cursor.Take(storage,policy.OrphanScanLimit,ct);
+        var orphanCutoff=now.AddHours(-policy.OrphanGraceHours);
+        var old=ids.Where(id=>storage.IsOldCanonicalFile(id,orphanCutoff)).ToArray();
+        if(old.Length==0)return removed;
         await using var orphanTx=await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(160016)",ct);
-        // Check all canonical names, but cap removals. Operator-controlled, shared storage only.
-        foreach(var id in storage.OldCanonicalFiles(now.AddHours(-policy.OrphanGraceHours)))
+        var registered=(await db.Documents.Where(d=>old.Contains(d.Id)).Select(d=>d.Id).ToListAsync(ct)).ToHashSet();
+        int orphanAttempts=0;
+        foreach(var id in old)
         {
             ct.ThrowIfCancellationRequested();
-            if(await db.Documents.AnyAsync(d=>d.Id==id,ct))continue;
+            if(registered.Contains(id)||!storage.IsOldCanonicalFile(id,orphanCutoff))continue;
+            orphanAttempts++;
             try{storage.Delete(id);removed++;}
             catch(Exception e) when(e is IOException or UnauthorizedAccessException){ }
-            if(removed>=policy.BatchSize*2)break;
+            if(orphanAttempts>=policy.BatchSize)break;
         }
         await orphanTx.CommitAsync(ct);
         return removed;
@@ -81,6 +90,7 @@ public static class PrivacyRegistration
     {
         services.AddOptions<PrivacyRetentionOptions>().BindConfiguration("PrivacyRetention").Validate(o=>o.Valid(),"Invalid retention policy.").ValidateOnStart();
         services.AddScoped<AlRabee.Application.Privacy.IPrivacyService,EfPrivacyService>();
+        services.AddSingleton<OrphanScanCursor>();
         services.AddScoped<AttachmentRetention>();
         services.AddHostedService<PrivacyRetentionWorker>();
         return services;
