@@ -71,7 +71,7 @@ done
 port=$(docker port "$pg" 5432/tcp | head -1 | cut -d: -f2)
 # Migration identity is separate from runtime LOGIN. Superuser is synthetic CI only.
 export ALRABEE_MIGRATION_CONNECTION="Host=localhost;Port=$port;Database=$ALRABEE_DB_NAME;Username=postgres;Password=$admin;SSL Mode=VerifyFull;Root Certificate=$root/ca.pem"
-(cd backend; dotnet tool restore; dotnet ef database update --project src/AlRabee.Infrastructure --startup-project src/AlRabee.Infrastructure >/dev/null)
+(cd backend; dotnet tool restore; dotnet restore src/AlRabee.Infrastructure/AlRabee.Infrastructure.csproj; dotnet ef database update --project src/AlRabee.Infrastructure --startup-project src/AlRabee.Infrastructure >/dev/null)
 unset ALRABEE_MIGRATION_CONNECTION
 docker exec -i "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 >/dev/null <<SQL
 CREATE ROLE alrabee_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
