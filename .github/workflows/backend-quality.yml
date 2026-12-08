@@ -2,6 +2,7 @@ name: Backend quality gates
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['backend/**', 'tests/backend/**', 'infra/**', 'contracts/**', '.github/workflows/backend-quality.yml']
   pull_request:
     paths: ['backend/**', 'tests/backend/**', 'infra/**', 'contracts/**', '.github/workflows/backend-quality.yml']
@@ -18,6 +19,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Verify backend workflow trigger policy
+        run: python3 -m unittest discover -s infra/quality -p test_workflow_triggers.py -v
       - name: Audit direct and transitive packages
         working-directory: backend
         run: |

@@ -2,6 +2,7 @@ name: Backend Compose integration
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['backend/**', 'infra/**', '.github/workflows/backend-compose.yml']
   pull_request:
     paths: ['backend/**', 'infra/**', '.github/workflows/backend-compose.yml']
