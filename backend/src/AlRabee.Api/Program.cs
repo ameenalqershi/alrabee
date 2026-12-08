@@ -37,6 +37,7 @@ builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
 builder.Services.AddPublicSessions();
 builder.Services.AddPublicSessionAuthentication();
+builder.Services.AddStaffAuthentication();
 builder.Services.AddOptions<DistributedCredentialLimitOptions>().BindConfiguration(DistributedCredentialLimitOptions.SectionName);
 
 var app = builder.Build();
@@ -64,6 +65,7 @@ app.MapPublicSessionEndpoints();
 app.MapPasswordRecoveryEndpoints();
 app.MapSessionManagementEndpoints();
 app.MapWebSessionEndpoints();
+app.MapStaffSessionEndpoints();
 app.Run();
 
 public partial class Program { }

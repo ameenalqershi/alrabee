@@ -11,13 +11,13 @@ internal sealed class ConfiguredDataProtectionProvider : IDataProtectionProvider
     private readonly IDataProtectionProvider _provider;
     private readonly X509Certificate2? _certificate;
 
-    public ConfiguredDataProtectionProvider(IOptions<WebSessionOptions> options, IHostEnvironment environment)
+    public ConfiguredDataProtectionProvider(IOptions<WebSessionOptions> options, IOptions<StaffAuthenticationOptions> staffOptions, IHostEnvironment environment)
     {
         var web = options.Value;
-        if (web.Enabled && !environment.IsDevelopment() && !web.HasSharedKeyConfiguration())
+        if ((web.Enabled || staffOptions.Value.Enabled) && !environment.IsDevelopment() && !web.HasSharedKeyConfiguration())
             throw new InvalidOperationException("Production web sessions require an encrypted shared Data Protection key ring.");
 
-        if (!web.Enabled || !web.HasSharedKeyConfiguration())
+        if ((!web.Enabled && !staffOptions.Value.Enabled) || !web.HasSharedKeyConfiguration())
         {
             // Browser sessions are disabled or explicitly in development. No persistent unencrypted keys.
             _provider = new EphemeralDataProtectionProvider();
