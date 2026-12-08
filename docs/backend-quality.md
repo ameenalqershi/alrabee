@@ -7,3 +7,5 @@
 - No modification of apps/, design/ or tests/visual/.
 - GitHub branch protection/ruleset must be verified separately with repository administration access; CI success alone does not enforce protection. Required review rules and deployment approval remain the owner's responsibility.
 
+
+Final backend qualification and remaining launch gates: [backend-final-qualification.md](backend-final-qualification.md).

@@ -11,5 +11,42 @@ for ((i=0; i<60; i++)); do
 done
 port="$(docker port "$container" 5432/tcp | head -n1 | cut -d: -f2)"
 export ALRABEE_SCHEMA_TEST_CONNECTION="Host=127.0.0.1;Port=$port;Database=alrabee_test;Username=postgres;Password=$password"
+if [[ "${1:-}" == "--backup-drill" ]]; then export ALRABEE_SYNTHETIC_BACKUP_DRILL=1; else unset ALRABEE_SYNTHETIC_BACKUP_DRILL; fi
 cd backend
 dotnet test ../tests/backend/AlRabee.PersistenceTests/AlRabee.PersistenceTests.csproj -c Release --logger 'trx;LogFileName=persistence.trx' --results-directory ../test-results/schema --collect "XPlat Code Coverage"
+
+
+if [[ "${1:-}" == "--backup-drill" ]]; then
+  # Only this script's newly created disposable container is addressed.
+  docker exec "$container" pg_dump -U postgres -d alrabee_test -Fc --no-owner --no-privileges -f /tmp/alrabee-synthetic.dump
+  docker exec "$container" createdb -U postgres alrabee_restore
+  docker exec "$container" pg_restore -U postgres -d alrabee_restore --exit-on-error --no-owner --no-privileges /tmp/alrabee-synthetic.dump
+  restored="$(docker exec -i "$container" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d alrabee_restore <<'SQL'
+SELECT (SELECT count(*) FROM public."__EFMigrationsHistory") = 22
+ AND (SELECT count(*) FROM information_schema.tables WHERE table_schema='recruitment' AND table_type='BASE TABLE') = 38
+ AND EXISTS (SELECT 1 FROM recruitment."Users" WHERE "Id"='7b16cf14-3b01-4da4-8201-4b00f82d1910' AND "NormalizedEmail"='BACKUP-DRILL@EXAMPLE.INVALID')
+ AND EXISTS (SELECT 1 FROM recruitment."AuditEvents" WHERE "Action"='Synthetic.Backup')
+ AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='audit_events_append_only' AND tgenabled='O');
+SQL
+)"
+  test "$restored" = "t"
+  docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d alrabee_restore <<'SQL'
+DO $$ BEGIN
+  BEGIN
+    DELETE FROM recruitment."AuditEvents" WHERE "Action"='Synthetic.Backup';
+    RAISE EXCEPTION 'Restored append-only guard did not reject mutation';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Audit events are append only' THEN RAISE; END IF;
+  END;
+END $$;
+SQL
+  # Synthetic private file backup/restore; compare bytes against restored metadata, never real CVs.
+  docker exec "$container" sh -ceu 'mkdir -m 700 /tmp/synthetic-storage /tmp/restored-storage; printf "%s" "%PDF-1.7 synthetic backup marker" > /tmp/synthetic-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf; tar -cf /tmp/synthetic-storage.tar -C /tmp/synthetic-storage .; tar -xf /tmp/synthetic-storage.tar -C /tmp/restored-storage'
+  expected="$(docker exec -i "$container" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d alrabee_restore <<'SQL'
+SELECT "Digest" FROM recruitment."DocumentSecurity" WHERE "DocumentId"='4fb4166b-98d5-43c1-9787-27c1aed5d779' AND "Status"='Clean';
+SQL
+)"
+  actual="$(docker exec "$container" sha256sum /tmp/restored-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf | cut -d' ' -f1 | tr '[:lower:]' '[:upper:]')"
+  test "$expected" = "$actual"
+  echo "Synthetic database/file backup/restore passed: 22 migrations, 38 tables, marker, audit guard, CV digest."
+fi
