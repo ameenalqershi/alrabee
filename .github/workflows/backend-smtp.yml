@@ -1,0 +1,46 @@
+name: Isolated SMTP transport qualification
+on:
+  push:
+    paths: ['backend/**', 'tests/backend/AlRabee.SmtpTests/**', '.github/workflows/backend-smtp.yml']
+  pull_request:
+    paths: ['backend/**', 'tests/backend/AlRabee.SmtpTests/**', '.github/workflows/backend-smtp.yml']
+permissions:
+  contents: read
+jobs:
+  smtp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Create ephemeral loopback certificate and trust test CA
+        run: |
+          set -eu
+          umask 077
+          mkdir -p "$RUNNER_TEMP/alrabee-smtp"
+          cd "$RUNNER_TEMP/alrabee-smtp"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=AlRabee CI test CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout ca.key -out ca.crt
+          openssl req -newkey rsa:2048 -nodes -subj '/CN=localhost' -keyout server.key -out server.csr
+          printf 'subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\nkeyUsage=digitalSignature,keyEncipherment\n' > extensions.cnf
+          openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 1 -extfile extensions.cnf -out server.crt
+          sudo install -m 0644 ca.crt /usr/local/share/ca-certificates/alrabee-ci-test.crt
+          sudo update-ca-certificates
+          echo "ALRABEE_SMTP_TEST_CERT=$PWD/server.crt" >> "$GITHUB_ENV"
+          echo "ALRABEE_SMTP_TEST_KEY=$PWD/server.key" >> "$GITHUB_ENV"
+      - name: Test SMTP over actual TLS
+        working-directory: backend
+        run: dotnet test ../tests/backend/AlRabee.SmtpTests/AlRabee.SmtpTests.csproj -c Release --logger trx --results-directory ../test-results/smtp
+      - name: Remove ephemeral trust and private keys
+        if: always()
+        run: |
+          sudo rm -f /usr/local/share/ca-certificates/alrabee-ci-test.crt
+          sudo update-ca-certificates --fresh
+          rm -rf "$RUNNER_TEMP/alrabee-smtp"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smtp-test-results
+          path: test-results/smtp/
+          if-no-files-found: warn
