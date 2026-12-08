@@ -1104,6 +1104,257 @@
           }
         }
       }
+    },
+    "/api/v1/staff/sessions/login": {
+      "post": {
+        "operationId": "LoginStaff",
+        "tags": [
+          "StaffSessions"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffLoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Staff response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/sessions/current": {
+      "get": {
+        "operationId": "GetCurrentStaffSession",
+        "tags": [
+          "StaffSessions"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staff response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffSessionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/sessions/logout": {
+      "post": {
+        "operationId": "LogoutStaff",
+        "tags": [
+          "StaffSessions"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/accounts/{userId}/permissions": {
+      "put": {
+        "operationId": "ReplaceStaffPermissions",
+        "tags": [
+          "StaffManagement"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplacePermissionsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "400": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/staff/accounts/{userId}/disable": {
+      "post": {
+        "operationId": "DisableStaffAccount",
+        "tags": [
+          "StaffManagement"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1334,6 +1585,123 @@
             "type": "string"
           }
         }
+      },
+      "StaffLoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "code"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 12,
+            "maxLength": 128,
+            "writeOnly": true
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "writeOnly": true
+          }
+        }
+      },
+      "StaffSessionResponse": {
+        "type": "object",
+        "required": [
+          "userId",
+          "sessionId",
+          "expiresAt",
+          "permissions"
+        ],
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ReviewStaffing",
+                "PrepareJob",
+                "PublishJob",
+                "EditJob",
+                "CloseJob",
+                "ManageApplications",
+                "ReadCandidateDocuments",
+                "CoordinateInterviews",
+                "ReviewOrganizations",
+                "ManageUsers",
+                "ReviewReports",
+                "ReadAudit",
+                "ManageStaff",
+                "ManagePrivacy"
+              ]
+            }
+          }
+        }
+      },
+      "StaffTokenResponse": {
+        "type": "object",
+        "required": [
+          "accessToken",
+          "session"
+        ],
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/StaffSessionResponse"
+          }
+        }
+      },
+      "ReplacePermissionsRequest": {
+        "type": "object",
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "maxItems": 14,
+            "items": {
+              "type": "string",
+              "enum": [
+                "ReviewStaffing",
+                "PrepareJob",
+                "PublishJob",
+                "EditJob",
+                "CloseJob",
+                "ManageApplications",
+                "ReadCandidateDocuments",
+                "CoordinateInterviews",
+                "ReviewOrganizations",
+                "ManageUsers",
+                "ReviewReports",
+                "ReadAudit",
+                "ManageStaff",
+                "ManagePrivacy"
+              ]
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1347,6 +1715,11 @@
         "in": "cookie",
         "name": "__Host-AlRabeeAccess",
         "description": "Browser-managed HttpOnly Secure SameSite=Strict cookie; not accessible to JavaScript."
+      },
+      "staffBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Distinct short-lived staff credential issued only after password and TOTP. Public account credentials are rejected."
       }
     }
   }
