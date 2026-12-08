@@ -117,6 +117,7 @@ public sealed class SchemaTests
             Assert.Equal(2, await db.Documents.CountAsync());
             Assert.Equal(1, await db.StatusHistory.CountAsync());
             await VerifyCentralStaffing(db, options, candidate, other, company, company2, now);
+            await AuthorizationScenarios.VerifyAsync(options, candidate, other, company, company2, application.Id, doc);
             await RegistrationScenarios.VerifyAsync(options);
             await SessionScenarios.VerifyAsync(options);
             await RecoveryScenarios.VerifyAsync(options);
