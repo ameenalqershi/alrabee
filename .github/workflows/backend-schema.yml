@@ -20,6 +20,7 @@ jobs:
       - name: Verify physical point-in-time recovery on disposable cluster
         run: docker run --rm --user postgres --entrypoint bash -v "$PWD/infra/production/pitr-smoke.sh:/pitr-smoke.sh:ro" postgres:17 /pitr-smoke.sh
       - run: bash infra/production/backup-crypto-smoke.sh
+      - run: bash infra/production/backup-set-smoke.sh
       - run: bash infra/database-schema-smoke.sh --backup-drill
       - uses: actions/upload-artifact@v4
         if: always()
