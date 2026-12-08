@@ -6,3 +6,17 @@ Migration 21 adds lease table, indexes, audit append-only trigger and nullable s
 
 ### QA-04 session revocation hardening
 Audit and operational queries now lock the current staff session after the staff account lock and re-evaluate validity using the clock after acquiring the locks. A repeatable-read status query encountering a concurrent serialization conflict during authorization fails closed. The PostgreSQL regression holds a revocation transaction open, checks pg_blocking_pids for the actual audit reader, commits the revocation, verifies denial and absence of a new Audit.Read event, and checks the revoked session cannot read status or account history. An operation that acquired the authorization lock first may finish before revocation commits; this is not a claim of immediate cancellation of all in-flight requests. Independent review remains required.
+
+### BE-17 deep audit pagination
+Audit keyset pagination uses PostgreSQL lexicographic row comparison
+(OccurredAt, Id) < (before, beforeId) to use the existing composite
+descending indexes directly. It preserves exact filter and ordering
+semantics, including tied timestamps, and does not introduce a migration.
+A disposable persistence regression seeds 42,000 synthetic events (2,000
+matching a target/action pair), retrieves a deep cursor page and continues
+to the end without duplicates or omissions. It captures the parameterized
+EF command and verifies EXPLAIN ANALYZE uses the target/time/id index with
+a row cursor bound and without a separate sort. This is a targeted synthetic
+query-plan test, not a general production latency guarantee. Cursor pages
+are not a multi-request snapshot. Existing audit authorization, append-only
+history and independent approval requirements remain unchanged.
