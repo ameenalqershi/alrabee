@@ -8,6 +8,7 @@ using AlRabee.Application.Identity;
 using AlRabee.Application.Candidates;
 using AlRabee.Application.Jobs;
 using AlRabee.Application.Applications;
+using AlRabee.Application.Notifications;
 using AlRabee.Domain.Applications;
 using AlRabee.Application.Organizations;
 using AlRabee.Application.Staffing;
@@ -804,6 +805,101 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         sessions.Kind = "Employer";
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(path + "/withdraw", new { revision = 0 })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Notifications_require_owner_claims_and_allow_both_public_roles()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var notifications = new NotificationStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IUserNotifications>();
+            services.AddSingleton<IUserNotifications>(notifications);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        const string path = "/api/v1/notifications";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(path + "?limit=51")).StatusCode);
+        using var list = await client.GetAsync(path + "?unreadOnly=true");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.True(list.Headers.CacheControl!.NoStore);
+        Assert.Equal(owner, notifications.Owner);
+        Assert.True(notifications.UnreadOnly);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path + "/" + notifications.Id + "/read", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(path + "/" + notifications.Id + "/read", new { read = false, userId = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(owner, notifications.Owner);
+        Assert.False(notifications.Read);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync(path + "/" + Guid.NewGuid() + "/read", new { read = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path + "/preferences", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(path + "/preferences", new { applicationStatusUpdates = false })).StatusCode);
+        var prefs = await client.GetFromJsonAsync<NotificationPreferences>(path + "/preferences");
+        Assert.False(prefs!.ApplicationStatusUpdates);
+        sessions.Kind = "Employer";
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Web_notification_mutations_require_origin_and_csrf()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var notifications = new NotificationStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IUserNotifications>();
+            services.AddSingleton<IUserNotifications>(notifications);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
+        async Task Csrf()
+        {
+            using var response = await client.GetAsync("/api/v1/web/sessions/csrf");
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+            client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", body.RootElement.GetProperty("requestToken").GetString());
+        }
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        await Csrf();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/v1/web/sessions/login", new { email = "user@example.invalid", password = ExamplePassword })).StatusCode);
+        const string path = "/api/v1/web/notifications/preferences";
+        var payload = new { applicationStatusUpdates = false };
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path, payload)).StatusCode);
+        await Csrf();
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://foreign.example.invalid");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path, payload)).StatusCode);
+        Assert.True(notifications.StatusUpdates);
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(path, payload)).StatusCode);
+        Assert.False(notifications.StatusUpdates);
+    }
+
+    private sealed class NotificationStub : IUserNotifications
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+        public Guid Owner { get; private set; }
+        public bool UnreadOnly { get; private set; }
+        public bool Read { get; private set; }
+        public bool StatusUpdates { get; private set; } = true;
+        public Task<NotificationPage?> ListAsync(Guid user, Guid session, bool unreadOnly, DateTimeOffset? before, Guid? beforeId, int limit, CancellationToken ct)
+        {
+            Owner = user; UnreadOnly = unreadOnly;
+            return Task.FromResult<NotificationPage?>(new([new(Id, "Application.Submitted", "Synthetic", null, DateTimeOffset.UnixEpoch, null)], null, 1));
+        }
+        public Task<NotificationOutcome> MarkAsync(Guid user, Guid session, Guid id, bool read, CancellationToken ct)
+        {
+            Owner = user; Read = read;
+            return Task.FromResult(id == Id ? NotificationOutcome.Success : NotificationOutcome.NotFound);
+        }
+        public Task<NotificationPreferences?> PreferencesAsync(Guid user, Guid session, CancellationToken ct) =>
+            Task.FromResult<NotificationPreferences?>(new(StatusUpdates));
+        public Task<NotificationOutcome> SetPreferencesAsync(Guid user, Guid session, bool statusUpdates, CancellationToken ct)
+        { StatusUpdates = statusUpdates; return Task.FromResult(NotificationOutcome.Success); }
     }
 
     private sealed class LifecycleStub : IApplicationLifecycle

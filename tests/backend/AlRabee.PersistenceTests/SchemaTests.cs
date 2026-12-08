@@ -29,10 +29,10 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         await VerifyUpgradePreservesLegacyJob(db, migrator);
-        Assert.Equal(17, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(18, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(30, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
+        Assert.Equal(31, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
         try
         {
             var now = DateTimeOffset.UtcNow;
@@ -133,12 +133,16 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
         finally
         {
             db.ChangeTracker.Clear();
+            // Disposable synthetic fixtures only: remove notification state before testing structural downgrade.
+            await db.Notifications.Where(n => n.SourceEventId != null).ExecuteDeleteAsync();
+            await db.Set<AlRabee.Infrastructure.Persistence.Records.Notifications.NotificationPreferenceRecord>().ExecuteDeleteAsync();
+            await db.Set<AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationOutboxRecord>().ExecuteDeleteAsync();
             await migrator.MigrateAsync(Migration.InitialDatabase);
         }
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"Users\"') IS NOT NULL AS \"Value\"").SingleAsync());
         await migrator.MigrateAsync();
-        Assert.Equal(17, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(18, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(0, await db.Users.CountAsync());
         Assert.Equal(0, await db.StaffingRequests.CountAsync());
         await migrator.MigrateAsync(Migration.InitialDatabase);
