@@ -54,6 +54,11 @@ public sealed class EfOperationsQuery(AlRabeeDbContext db,TimeProvider clock):IO
         {
             return null;
         }
+        catch(InvalidOperationException ex) when(ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.SerializationFailure })
+        {
+            // The Npgsql EF execution strategy wraps transient serialization failures.
+            return null;
+        }
         var events=db.Set<ApplicationOutboxRecord>().AsNoTracking();var now=clock.GetUtcNow();
         var pending=await events.LongCountAsync(e=>e.ProcessedAt==null&&e.FailedAt==null,ct);
         var failed=await events.LongCountAsync(e=>e.FailedAt!=null,ct);

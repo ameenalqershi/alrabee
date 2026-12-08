@@ -59,6 +59,39 @@ internal static class PrivacyScenarios
             Assert.NotNull(await docs.DownloadStaffAsync(staff,staffSession,document,default));
             Assert.Null(await docs.DownloadStaffAsync(staff,staffSession,quarantine,default));
         }
+        // Test the ticket expiration boundary during real contention, independent of session expiry.
+        var delayedClock=new ConcurrentClock(now);
+        await AssertBlockedAsync(options,
+            async c=>{await c.Database.ExecuteSqlInterpolatedAsync($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\"={owner} FOR UPDATE");},
+            async (reader,ct)=>{
+                var privacy=new EfPrivacyService(reader,new EfCandidateDocuments(reader,storage,new CleanScanner(),delayedClock),protector,delayedClock);
+                Assert.Null(await privacy.RedeemCvTicketAsync(owner,session,ticket,ct));
+            },()=>delayedClock.AdvanceTo(now.AddMinutes(2)));
+        // Extra synthetic sessions isolate revocation tests from the rest of the fixture.
+        var publicTest=Guid.NewGuid();var staffTest=Guid.NewGuid();var cvTest=Guid.NewGuid();var opsTest=Guid.NewGuid();
+        db.PublicSessions.Add(new(){Id=publicTest,UserId=owner,AccessDigest=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),CreatedAt=now.AddMinutes(-1),AccessExpiresAt=now.AddMinutes(15),ExpiresAt=now.AddDays(1)});
+        db.StaffSessions.AddRange(new[]{staffTest,cvTest,opsTest}.Select(x=>new StaffSessionRecord{Id=x,UserId=staff,Digest=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),CreatedAt=now.AddMinutes(-1),ExpiresAt=now.AddHours(1)}));
+        await db.SaveChangesAsync();
+        var exports=await db.AuditEvents.CountAsync(a=>a.ActorUserId==owner&&a.Action=="Privacy.Exported");
+        var downloads=await db.AuditEvents.CountAsync(a=>a.ActorUserId==staff&&a.Action=="Staff.CvDownloaded");
+        await AssertBlockedAsync(options,
+            async c=>{await c.PublicSessions.Where(x=>x.Id==publicTest).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.RevokedAt,now));},
+            async (reader,ct)=>Assert.Null(await new EfPrivacyService(reader,new EfCandidateDocuments(reader,storage,new CleanScanner(),clock),protector,clock).ExportAsync(owner,publicTest,ct)));
+        await AssertBlockedAsync(options,
+            async c=>{await c.StaffSessions.Where(x=>x.Id==staffTest).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.RevokedAt,now));},
+            async (reader,ct)=>Assert.Null(await new EfPrivacyService(reader,new EfCandidateDocuments(reader,storage,new CleanScanner(),clock),protector,clock).ListAsync(staff,staffTest,ct)));
+        await AssertBlockedAsync(options,
+            async c=>{await c.StaffSessions.Where(x=>x.Id==cvTest).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.RevokedAt,now));},
+            async (reader,ct)=>Assert.Null(await new EfCandidateDocuments(reader,storage,new CleanScanner(),clock).DownloadStaffAsync(staff,cvTest,document,ct)));
+        // Exercise the same wrapped PostgreSQL 40001 branch on repeatable-read operations status.
+        db.StaffPermissions.Add(new(){UserId=staff,Permission=(int)StaffPermission.ReadAudit});
+        await db.SaveChangesAsync();
+        Assert.NotNull(await new AlRabee.Infrastructure.Operations.EfOperationsQuery(db,clock).StatusAsync(staff,opsTest,default));
+        await AssertBlockedAsync(options,
+            async c=>{await c.StaffSessions.Where(x=>x.Id==opsTest).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.RevokedAt,now));},
+            async (reader,ct)=>Assert.Null(await new AlRabee.Infrastructure.Operations.EfOperationsQuery(reader,clock).StatusAsync(staff,opsTest,ct)));
+        Assert.Equal(exports,await db.AuditEvents.CountAsync(a=>a.ActorUserId==owner&&a.Action=="Privacy.Exported"));
+        Assert.Equal(downloads,await db.AuditEvents.CountAsync(a=>a.ActorUserId==staff&&a.Action=="Staff.CvDownloaded"));
         var access=await db.PublicSessions.Where(s=>s.Id==session).Select(s=>s.AccessDigest).SingleAsync();
         Assert.Equal("Saved",(await Run(s=>s.DecideAsync(staff,staffSession,id,0,true,"reviewed",default))).Outcome);
         Assert.Null(await new EfPublicSessionStore(db).AuthenticateAsync(access,now,default));
@@ -79,6 +112,48 @@ internal static class PrivacyScenarios
         Assert.False(File.Exists(Path.Combine(directory,CvStorage.Key(quarantine))));
         Assert.True(File.Exists(Path.Combine(directory,CvStorage.Key(document))));
         Assert.NotNull(await db.Set<DocumentSecurityRecord>().Where(s=>s.DocumentId==quarantine).Select(s=>s.BytesErasedAt).SingleAsync());
+    }
+    private static async Task AssertBlockedAsync(DbContextOptions<AlRabeeDbContext> options,
+        Func<AlRabeeDbContext,Task> acquire,Func<AlRabeeDbContext,CancellationToken,Task> verify,Action? beforeCommit=null)
+    {
+        await using var blocker=new AlRabeeDbContext(options);
+        await using var observer=new AlRabeeDbContext(options);
+        await using var reader=new AlRabeeDbContext(options);
+        await using var tx=await blocker.Database.BeginTransactionAsync();
+        await acquire(blocker);
+        await reader.Database.OpenConnectionAsync();
+        var pid=await reader.Database.SqlQueryRaw<int>("SELECT pg_backend_pid() AS \"Value\"").SingleAsync();
+        using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var pending=verify(reader,deadline.Token);
+        try
+        {
+            var blocked=false;
+            while(!pending.IsCompleted&&!deadline.IsCancellationRequested)
+            {
+                blocked=await observer.Database.SqlQuery<int>($"SELECT cardinality(pg_blocking_pids({pid})) AS \"Value\"").SingleAsync(deadline.Token)>0;
+                if(blocked)break;
+                await Task.Delay(25,deadline.Token);
+            }
+            Assert.True(blocked,"Privacy request did not wait on its authorization lock.");
+            beforeCommit?.Invoke();
+            await tx.CommitAsync();
+            await pending;
+        }
+        finally
+        {
+            if(!pending.IsCompleted)
+            {
+                await tx.DisposeAsync();
+                deadline.Cancel();
+                try{await pending;}catch(OperationCanceledException){}
+            }
+        }
+    }
+    private sealed class ConcurrentClock(DateTimeOffset now):TimeProvider
+    {
+        private long ticks=now.UtcTicks;
+        public void AdvanceTo(DateTimeOffset time)=>Interlocked.Exchange(ref ticks,time.UtcTicks);
+        public override DateTimeOffset GetUtcNow()=>new(Interlocked.Read(ref ticks),TimeSpan.Zero);
     }
     private sealed class MutableClock(DateTimeOffset now):TimeProvider {public DateTimeOffset Now{get;set;}=now;public override DateTimeOffset GetUtcNow()=>Now;}
     private sealed class CleanScanner:ICvScanner {public Task<CvScanOutcome> ScanAsync(ReadOnlyMemory<byte> content,CancellationToken ct)=>Task.FromResult(CvScanOutcome.Clean);}
