@@ -40,11 +40,23 @@ internal sealed class StaffAuthenticationHandler(IOptionsMonitor<AuthenticationS
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name));
     }
 
-    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.Headers.CacheControl = "no-store";
+        // Recognize a valid public identity solely to return 403 on job administration routes.
+        // Never merge that identity into the staff principal or authorize public access.
+        if (Request.IsHttps && (Request.Path.StartsWithSegments("/api/v1/staff/jobs") ||
+            Request.Path.StartsWithSegments("/api/v1/staff/web/jobs")))
+        {
+            var publicResult = await Context.AuthenticateAsync(Scheme.Name == WebScheme
+                ? PublicSessionAuthentication.WebScheme : PublicSessionAuthentication.SchemeName);
+            if (publicResult.Succeeded && publicResult.Principal?.HasClaim("identity_scope", "public") == true)
+            {
+                Response.StatusCode = 403;
+                return;
+            }
+        }
         if (Scheme.Name != WebScheme) Response.Headers.WWWAuthenticate = "Bearer";
         Response.StatusCode = 401;
-        return Task.CompletedTask;
     }
 }
