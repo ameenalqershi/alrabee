@@ -1,0 +1,20 @@
+flowchart TD
+ A(["طلب إجراء في المنصة"]):::terminal --> B{"نوع الحساب والإجراء"}:::decision
+ B -->|باحث| C["وظائف منشورة وملفه وطلباته"]:::candidate
+ B -->|صاحب عمل| E["احتياجات جهته ومراسلة الإدارة"]:::employer
+ B -->|موظف إداري| M{"جلسة MFA وصلاحية الإجراء؟"}:::decision
+ M -->|نعم| S["إدارة الاحتياجات والإعلانات والمرشحين حسب الإذن"]:::staff
+ M -->|لا| N(["رفض الوصول"]):::reject
+ C --> O{"المورد الخاص مملوك للباحث؟"}:::decision
+ E --> Q{"الاحتياج ضمن عضويته الحالية؟"}:::decision
+ O -->|نعم أو مورد عام متاح| V(["السماح بالنطاق المحدد"]):::terminal
+ Q -->|نعم| V
+ O -->|لا| N
+ Q -->|لا| N
+ E -->|طلب نشر أو وصول لسيرة أو مرشح| N
+ classDef employer fill:#E8F1FC,stroke:#4277AD,color:#163B62,stroke-width:1.5px
+classDef staff fill:#FFF0DB,stroke:#BD771E,color:#703B08,stroke-width:1.5px
+classDef candidate fill:#E0F4ED,stroke:#3D8D75,color:#155747,stroke-width:1.5px
+classDef decision fill:#FFF9E8,stroke:#AB8A32,color:#594410,stroke-width:1.5px
+classDef terminal fill:#F3F4F6,stroke:#7B8794,color:#263445,stroke-width:1.5px
+classDef reject fill:#FCE9E9,stroke:#BB6262,color:#812F2F,stroke-width:1.5px
