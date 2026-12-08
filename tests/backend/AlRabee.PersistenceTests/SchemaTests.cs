@@ -119,6 +119,7 @@ public sealed class SchemaTests
             await VerifyCentralStaffing(db, options, candidate, other, company, company2, now);
             await RegistrationScenarios.VerifyAsync(options);
             await SessionScenarios.VerifyAsync(options);
+            await RecoveryScenarios.VerifyAsync(options);
         }
         finally
         {
