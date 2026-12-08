@@ -1,0 +1,9 @@
+# BE-09 — Candidate saved jobs
+
+Mobile bearer routes: GET /api/v1/candidate/saved-jobs, PUT and DELETE /api/v1/candidate/saved-jobs/{id}. Browser cookie routes use /api/v1/web/candidate/saved-jobs and require exact Origin and CSRF for mutation. HTTPS, confirmed candidate role, and server-authenticated user ID are required. Employer, staff and anonymous callers have no candidate privileges. There is no user ID argument.
+
+PUT and DELETE are idempotent (204); a first save of a nonexistent/ineligible job returns 404. Existing bookmarks remain removable and a repeated save succeeds even after the job becomes unavailable. Per-user transaction locks serialize mutations and the existing (UserId, JobId) primary key prevents duplicates. A new save checks the shared public job visibility predicate at query time; this is not an application submission or reservation. No new migration is needed.
+
+List results use the authenticated owner, descending saved timestamp and UUID, limit 1–50 (default 20), with both cursor components or neither. Each entry returns its saved job ID, savedAt and Available/Unavailable. The public summary is included only if the shared current visibility predicate succeeds. An unavailable entry deliberately does not disclose whether the job is closed, expired, withdrawn or restricted, nor any current hidden title, description or employer data. The UI should display a clear unavailable badge (including closed listings) and allow removal. This conservative privacy decision does not promise a historical title snapshot. Responses are no-store on matched authenticated routes.
+
+Tests: HTTP identity, role isolation, invalid cursor, web cookie/CSRF/origin, real PostgreSQL duplicate race, idempotence, account isolation, paging, closed job redaction and first save rejection. No UI or production changes.

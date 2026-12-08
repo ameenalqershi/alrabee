@@ -6,6 +6,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using AlRabee.Application.Identity;
 using AlRabee.Application.Candidates;
+using AlRabee.Application.Jobs;
 using AlRabee.Application.Organizations;
 using AlRabee.Application.Staffing;
 using AlRabee.Domain.Staffing;
@@ -614,6 +615,99 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
         using var deleted = await client.DeleteAsync(cvs + "/" + documents.Id);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+    }
+
+    [Fact]
+    public async Task Saved_jobs_use_claim_owner_and_enforce_candidate_and_cursor()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var saved = new SavedJobsStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ISavedJobs>();
+            services.AddSingleton<ISavedJobs>(saved);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        const string path = "/api/v1/candidate/saved-jobs";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        using var list = await client.GetAsync(path + "?userId=" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.True(list.Headers.CacheControl!.NoStore);
+        Assert.Equal(owner, saved.Owner);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(path + "?limit=51")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(path + "?beforeJobId=" + Guid.NewGuid())).StatusCode);
+        var id = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(path + "/" + id, new { userId = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(owner, saved.Owner);
+        Assert.Equal(id, saved.JobId);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(path + "/" + id)).StatusCode);
+        saved.Outcome = SavedJobOutcome.NotFound;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsync(path + "/" + id, null)).StatusCode);
+        sessions.Kind = "Employer";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsync(path + "/" + id, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(path + "/" + id)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Saved_jobs_web_requires_valid_origin_and_csrf()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var saved = new SavedJobsStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ISavedJobs>();
+            services.AddSingleton<ISavedJobs>(saved);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
+        async Task Csrf()
+        {
+            using var response = await client.GetAsync("/api/v1/web/sessions/csrf");
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+            client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", body.RootElement.GetProperty("requestToken").GetString());
+        }
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        await Csrf();
+        using var login = await client.PostAsJsonAsync("/api/v1/web/sessions/login", new { email = "user@example.invalid", password = ExamplePassword });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var path = "/api/v1/web/candidate/saved-jobs/" + Guid.NewGuid();
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsync(path, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.DeleteAsync(path)).StatusCode);
+        await Csrf();
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://foreign.example.invalid");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsync(path, null)).StatusCode);
+        Assert.Equal(0, saved.Writes);
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsync(path, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(path)).StatusCode);
+        Assert.Equal(2, saved.Writes);
+    }
+
+    private sealed class SavedJobsStub : ISavedJobs
+    {
+        public Guid Owner { get; private set; }
+        public Guid JobId { get; private set; }
+        public int Writes { get; private set; }
+        public SavedJobOutcome Outcome { get; set; } = SavedJobOutcome.Success;
+        public Task<SavedJobPage?> ListAsync(Guid owner, DateTimeOffset? at, Guid? id, int limit, CancellationToken ct)
+        {
+            Owner = owner;
+            return Task.FromResult<SavedJobPage?>(new([], null));
+        }
+        public Task<SavedJobOutcome> SaveAsync(Guid owner, Guid jobId, CancellationToken ct)
+        {
+            Owner = owner; JobId = jobId; Writes++;
+            return Task.FromResult(Outcome);
+        }
+        public Task<SavedJobOutcome> RemoveAsync(Guid owner, Guid jobId, CancellationToken ct) => SaveAsync(owner, jobId, ct);
     }
 
     private sealed class ProfileStub : ICandidateProfiles
