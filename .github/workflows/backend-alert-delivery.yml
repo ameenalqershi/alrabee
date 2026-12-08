@@ -1,0 +1,15 @@
+name: Isolated monitoring delivery
+on:
+  push:
+    paths: ['infra/production/alert*/**', 'infra/production/alert*.sh', 'infra/production/alerts.yml', '.github/workflows/backend-alert-delivery.yml']
+  pull_request:
+    paths: ['infra/production/alert*/**', 'infra/production/alert*.sh', 'infra/production/alerts.yml', '.github/workflows/backend-alert-delivery.yml']
+permissions:
+  contents: read
+jobs:
+  alert-delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash infra/production/alert-delivery-smoke.sh

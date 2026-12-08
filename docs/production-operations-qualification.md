@@ -15,3 +15,5 @@ Before deploying a new immutable image, back up and verify recovery. If startup/
 Remaining: actual hardened production compose/deployment with secrets manager, certificates and non-owner login; comprehensive authenticated HTTP-to-DB journey, real TLS and least-privilege staging, coordinated offsite/PITR and key recovery drill, collector and alert delivery, long-running load and independent approval. No claim of production readiness.
 
 Production runtime template and TLS smoke: [production-runtime.md](production-runtime.md).
+
+Readiness delivery drill: [monitoring-delivery-qualification.md](monitoring-delivery-qualification.md).
