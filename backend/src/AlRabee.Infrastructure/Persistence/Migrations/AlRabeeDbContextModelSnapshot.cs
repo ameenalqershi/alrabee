@@ -207,6 +207,34 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.ToTable("Profiles", "recruitment");
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.CredentialThrottleRecord", b =>
+                {
+                    b.Property<string>("Scope")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("Bucket")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("WindowStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Scope", "Bucket", "WindowStart");
+
+                    b.HasIndex("WindowStart");
+
+                    b.ToTable("CredentialThrottles", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_CredentialThrottles_count", "\"Count\" BETWEEN 1 AND 120");
+
+                            t.HasCheckConstraint("CK_CredentialThrottles_scope", "\"Scope\" IN ('registration','sessions')");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.EmailVerificationRecord", b =>
                 {
                     b.Property<Guid>("UserId")
