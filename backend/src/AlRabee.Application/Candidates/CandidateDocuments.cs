@@ -14,6 +14,7 @@ public interface ICandidateDocuments
 {
     Task<IReadOnlyList<CvMetadata>?> ListAsync(Guid ownerId, CancellationToken ct);
     Task<CvWriteResult> UploadAsync(Guid ownerId, string name, byte[] content, CancellationToken ct);
+    Task<CvWriteResult> ReplaceAsync(Guid ownerId, Guid previousId, string name, byte[] content, CancellationToken ct);
     Task<CvWriteResult> RescanAsync(Guid ownerId, Guid id, CancellationToken ct);
     Task<CvDownload?> DownloadAsync(Guid ownerId, Guid id, CancellationToken ct);
     Task<CvDownload?> DownloadStaffAsync(Guid actorId, Guid sessionId, Guid id, CancellationToken ct);

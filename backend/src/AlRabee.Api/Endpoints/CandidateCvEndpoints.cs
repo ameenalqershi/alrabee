@@ -23,6 +23,9 @@ internal static class CandidateCvEndpoints
             group.MapPost("", Upload).WithName("Upload" + suffix + "CandidateCv").RequireRateLimiting("cv-upload")
                 .Accepts<byte[]>("application/pdf").Produces<CvMetadata>(201).ProducesProblem(400).ProducesProblem(401).ProducesProblem(403)
                 .ProducesProblem(409).ProducesProblem(413).ProducesProblem(415).ProducesProblem(429).ProducesProblem(503);
+            group.MapPut("/{id:guid}", Replace).WithName("Replace" + suffix + "CandidateCv").RequireRateLimiting("cv-upload")
+                .Accepts<byte[]>("application/pdf").Produces<CvMetadata>(201).ProducesProblem(400).ProducesProblem(401).ProducesProblem(403)
+                .ProducesProblem(404).ProducesProblem(409).ProducesProblem(413).ProducesProblem(415).ProducesProblem(429).ProducesProblem(503);
             group.MapPost("/{id:guid}/rescan", Rescan).WithName("Rescan" + suffix + "CandidateCv").RequireRateLimiting("cv-upload")
                 .Produces<CvMetadata>().ProducesProblem(400).ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(429).ProducesProblem(503);
             group.MapGet("/{id:guid}/download", Download).WithName("Download" + suffix + "CandidateCv")
@@ -67,7 +70,13 @@ internal static class CandidateCvEndpoints
         return list is null ? Results.Problem(statusCode: 403) : Results.Ok(list);
     }
 
-    private static async Task<IResult> Upload(HttpContext context, ICandidateDocuments documents, IAntiforgery antiforgery, CancellationToken ct)
+    private static Task<IResult> Upload(HttpContext context, ICandidateDocuments documents, IAntiforgery antiforgery, CancellationToken ct) =>
+        Save(null, context, documents, antiforgery, ct);
+
+    private static Task<IResult> Replace(Guid id, HttpContext context, ICandidateDocuments documents, IAntiforgery antiforgery, CancellationToken ct) =>
+        Save(id, context, documents, antiforgery, ct);
+
+    private static async Task<IResult> Save(Guid? replaceId, HttpContext context, ICandidateDocuments documents, IAntiforgery antiforgery, CancellationToken ct)
     {
         var owner = Owner(context);
         if (!await ValidMutation(context, antiforgery)) return Results.Problem(statusCode: 400);
@@ -91,7 +100,9 @@ internal static class CandidateCvEndpoints
             }
         }
         finally { ArrayPool<byte>.Shared.Return(chunk, clearArray: true); }
-        var result = await documents.UploadAsync(owner, name, buffer.ToArray(), ct);
+        var bytes = buffer.ToArray();
+        var result = replaceId is { } id ? await documents.ReplaceAsync(owner, id, name, bytes, ct) :
+            await documents.UploadAsync(owner, name, bytes, ct);
         return result.Outcome == CvWriteOutcome.Saved
             ? Results.Json(result.Document, statusCode: 201) : Failure(result.Outcome);
     }

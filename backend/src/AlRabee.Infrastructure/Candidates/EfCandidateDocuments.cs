@@ -31,13 +31,27 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
         return rows.Select(Metadata).ToArray();
     }
 
-    public async Task<CvWriteResult> UploadAsync(Guid ownerId, string name, byte[] content, CancellationToken ct)
+    public Task<CvWriteResult> UploadAsync(Guid ownerId, string name, byte[] content, CancellationToken ct) =>
+        SaveAsync(ownerId, null, name, content, ct);
+
+    public Task<CvWriteResult> ReplaceAsync(Guid ownerId, Guid previousId, string name, byte[] content, CancellationToken ct) =>
+        SaveAsync(ownerId, previousId, name, content, ct);
+
+    private async Task<CvWriteResult> SaveAsync(Guid ownerId, Guid? previousId, string name, byte[] content, CancellationToken ct)
     {
         if (!CvPolicy.ValidName(name) || !CvPolicy.LooksLikePdf(content)) return new(CvWriteOutcome.Invalid);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockUser(ownerId, ct);
         if (!await IsCandidate(ownerId, ct)) return new(CvWriteOutcome.Forbidden);
-        if (await Entries().CountAsync(x => x.Document.UserId == ownerId && x.Security.Status != "Deleted", ct) >= CvPolicy.MaximumDocuments)
+        Entry? previous = null;
+        if (previousId is { } target)
+        {
+            previous = await Entries().SingleOrDefaultAsync(x => x.Document.Id == target && x.Document.UserId == ownerId &&
+                x.Security.Status != "Deleted", ct);
+            if (previous is null) return new(CvWriteOutcome.NotFound);
+            if (await db.Applications.AnyAsync(x => x.DocumentId == target, ct)) return new(CvWriteOutcome.InUse);
+        }
+        if (previous is null && await Entries().CountAsync(x => x.Document.UserId == ownerId && x.Security.Status != "Deleted", ct) >= CvPolicy.MaximumDocuments)
             return new(CvWriteOutcome.Quota);
         var id = Guid.NewGuid();
         var now = clock.GetUtcNow();
@@ -46,15 +60,29 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(CvWriteOutcome.Unavailable); }
         // Never expose the bytes until a successful scan and metadata commit.
         var scan = await scanner.ScanAsync(content, ct);
+        if (previous is not null && scan != CvScanOutcome.Clean)
+        {
+            // Replacement must not sacrifice the existing document for an unverified upload.
+            try { storage.Delete(id); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(CvWriteOutcome.Unavailable); }
+            return new(scan == CvScanOutcome.Infected ? CvWriteOutcome.Invalid : CvWriteOutcome.Unavailable);
+        }
         var document = new DocumentRecord { Id = id, UserId = ownerId, StorageKey = CvStorage.Key(id),
             OriginalName = name, ContentType = "application/pdf", SizeBytes = content.Length, CreatedAt = now };
         var security = new DocumentSecurityRecord { DocumentId = id, Digest = digest };
         ApplyScan(security, scan, clock.GetUtcNow());
         db.Documents.Add(document);
         db.Set<DocumentSecurityRecord>().Add(security);
+        if (previous is not null) previous.Security.Status = "Deleted";
         // A failed or ambiguous commit may leave a private orphan; do not delete on uncertain commit.
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        if (previous is not null)
+        {
+            // The old document is already inaccessible. A physical erasure failure is retriable by the owner.
+            try { storage.Delete(previous.Document.Id); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* Tombstone retained for erasure. */ }
+        }
         return new(CvWriteOutcome.Saved, Metadata(new Entry(document, security)));
     }
 
