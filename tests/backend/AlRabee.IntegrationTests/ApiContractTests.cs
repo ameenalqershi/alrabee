@@ -28,7 +28,7 @@ public sealed class ApiContractTests(ApiFactory factory) : IClassFixture<ApiFact
         foreach (var field in published.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("ServiceResponse").GetProperty("required").EnumerateArray())
             Assert.True(actual.RootElement.TryGetProperty(field.GetString()!, out _));
         Assert.Equal(TimeSpan.Zero, actual.RootElement.GetProperty("utcTime").GetDateTimeOffset().Offset);
-        Assert.Single(published.RootElement.GetProperty("paths").EnumerateObject());
+        Assert.Equal(4, published.RootElement.GetProperty("paths").EnumerateObject().Count());
     }
 
     [Fact]

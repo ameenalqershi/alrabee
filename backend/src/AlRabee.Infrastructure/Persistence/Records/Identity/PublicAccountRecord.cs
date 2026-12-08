@@ -1,0 +1,8 @@
+namespace AlRabee.Infrastructure.Persistence.Records.Identity;
+
+public sealed class PublicAccountRecord
+{
+    public Guid UserId { get; set; }
+    public string Email { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
+}

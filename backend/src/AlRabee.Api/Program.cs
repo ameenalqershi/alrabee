@@ -3,6 +3,7 @@ using AlRabee.Api.Endpoints;
 using AlRabee.Api.Errors;
 using AlRabee.Application.SystemInfo;
 using AlRabee.Infrastructure;
+using AlRabee.Infrastructure.Identity;
 using AlRabee.Infrastructure.Readiness;
 using AlRabee.Infrastructure.Persistence;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -28,18 +29,19 @@ builder.Services.AddHealthChecks()
     .AddCheck("process", () => HealthCheckResult.Healthy(), tags: ["ready"]);
 builder.Services.AddRuntimeDependencies(builder.Configuration);
 builder.Services.AddAlRabeePersistence();
+builder.Services.AddPublicRegistration(builder.Configuration);
+builder.Services.AddRegistrationRateLimits();
 
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 
 app.MapSystemEndpoints();
+app.MapRegistrationEndpoints();
 app.Run();
 
 public partial class Program { }
-
-
-
