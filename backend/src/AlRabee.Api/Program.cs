@@ -33,7 +33,7 @@ builder.Services.AddAlRabeePersistence();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
 builder.Services.AddPublicSessions();
-builder.Services.AddPublicSessionAuthentication();
+builder.Services.AddPublicSessionAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddOptions<DistributedCredentialLimitOptions>().BindConfiguration(DistributedCredentialLimitOptions.SectionName);
 
 var app = builder.Build();
@@ -43,6 +43,8 @@ _ = app.Services.GetRequiredService<IOptions<RuntimeDependencyOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value;
+_ = app.Services.GetService<PublicSessionAuthenticationRegistration.KeyRingCertificateLifetime>();
+AuthenticationDeploymentGuard.Validate(app.Services, app.Environment);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();
