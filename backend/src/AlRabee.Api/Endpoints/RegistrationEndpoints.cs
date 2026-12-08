@@ -1,3 +1,4 @@
+using AlRabee.Api.Authentication;
 using AlRabee.Api.Configuration;
 using AlRabee.Api.Contracts.V1;
 using AlRabee.Application.Identity;
@@ -29,6 +30,7 @@ internal static class RegistrationEndpoints
     {
         if (!options.Value.Enabled)
             return Unavailable();
+        if (await AccountCredentialLimit.CheckAsync(context, "verification", request.Email, cancellationToken) is { } limited) return limited;
         var service = context.RequestServices.GetRequiredService<RegistrationService>();
         var result = await service.RegisterAsync(request.Email, request.DisplayName, request.AccountKind,
             request.Password, cancellationToken);
@@ -61,6 +63,7 @@ internal static class RegistrationEndpoints
     {
         if (!options.Value.Enabled)
             return Unavailable();
+        if (await AccountCredentialLimit.CheckAsync(context, "verification", request.Email, cancellationToken) is { } limited) return limited;
         var service = context.RequestServices.GetRequiredService<ResendVerificationService>();
         var delivery = await service.ResendAsync(request.Email, cancellationToken);
         if (delivery is not null)

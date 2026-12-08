@@ -1,3 +1,4 @@
+using AlRabee.Api.Authentication;
 using AlRabee.Api.Configuration;
 using AlRabee.Api.Contracts.V1;
 using AlRabee.Application.Identity.Recovery;
@@ -24,6 +25,7 @@ internal static class PasswordRecoveryEndpoints
     {
         context.Response.Headers.CacheControl = "no-store";
         if (!sessions.Value.Enabled || !email.Value.Enabled) return Results.Problem(statusCode: 503);
+        if (await AccountCredentialLimit.CheckAsync(context, "recovery", request.Email, ct) is { } limited) return limited;
         await context.RequestServices.GetRequiredService<PasswordRecoveryService>().RequestAsync(request.Email, ct);
         return Results.Json(new RegistrationAcknowledgement("If eligible, recovery instructions will be sent."), statusCode: 202);
     }

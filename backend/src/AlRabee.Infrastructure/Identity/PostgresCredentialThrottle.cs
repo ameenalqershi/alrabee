@@ -26,6 +26,23 @@ public sealed class PostgresCredentialThrottle(AlRabeeDbContext db) : ICredentia
         finally { await db.Database.CloseConnectionAsync(); }
     }
 
+    public async Task<bool> TryAcquireAccountAsync(string purpose, string normalizedEmail, CancellationToken cancellationToken)
+    {
+        var (scope, limit) = purpose switch
+        {
+            "public-login" => ("sessions", 5),
+            "recovery" => ("sessions", 3),
+            "verification" => ("registration", 3),
+            _ => throw new ArgumentOutOfRangeException(nameof(purpose))
+        };
+        ArgumentException.ThrowIfNullOrEmpty(normalizedEmail);
+        // Domain-separated from transport buckets and other account operations. No raw email is stored.
+        var bucket = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("account:" + purpose + ":" + normalizedEmail.ToUpperInvariant())));
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        try { return await Acquire(db.Database.GetDbConnection(), scope, bucket, limit, cancellationToken); }
+        finally { await db.Database.CloseConnectionAsync(); }
+    }
+
     private static async Task<bool> Acquire(DbConnection connection, string scope, string bucket, int limit, CancellationToken ct)
     {
         await using var command = connection.CreateCommand();

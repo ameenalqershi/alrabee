@@ -2,7 +2,7 @@ using System.Net.Mail;
 
 namespace AlRabee.Application.Identity;
 
-internal static class PublicEmail
+public static class PublicEmail
 {
     public static string? NormalizeInput(string? email)
     {
