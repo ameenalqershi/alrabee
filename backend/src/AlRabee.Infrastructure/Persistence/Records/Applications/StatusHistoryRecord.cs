@@ -8,4 +8,6 @@ public sealed class StatusHistoryRecord
     public string? FromStatus { get; set; }
     public string ToStatus { get; set; } = string.Empty;
     public DateTimeOffset OccurredAt { get; set; }
+    public long? Revision { get; set; }
+    public string? Reason { get; set; }
 }

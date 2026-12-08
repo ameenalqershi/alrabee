@@ -17,10 +17,12 @@ internal sealed class ApplicationRecordConfiguration : IEntityTypeConfiguration<
         builder.ToTable("Applications", table =>
         {
             table.HasCheckConstraint("CK_Applications_status", "\"Status\" IN ('Submitted','Review','Interview','Accepted','Rejected','Withdrawn')");
+            table.HasCheckConstraint("CK_Applications_revision", "\"Revision\" >= 0");
             table.HasCheckConstraint("CK_Applications_dates", "\"UpdatedAt\" >= \"CreatedAt\"");
         });
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Revision).IsConcurrencyToken();
         builder.Property(x => x.Status).HasMaxLength(24).IsRequired();
         builder.Property(x => x.CoverLetter).HasMaxLength(8000);
         builder.HasOne<JobRecord>().WithMany().HasForeignKey(x => new { x.JobId, x.OrganizationId }).HasPrincipalKey(x => new { x.Id, x.OrganizationId }).OnDelete(DeleteBehavior.Restrict);

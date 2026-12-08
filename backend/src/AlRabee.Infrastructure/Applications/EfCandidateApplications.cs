@@ -68,7 +68,7 @@ public sealed class EfCandidateApplications(AlRabeeDbContext db, CvStorage stora
         db.Set<ApplicationCvSnapshotRecord>().Add(new() { ApplicationId = app.Id, Digest = document.Security.Digest,
             OriginalName = document.Document.OriginalName, SizeBytes = document.Document.SizeBytes,
             ConsentVersion = ApplicationSubmission.ConsentVersion, ConsentedAt = now });
-        db.StatusHistory.Add(new() { Id = Guid.NewGuid(), ApplicationId = app.Id, ActorUserId = candidate, ToStatus = "Submitted", OccurredAt = now });
+        db.StatusHistory.Add(new() { Id = Guid.NewGuid(), ApplicationId = app.Id, ActorUserId = candidate, ToStatus = "Submitted", OccurredAt = now, Revision = 0 });
         db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = candidate, OrganizationId = origin.OrganizationId,
             Action = "Application.Submitted", TargetId = app.Id, OccurredAt = now });
         db.Set<ApplicationOutboxRecord>().Add(new() { Id = Guid.NewGuid(), ApplicationId = app.Id, EventType = "Application.Submitted", OccurredAt = now });
