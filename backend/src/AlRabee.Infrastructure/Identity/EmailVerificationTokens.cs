@@ -13,8 +13,23 @@ public sealed class EmailVerificationTokens(TimeProvider clock) : IEmailVerifica
     public IssuedVerificationToken Issue()
     {
         var bytes = RandomNumberGenerator.GetBytes(ByteCount);
+        var now = clock.GetUtcNow();
         return new IssuedVerificationToken(Convert.ToHexString(bytes), Convert.ToHexString(SHA256.HashData(bytes)),
-            clock.GetUtcNow().Add(Lifetime));
+            now, now.Add(Lifetime));
+    }
+
+    public string? DigestOf(string? presentedSecret)
+    {
+        if (presentedSecret?.Length != HexLength)
+            return null;
+        try
+        {
+            return Convert.ToHexString(SHA256.HashData(Convert.FromHexString(presentedSecret)));
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
     }
 
     public bool Matches(string? presentedSecret, string? storedDigest, DateTimeOffset expiresAt)

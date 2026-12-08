@@ -14,7 +14,7 @@ public sealed class RegistrationService(IRegistrationStore store, IPasswordCrede
         var hash = passwords.Hash(password!);
         var token = tokens.Issue();
         var created = await store.TryCreateAsync(details.Value, hash, token.Digest,
-            token.ExpiresAt.AddMinutes(-30), token.ExpiresAt, cancellationToken);
+            token.IssuedAt, token.ExpiresAt, cancellationToken);
         return Result<RegistrationOutcome>.Success(new RegistrationOutcome(created ? token : null));
     }
 }
