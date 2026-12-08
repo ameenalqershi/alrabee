@@ -6,6 +6,7 @@ cd "$(dirname "$0")/../.."
 root=$(mktemp -d)
 project="alrabee-runtime-$$"
 pg="$project-pg"
+collector="$project-collector"
 export ALRABEE_NETWORK="$project-net"
 export ALRABEE_IMAGE="$project:synthetic"
 export ALRABEE_ALLOWED_HOSTS=localhost
@@ -18,8 +19,9 @@ export ALRABEE_STORAGE_PATH="$root/storage" ALRABEE_KEYS_PATH="$root/keys"
 compose=(docker compose --env-file /dev/null -p "$project" -f infra/production/compose.yaml)
 cleanup() {
   local rc=$?
-  if ((rc)); then "${compose[@]}" ps || true; "${compose[@]}" logs --tail 35 --no-color api || true; fi
+  if ((rc)); then "${compose[@]}" ps || true; "${compose[@]}" logs --tail 35 --no-color api || true; docker logs --tail 30 "$collector" 2>&1 || true; fi
   "${compose[@]}" down --remove-orphans >/dev/null 2>&1 || true
+  docker rm -f "$collector" >/dev/null 2>&1 || true
   docker rm -f "$pg" >/dev/null 2>&1 || true
   docker network rm "$ALRABEE_NETWORK" >/dev/null 2>&1 || true
   docker image rm "$ALRABEE_IMAGE" >/dev/null 2>&1 || true
@@ -122,9 +124,44 @@ wait_status /health/ready 503
 test "$(request /health/live)" = 200
 "${compose[@]}" up -d --force-recreate
 wait_status /health/ready 200
+# Qualify actual application OTLP signals through a real Collector.
+# Only synthetic worker events, no external network receiver.
+docker run -d --name "$collector" --network "$ALRABEE_NETWORK" --network-alias collector \
+  -p 127.0.0.1::9464 -v "$PWD/infra/production/telemetry-smoke/collector.yml:/etc/otelcol-contrib/config.yaml:ro" \
+  otel/opentelemetry-collector-contrib:0.128.0 >/dev/null
+collector_port=$(docker port "$collector" 9464/tcp | head -1 | cut -d: -f2)
+telemetry_compose=("${compose[@]}" -f infra/production/telemetry-smoke/compose.override.yml)
+"${telemetry_compose[@]}" up -d --force-recreate
+wait_status /health/ready 200
+metric() {
+  curl -fsS --max-time 5 "http://127.0.0.1:$collector_port/metrics" 2>/dev/null |
+    awk -v result="$1" '/^alrabee_worker_runs_total[{]/ && /worker="job-expiration"/ && index($0,"result=\"" result "\"") {sum+=$2} END {printf "%.0f",sum}'
+}
+wait_metric() {
+  local result=$1 minimum=$2 actual
+  for ((i=0;i<60;i++)); do
+    actual=$(metric "$result" || true)
+    if [[ "$actual" =~ ^[0-9]+$ ]] && ((actual>=minimum)); then return 0; fi
+    sleep 2
+  done
+  echo "Expected worker counter missing: $result >= $minimum (last $actual)" >&2
+  return 1
+}
+wait_metric success 1
+echo 'QA06_OTLP_SUCCESS actual expiration worker counter exported via Collector'
 docker stop "$pg" >/dev/null
 wait_status /health/ready 503
 test "$(request /health/live)" = 200
+wait_metric failure 1
+echo 'QA06_OTLP_FAILURE actual expiration worker failure counter exported via Collector'
+before=$(metric success)
 docker start "$pg" >/dev/null
 wait_status /health/ready 200
+wait_metric success "$((before+1))"
+for ((i=0;i<30;i++)); do
+  if docker logs "$collector" 2>&1 | grep -F 'worker.job-expiration' >/dev/null; then break; fi
+  sleep 2
+done
+docker logs "$collector" 2>&1 | grep -F 'worker.job-expiration' >/dev/null
+echo 'QA06_OTLP_RECOVERY verified new successful worker cycle after recovery and presence of exported worker trace'
 echo 'QA06_RUNTIME passed: production container, mounted secrets, non-root, HTTPS trust, PostgreSQL VerifyFull/non-owner LOGIN, hostname mismatch denial, DB outage recovery.'

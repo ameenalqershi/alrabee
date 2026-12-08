@@ -17,3 +17,5 @@ Remaining: actual hardened production compose/deployment with secrets manager, c
 Production runtime template and TLS smoke: [production-runtime.md](production-runtime.md).
 
 Readiness delivery drill: [monitoring-delivery-qualification.md](monitoring-delivery-qualification.md).
+
+Actual application OTLP pipeline: [telemetry-collector-qualification.md](telemetry-collector-qualification.md).
