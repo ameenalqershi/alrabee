@@ -34,7 +34,8 @@ internal static class StaffWebSessionEndpoints
         var service = context.RequestServices.GetRequiredService<IStaffAuthentication>();
         var grant = await service.LoginAsync(request.Email, request.Password, request.Code, ct);
         if (grant is null) return Results.Problem(statusCode: 401, title: "Invalid staff credentials or session.");
-        await service.LogoutAsync(context.Request.Cookies[StaffAuthenticationOptions.AccessCookie], ct);
+        if (context.Request.Cookies[StaffAuthenticationOptions.AccessCookie] is { } previous && previous != grant.AccessToken)
+            await service.LogoutAsync(previous, ct);
         context.Response.Cookies.Append(StaffAuthenticationOptions.AccessCookie, grant.AccessToken, StaffWebBoundary.Cookie(grant.Identity.ExpiresAt));
         return Results.Ok(StaffSessionResponse.From(grant.Identity));
     }

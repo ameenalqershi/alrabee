@@ -49,6 +49,8 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
                 builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["StaffAuthentication:Enabled"] = "true",
+                    ["StaffAuthentication:WebEnabled"] = "true",
+                    ["StaffAuthentication:WebOrigin"] = "https://localhost",
                     ["WebSessions:KeyRingDirectory"] = directory,
                     ["WebSessions:KeyEncryptionCertificatePath"] = certPath,
                     ["WebSessions:KeyEncryptionCertificatePassword"] = passphrase
@@ -99,8 +101,62 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
             using var revoked = await client.GetAsync(Root + "/sessions/current");
             Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+            await VerifyBrowser(host, auth, management, target);
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    private static async Task VerifyBrowser(WebApplicationFactory<Program> host, AuthenticationStub auth,
+        ManagementStub management, Guid target)
+    {
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
+        const string web = Root + "/web";
+        var request = new { email = "staff@example.invalid", password = Password, code = "123456" };
+        using var missing = await client.PostAsJsonAsync(web + "/sessions/login", request);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+
+        async Task SetCsrf()
+        {
+            using var response = await client.GetAsync(web + "/sessions/csrf");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+            client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", body.RootElement.GetProperty("requestToken").GetString());
+        }
+        await SetCsrf();
+        client.DefaultRequestHeaders.Add("Origin", "https://foreign.example.invalid");
+        using var foreign = await client.PostAsJsonAsync(web + "/sessions/login", request);
+        Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        using var login = await client.PostAsJsonAsync(web + "/sessions/login", request);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.DoesNotContain("accessToken", await login.Content.ReadAsStringAsync());
+        var cookie = Assert.Single(login.Headers.GetValues("Set-Cookie"), x => x.StartsWith("__Host-AlRabeeStaffAccess=", StringComparison.Ordinal));
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/", cookie, StringComparison.OrdinalIgnoreCase);
+        using var current = await client.GetAsync(web + "/sessions/current");
+        Assert.Equal(HttpStatusCode.OK, current.StatusCode);
+        using var bearer = await client.GetAsync(Root + "/sessions/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, bearer.StatusCode);
+        using var publicSession = await client.GetAsync("/api/v1/web/sessions/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, publicSession.StatusCode);
+        var path = web + "/accounts/" + target + "/permissions";
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        using var noCsrf = await client.PutAsJsonAsync(path, new { permissions = new[] { "PublishJob" } });
+        Assert.Equal(HttpStatusCode.BadRequest, noCsrf.StatusCode);
+        await SetCsrf();
+        using var allowed = await client.PutAsJsonAsync(path, new { permissions = new[] { "PublishJob" } });
+        Assert.Equal(HttpStatusCode.NoContent, allowed.StatusCode);
+        Assert.Equal(auth.User, management.Actor);
+        using var disabled = await client.PostAsync(web + "/accounts/" + target + "/disable", null);
+        Assert.Equal(HttpStatusCode.NoContent, disabled.StatusCode);
+        using var logout = await client.PostAsync(web + "/sessions/logout", null);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        using var revoked = await client.GetAsync(web + "/sessions/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
     }
 
     private sealed class AuthenticationStub : IStaffAuthentication
@@ -125,6 +181,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         }
         public Task<bool> LogoutAsync(string? token, CancellationToken ct = default)
         {
+            if (token != Token) return Task.FromResult(false);
             _active = false;
             return Task.FromResult(true);
         }
