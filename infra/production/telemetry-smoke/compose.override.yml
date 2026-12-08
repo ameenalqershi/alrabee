@@ -1,0 +1,11 @@
+# Test-only settings; not part of the production template.
+services:
+  api:
+    environment:
+      Telemetry__Enabled: "true"
+      JobExpiration__Enabled: "true"
+      JobExpiration__IntervalSeconds: "5"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_METRIC_EXPORT_INTERVAL: "1000"
+      OTEL_BSP_SCHEDULE_DELAY: "1000"
