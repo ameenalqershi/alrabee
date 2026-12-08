@@ -723,10 +723,13 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
     {
         var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Employer" };
         var organizations = new OrganizationStub();
+        var staffing = new StaffingStub();
         using var host = Enabled(sessions).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IOrganizations>();
             services.AddSingleton<IOrganizations>(organizations);
+            services.RemoveAll<IStaffingRequests>();
+            services.AddSingleton<IStaffingRequests>(staffing);
         }));
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
         const string web = "/api/v1/web/sessions";
@@ -756,6 +759,18 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         client.DefaultRequestHeaders.Add("Origin", "https://localhost");
         using var allowed = await client.PostAsJsonAsync(endpoint, payload);
         Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+        const string staffingEndpoint = "/api/v1/web/employer/staffing-requests";
+        var submission = new { organizationId = organizations.Id, details = new { title = "Engineer", headcount = 1, city = "Aden",
+            employmentType = "FullTime", requirements = "Synthetic" } };
+        client.DefaultRequestHeaders.Add("Idempotency-Key", "web-staffing-test");
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        using var noStaffingCsrf = await client.PostAsJsonAsync(staffingEndpoint, submission);
+        Assert.Equal(HttpStatusCode.BadRequest, noStaffingCsrf.StatusCode);
+        Assert.Equal(Guid.Empty, staffing.Actor);
+        await Csrf();
+        using var validStaffing = await client.PostAsJsonAsync(staffingEndpoint, submission);
+        Assert.Equal(HttpStatusCode.Created, validStaffing.StatusCode);
+        Assert.Equal(organizations.Owner, staffing.Actor);
         using var bearer = await client.GetAsync("/api/v1/employer/organizations");
         Assert.Equal(HttpStatusCode.Unauthorized, bearer.StatusCode);
     }
