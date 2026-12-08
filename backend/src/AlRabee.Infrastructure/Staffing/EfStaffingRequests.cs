@@ -15,7 +15,7 @@ public sealed class EfStaffingRequests(AlRabeeDbContext db, TimeProvider clock) 
 {
     private Task<bool> IsEmployer(Guid actor, CancellationToken ct) =>
         (from p in db.PublicAccounts.AsNoTracking() join u in db.Users.AsNoTracking() on p.UserId equals u.Id
-         where p.UserId == actor && p.Kind == "Employer" && u.EmailConfirmed select p).AnyAsync(ct);
+         where p.UserId == actor && p.Kind == "Employer" && !p.Suspended && u.EmailConfirmed select p).AnyAsync(ct);
 
     private async Task<bool> IsStaff(Guid actor, Guid session, CancellationToken ct)
     {

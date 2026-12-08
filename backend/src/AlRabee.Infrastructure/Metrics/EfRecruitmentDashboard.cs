@@ -17,7 +17,7 @@ public sealed class EfRecruitmentDashboard(AlRabeeDbContext db, TimeProvider clo
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var now = clock.GetUtcNow();
         if (!await db.Users.AnyAsync(u => u.Id == actor && u.EmailConfirmed, ct) ||
-            !await db.PublicAccounts.AnyAsync(p => p.UserId == actor && p.Kind == "Employer", ct) ||
+            !await db.PublicAccounts.AnyAsync(p => p.UserId == actor && !p.Suspended && p.Kind == "Employer", ct) ||
             !await db.PublicSessions.AnyAsync(s => s.Id == session && s.UserId == actor && s.RevokedAt == null &&
                 s.CreatedAt <= now && s.AccessExpiresAt > now && s.ExpiresAt > now, ct))
             return null;

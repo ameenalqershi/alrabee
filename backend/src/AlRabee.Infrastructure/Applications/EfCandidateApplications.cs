@@ -19,7 +19,7 @@ public sealed class EfCandidateApplications(AlRabeeDbContext db, CvStorage stora
         // Same lock as CV mutation and password reset; then session, organization, origin and job.
         var user = (await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {candidate} FOR UPDATE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
         if (user is not { EmailConfirmed: true } ||
-            !await db.PublicAccounts.AnyAsync(a => a.UserId == candidate && a.Kind == "Candidate", ct))
+            !await db.PublicAccounts.AnyAsync(a => a.UserId == candidate && !a.Suspended && a.Kind == "Candidate", ct))
             return new(SubmissionOutcome.Forbidden);
         var auth = (await db.PublicSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"PublicSessions\" WHERE \"Id\" = {session} AND \"UserId\" = {candidate} FOR UPDATE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
         var now = clock.GetUtcNow();

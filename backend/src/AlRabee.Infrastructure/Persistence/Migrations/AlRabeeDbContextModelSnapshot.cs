@@ -510,6 +510,13 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
 
+                    b.Property<long>("ModerationRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("Suspended")
+                        .HasColumnType("boolean");
+
                     b.HasKey("UserId");
 
                     b.ToTable("PublicAccounts", "recruitment", t =>
@@ -517,6 +524,8 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_PublicAccounts_email", "length(btrim(\"Email\")) > 0");
 
                             t.HasCheckConstraint("CK_PublicAccounts_kind", "\"Kind\" IN ('Candidate','Employer')");
+
+                            t.HasCheckConstraint("CK_PublicAccounts_moderation", "\"ModerationRevision\" >= 0");
                         });
                 });
 
@@ -900,6 +909,113 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasIndex("JobId");
 
                     b.ToTable("SavedJobs", "recruitment");
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Moderation.JobReportRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ReporterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("ReporterId", "CreatedAt");
+
+                    b.HasIndex("ReporterId", "JobId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Submitted','Review')");
+
+                    b.HasIndex("Status", "Id");
+
+                    b.ToTable("JobReports", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_JobReports_category", "\"Category\" IN ('Misleading','Fraud','Inappropriate','Other')");
+
+                            t.HasCheckConstraint("CK_JobReports_description", "length(btrim(\"Description\")) > 0");
+
+                            t.HasCheckConstraint("CK_JobReports_revision", "\"Revision\" >= 0");
+
+                            t.HasCheckConstraint("CK_JobReports_status", "\"Status\" IN ('Submitted','Review','Resolved','Dismissed')");
+                        });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Moderation.ModerationDecisionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AccountUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("ReportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("AccountUserId", "Revision")
+                        .IsUnique();
+
+                    b.HasIndex("ReportId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("ModerationDecisions", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_ModerationDecisions_reason", "length(btrim(\"Reason\")) > 0");
+
+                            t.HasCheckConstraint("CK_ModerationDecisions_revision", "\"Revision\" > 0");
+
+                            t.HasCheckConstraint("CK_ModerationDecisions_target", "(\"ReportId\" IS NULL) <> (\"AccountUserId\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Notifications.NotificationPreferenceRecord", b =>
@@ -1509,6 +1625,40 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Moderation.JobReportRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Jobs.JobRecord", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Moderation.ModerationDecisionRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("AccountUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.StaffAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Moderation.JobReportRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Notifications.NotificationPreferenceRecord", b =>

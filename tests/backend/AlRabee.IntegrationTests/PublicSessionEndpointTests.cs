@@ -10,6 +10,7 @@ using AlRabee.Application.Jobs;
 using AlRabee.Application.Applications;
 using AlRabee.Application.Notifications;
 using AlRabee.Application.Metrics;
+using AlRabee.Application.Moderation;
 using AlRabee.Domain.Applications;
 using AlRabee.Application.Organizations;
 using AlRabee.Application.Staffing;
@@ -911,6 +912,56 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         dashboard.Deny = true;
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path + "?organization=" + org)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/staff/dashboard")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Public_reports_are_owner_scoped_and_never_authorize_staff_moderation()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var reports = new PublicModerationStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPlatformModeration>();
+            services.AddSingleton<IPlatformModeration>(reports);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var job = Guid.NewGuid();
+        var report = Guid.NewGuid();
+        var path = "/api/v1/reports/jobs/" + job;
+        var input = new { reportId = report, category = "Fraud", description = "Synthetic", reporterId = Guid.NewGuid() };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(path, input)).StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var actor = identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        using var created = await client.PostAsJsonAsync(path, input);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(actor, reports.Actor);
+        Assert.True(created.Headers.CacheControl!.NoStore);
+        using var receipt = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        Assert.Equal(new[] { "createdAt", "id", "jobId", "status" }, receipt.RootElement.EnumerateObject().Select(x=>x.Name).OrderBy(x=>x,StringComparer.Ordinal));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/reports/" + report)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/reports/" + Guid.NewGuid())).StatusCode);
+        reports.Outcome = ModerationOutcome.Quota;
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync(path, input)).StatusCode);
+        sessions.Kind = "Employer";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/staff/reports")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsJsonAsync("/api/v1/staff/accounts/" + actor + "/moderation", new { revision=0, suspended=true, reason="Synthetic" })).StatusCode);
+    }
+
+    private sealed class PublicModerationStub : IPlatformModeration
+    {
+        public Guid Actor { get; private set; }
+        private ReportReceipt? receipt;
+        public ModerationOutcome Outcome { get; set; } = ModerationOutcome.Saved;
+        public Task<ReportResult> SubmitAsync(Guid actor, Guid session, Guid job, Guid report, string? category, string? description, CancellationToken ct)
+        { Actor=actor; receipt=new(report,job,"Submitted",DateTimeOffset.UnixEpoch); return Task.FromResult(new ReportResult(Outcome,receipt)); }
+        public Task<ReportReceipt?> ReadOwnAsync(Guid actor,Guid session,Guid report,CancellationToken ct) => Task.FromResult(receipt?.Id==report && actor==Actor?receipt:null);
+        public Task<ReportPage?> ListReportsAsync(Guid actor,Guid session,string? status,Guid? after,int limit,CancellationToken ct)=>Task.FromResult<ReportPage?>(null);
+        public Task<ReportResult> DecideAsync(Guid actor,Guid session,Guid report,long revision,string? command,string? reason,CancellationToken ct)=>Task.FromResult(new ReportResult(ModerationOutcome.Forbidden));
+        public Task<IReadOnlyList<ModerationDecision>?> ReportHistoryAsync(Guid actor,Guid session,Guid report,CancellationToken ct)=>Task.FromResult<IReadOnlyList<ModerationDecision>?>(null);
+        public Task<AccountState?> ReadAccountAsync(Guid actor,Guid session,Guid user,CancellationToken ct)=>Task.FromResult<AccountState?>(null);
+        public Task<AccountResult> ChangeAccountAsync(Guid actor,Guid session,Guid user,long revision,bool suspended,string? reason,CancellationToken ct)=>Task.FromResult(new AccountResult(ModerationOutcome.Forbidden));
     }
 
     private sealed class DashboardStub : IRecruitmentDashboard
