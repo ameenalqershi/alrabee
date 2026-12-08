@@ -15,17 +15,21 @@ export function Application({id}:{id:string}){
  const job=useQuery({queryKey:['public-job',id],enabled:valid,queryFn:({signal})=>readJob(process.env.NEXT_PUBLIC_API_BASE_URL??'',id,signal)});
  const session=useQuery({queryKey:['apply-session',id],queryFn:({signal})=>currentSession(signal),staleTime:0});
  const user=session.data?.accountKind==='Candidate'&&!session.isError?session.data.userId:undefined;
- const cvs=useQuery({queryKey:['apply-cvs',user,id],enabled:!!user,queryFn:({signal})=>listCvs(user!,signal),staleTime:0});
+ const sessionId=user?session.data?.sessionId:undefined;
+ return <ApplicationForm key={sessionId?user+':'+sessionId:'unverified'} id={id} valid={valid} job={job} session={session} user={user} sessionId={sessionId}/>;
+}
+function ApplicationForm({id,valid,job,session,user,sessionId}:{id:string;valid:boolean;job:ReturnType<typeof useQuery<Awaited<ReturnType<typeof readJob>>>>;session:ReturnType<typeof useQuery<Awaited<ReturnType<typeof currentSession>>>>;user:string|undefined;sessionId:string|undefined}){
+ const cvs=useQuery({queryKey:['apply-cvs',user,sessionId,id],enabled:!!user,queryFn:({signal})=>listCvs(user!,signal,sessionId),staleTime:0,gcTime:0});
  const client=useQueryClient();
  const [doc,setDoc]=useState(''),[letter,setLetter]=useState(''),[consent,setConsent]=useState(false),[notice,setNotice]=useState(''),[file,setFile]=useState<File|null>(null);
  const [attempt,setAttempt]=useState<{user:string;doc:string;letter:string}|null>(null);
  const lock=useRef(false);
- const upload=useMutation({mutationFn:()=>uploadCv(user!,file!),onSuccess:async result=>{setFile(null);setConsent(false);setDoc(result.status==='Clean'?result.id:'');setNotice(result.status==='Clean'?'السيرة جاهزة للتقديم':result.status==='Quarantined'?'السيرة قيد الفحص، لا يمكن التقديم بها الآن':'السيرة مرفوضة');await client.invalidateQueries({queryKey:['apply-cvs',user,id]});},onError:e=>setNotice(message(e))});
- const submit=useMutation({mutationFn:(input:{user:string;doc:string;letter:string})=>submitApplication(input.user,id,input.doc,input.letter,true),onError:e=>setNotice(message(e)),onSettled:()=>{lock.current=false;}});
+ const upload=useMutation({mutationFn:()=>uploadCv(user!,file!,sessionId),onSuccess:async result=>{setFile(null);setConsent(false);setDoc(result.status==='Clean'?result.id:'');setNotice(result.status==='Clean'?'السيرة جاهزة للتقديم':result.status==='Quarantined'?'السيرة قيد الفحص، لا يمكن التقديم بها الآن':'السيرة مرفوضة');await client.invalidateQueries({queryKey:['apply-cvs',user,sessionId,id]});},onError:e=>setNotice(message(e))});
+ const submit=useMutation({mutationFn:(input:{user:string;doc:string;letter:string})=>submitApplication(input.user,id,input.doc,input.letter,true,sessionId),onError:e=>{setNotice(message(e));if([400,403,404,409].includes(httpStatus(e)??0)){setAttempt(null);setConsent(false);}},onSettled:()=>{lock.current=false;}});
  const selected=cvs.data?.find(v=>v.id===doc&&v.status==='Clean');
- const receipt=submit.data;
- const authorized=!!user&&session.isSuccess&&!session.isError;
- function send(e:FormEvent){e.preventDefault();if(lock.current||!authorized||!user||!job.data||job.isError||!selected||!consent||letter.length>8000||upload.isPending)return;
+ const receipt=user&&sessionId&&!session.isError?submit.data:undefined;
+ const authorized=!!user&&!!sessionId&&session.isSuccess&&!session.isError;
+ function send(e:FormEvent){e.preventDefault();if(lock.current||!authorized||!user||!job.data||job.isError||!selected||cvs.isError||!consent||letter.length>8000||upload.isPending)return;
   const input={user,doc,letter:letter.trim()};if(attempt&&(attempt.user!==user||attempt.doc!==doc||attempt.letter!==input.letter))return;
   lock.current=true;setAttempt(input);setNotice('');submit.mutate(input);
  }

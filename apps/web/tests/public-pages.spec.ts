@@ -160,3 +160,48 @@ test('PDF upload uses raw body, encoded name, and quarantine cannot be selected'
  await expect(page.getByRole('button',{name:'إرسال الطلب'})).toBeDisabled();expect(uploaded).toBe(true);
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
 });
+
+test('application rejects changed session after CSRF acquisition and never posts',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
+ let changed=false,posts=0;
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:changed?{...candidate,userId:'99999999-9999-4999-8999-999999999999',sessionId:'99999999-9999-4999-8999-999999999998'}:candidate}));
+ await page.route('**/api/v1/web/candidate/cvs',r=>r.fulfill({json:[cv]}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>{changed=true;return r.fulfill({json:{requestToken:'synthetic'}});});
+ await page.route('**/api/v1/web/candidate/jobs/'+job.id+'/applications',r=>{posts++;return r.fulfill({status:201,json:receipt});});
+ await page.goto('/jobs/'+job.id+'/apply');
+ await page.getByRole('combobox',{name:'السيرة الذاتية PDF'}).selectOption(cvId);
+ await page.getByRole('checkbox').check();
+ await page.getByRole('button',{name:'إرسال الطلب'}).click();
+ await expect(page.getByText('تعذر إتمام العملية. تحقق من الجلسة وأعد المحاولة.')).toBeVisible();
+ expect(posts).toBe(0);
+ await expect(page.getByRole('heading',{name:'تم إرسال طلبك بنجاح'})).toHaveCount(0);
+});
+test('definitive 400 unlocks form, requires renewed consent, and malformed receipt never confirms',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/candidate/cvs',r=>r.fulfill({json:[cv]}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ let posts=0;
+ await page.route('**/api/v1/web/candidate/jobs/'+job.id+'/applications',r=>++posts===1?r.fulfill({status:400,json:{}}):r.fulfill({status:201,json:{...receipt,jobId:'wrong'}}));
+ await page.goto('/jobs/'+job.id+'/apply');
+ await page.getByRole('combobox').selectOption(cvId);
+ await page.getByRole('checkbox').check();
+ await page.getByRole('button',{name:'إرسال الطلب'}).click();
+ await expect(page.getByText('تحقق من البيانات المدخلة.')).toBeVisible();
+ await expect(page.getByRole('checkbox')).not.toBeChecked();
+ await expect(page.getByRole('combobox')).toBeEnabled();
+ await page.getByRole('checkbox').check();
+ await page.getByRole('button',{name:'إرسال الطلب'}).click();
+ await expect(page.getByText('تعذر إتمام العملية. تحقق من الجلسة وأعد المحاولة.')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'تم إرسال طلبك بنجاح'})).toHaveCount(0);expect(posts).toBe(2);
+});
+test('invalid PDF never leaves browser',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ let posts=0;
+ await page.route('**/api/v1/web/candidate/cvs',r=>{if(r.request().method()==='POST')posts++;return r.fulfill({json:[]});});
+ await page.goto('/jobs/'+job.id+'/apply');
+ await page.getByLabel('رفع سيرة ذاتية PDF').setInputFiles({name:'fake.pdf',mimeType:'application/pdf',buffer:Buffer.from('not actually a PDF')});
+ await page.getByRole('button',{name:'رفع PDF'}).click();
+ await expect(page.getByText('تعذر إتمام العملية. تحقق من الجلسة وأعد المحاولة.')).toBeVisible();expect(posts).toBe(0);
+});
