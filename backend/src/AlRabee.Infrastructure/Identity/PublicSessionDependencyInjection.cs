@@ -1,4 +1,5 @@
 using AlRabee.Application.Identity.Sessions;
+using AlRabee.Application.Identity.Recovery;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AlRabee.Infrastructure.Identity;
@@ -11,6 +12,9 @@ public static class PublicSessionDependencyInjection
         services.AddSingleton<LoginTimingCredential>();
         services.AddScoped<ISessionStore, EfPublicSessionStore>();
         services.AddScoped<PublicSessionService>();
+        services.AddScoped<IPasswordRecoveryStore, EfPasswordRecoveryStore>();
+        services.AddScoped<IPasswordRecoverySender, SmtpVerificationEmailSender>();
+        services.AddScoped<PasswordRecoveryService>();
         return services;
     }
 }

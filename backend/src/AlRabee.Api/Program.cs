@@ -36,6 +36,10 @@ builder.Services.AddPublicSessions();
 builder.Services.AddPublicSessionAuthentication();
 
 var app = builder.Build();
+// Validate synchronously before the test/production server begins accepting requests.
+_ = app.Services.GetRequiredService<IOptions<ServiceOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<RuntimeDependencyOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value;
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();
@@ -48,6 +52,7 @@ if (app.Environment.IsDevelopment())
 app.MapSystemEndpoints();
 app.MapRegistrationEndpoints();
 app.MapPublicSessionEndpoints();
+app.MapPasswordRecoveryEndpoints();
 app.Run();
 
 public partial class Program { }

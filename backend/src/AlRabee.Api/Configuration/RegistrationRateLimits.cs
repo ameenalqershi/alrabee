@@ -18,7 +18,8 @@ internal static class RegistrationRateLimits
                     ? RateLimitPartition.GetFixedWindowLimiter("registration-global", _ => Window(120))
                     : context.Request.Path.StartsWithSegments("/api/v1/sessions") &&
                       (context.Request.Path.Value?.TrimEnd('/').EndsWith("/login", StringComparison.OrdinalIgnoreCase) == true ||
-                       context.Request.Path.Value?.TrimEnd('/').EndsWith("/refresh", StringComparison.OrdinalIgnoreCase) == true)
+                       context.Request.Path.Value?.TrimEnd('/').EndsWith("/refresh", StringComparison.OrdinalIgnoreCase) == true ||
+                       context.Request.Path.StartsWithSegments("/api/v1/sessions/recovery"))
                         ? RateLimitPartition.GetFixedWindowLimiter("sessions-global", _ => Window(120))
                         : RateLimitPartition.GetNoLimiter("other"));
             options.AddPolicy(Policy, context =>
