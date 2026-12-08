@@ -13,17 +13,19 @@ public sealed class EfCoordination(AlRabeeDbContext db,TimeProvider clock):ICoor
         _=await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\"={id} FOR UPDATE").AsNoTracking().ToListAsync(ct);
     private async Task<bool> Auth(Guid actor,Guid session,bool staff,StaffPermission permission,string role,CancellationToken ct)
     {
-        var now=clock.GetUtcNow();
         if(staff)
         {
             await db.StaffAccounts.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffAccounts\" WHERE \"UserId\"={actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
             await db.StaffSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffSessions\" WHERE \"Id\"={session} AND \"UserId\"={actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+            // Evaluate expiry after any wait for the account and session locks.
+            var staffNow=clock.GetUtcNow();
             return await db.StaffAccounts.AnyAsync(a=>a.UserId==actor&&a.Enabled,ct)&&await db.Users.AnyAsync(u=>u.Id==actor&&u.EmailConfirmed,ct)&&
-                !await db.PublicAccounts.AnyAsync(a=>a.UserId==actor,ct)&&await db.StaffSessions.AnyAsync(s=>s.Id==session&&s.UserId==actor&&s.RevokedAt==null&&s.CreatedAt<=now&&s.ExpiresAt>now,ct)&&
+                !await db.PublicAccounts.AnyAsync(a=>a.UserId==actor,ct)&&await db.StaffSessions.AnyAsync(s=>s.Id==session&&s.UserId==actor&&s.RevokedAt==null&&s.CreatedAt<=staffNow&&s.ExpiresAt>staffNow,ct)&&
                 await db.StaffPermissions.AnyAsync(p=>p.UserId==actor&&p.Permission==(int)permission,ct);
         }
         await LockUser(actor,ct);
         await db.PublicSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"PublicSessions\" WHERE \"Id\"={session} AND \"UserId\"={actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+        var now=clock.GetUtcNow();
         return await db.Users.AnyAsync(u=>u.Id==actor&&u.EmailConfirmed,ct)&&await db.PublicAccounts.AnyAsync(a=>a.UserId==actor&&a.Kind==role&&!a.Suspended&&!a.Erased,ct)&&
             await db.PublicSessions.AnyAsync(s=>s.Id==session&&s.UserId==actor&&s.RevokedAt==null&&s.CreatedAt<=now&&s.AccessExpiresAt>now&&s.ExpiresAt>now,ct);
     }
