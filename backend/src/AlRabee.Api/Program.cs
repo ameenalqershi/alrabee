@@ -1,4 +1,5 @@
 using AlRabee.Api.Configuration;
+using AlRabee.Api.Authentication;
 using AlRabee.Api.Endpoints;
 using AlRabee.Api.Errors;
 using AlRabee.Application.SystemInfo;
@@ -31,17 +32,22 @@ builder.Services.AddRuntimeDependencies(builder.Configuration);
 builder.Services.AddAlRabeePersistence();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
+builder.Services.AddPublicSessions();
+builder.Services.AddPublicSessionAuthentication();
 
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 
 app.MapSystemEndpoints();
 app.MapRegistrationEndpoints();
+app.MapPublicSessionEndpoints();
 app.Run();
 
 public partial class Program { }
