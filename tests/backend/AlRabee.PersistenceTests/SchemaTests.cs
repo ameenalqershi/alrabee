@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
+using AlRabee.Infrastructure.Persistence.Records.Staffing;
 using AlRabee.Infrastructure.Persistence.Records.Notifications;
 using AlRabee.Infrastructure.Persistence.Records.Audit;
 
@@ -27,10 +28,10 @@ public sealed class SchemaTests
         var migrator = db.GetService<IMigrator>();
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
-        await migrator.MigrateAsync();
-        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+        await VerifyUpgradePreservesLegacyJob(db, migrator);
+        Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-        Assert.Equal(11, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
+        Assert.Equal(13, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
         try
         {
             var now = DateTimeOffset.UtcNow;
@@ -115,6 +116,7 @@ public sealed class SchemaTests
             Assert.Equal(1, await db.Applications.CountAsync());
             Assert.Equal(2, await db.Documents.CountAsync());
             Assert.Equal(1, await db.StatusHistory.CountAsync());
+            await VerifyCentralStaffing(db, options, candidate, other, company, company2, now);
         }
         finally
         {
@@ -124,9 +126,130 @@ public sealed class SchemaTests
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"Users\"') IS NOT NULL AS \"Value\"").SingleAsync());
         await migrator.MigrateAsync();
-        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(0, await db.Users.CountAsync());
+        Assert.Equal(0, await db.StaffingRequests.CountAsync());
         await migrator.MigrateAsync(Migration.InitialDatabase);
+    }
+
+    private static async Task VerifyUpgradePreservesLegacyJob(AlRabeeDbContext db, IMigrator migrator)
+    {
+        var initial = db.Database.GetMigrations().First();
+        await migrator.MigrateAsync(initial);
+        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO recruitment."Organizations" ("Id", "Name", "Status", "CreatedAt")
+            VALUES ('11111111-1111-4111-8111-111111111111', 'Legacy synthetic', 'Verified', '2026-01-01T00:00:00Z');
+            INSERT INTO recruitment."Jobs" ("Id", "OrganizationId", "Title", "Description", "City", "EmploymentType", "Status", "CreatedAt", "PublishedAt")
+            VALUES ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', 'Legacy job', 'Synthetic', 'Aden', 'FullTime', 'Published', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+            """);
+        await migrator.MigrateAsync();
+        var legacy = await db.Jobs.AsNoTracking().SingleAsync();
+        Assert.Equal("Legacy job", legacy.Title);
+        Assert.Null(legacy.StaffingRequestId);
+        Assert.Null(legacy.CreatedByAdminId);
+        Assert.Null(legacy.PublishedByAdminId);
+        await migrator.MigrateAsync(initial);
+        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(1, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM recruitment.\"Jobs\"").SingleAsync());
+        Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"StaffingRequests\"') IS NOT NULL AS \"Value\"").SingleAsync());
+        await migrator.MigrateAsync();
+        Assert.Equal("Legacy job", (await db.Jobs.AsNoTracking().SingleAsync()).Title);
+        await db.Jobs.ExecuteDeleteAsync();
+        await db.Organizations.ExecuteDeleteAsync();
+    }
+
+    private static async Task VerifyCentralStaffing(AlRabeeDbContext db, DbContextOptions<AlRabeeDbContext> options,
+        Guid candidate, Guid admin, Guid company, Guid otherCompany, DateTimeOffset now)
+    {
+        StaffingRequestRecord Request(Guid organization, int headcount = 2, string status = "Submitted", string title = "مهندس") => new()
+        {
+            Id = Guid.NewGuid(), OrganizationId = organization, SubmittedByUserId = candidate, Title = title,
+            Headcount = headcount, City = "Aden", EmploymentType = "FullTime", Requirements = "Synthetic",
+            Status = status, CreatedAt = now, UpdatedAt = now
+        };
+        var request = Request(company);
+        db.StaffingRequests.Add(request);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        Assert.Equal("مهندس", (await db.StaffingRequests.AsNoTracking().SingleAsync()).Title);
+        db.StaffingRequests.Add(Request(company, headcount: 0));
+        await Reject(db, PostgresErrorCodes.CheckViolation);
+        db.StaffingRequests.Add(Request(company, status: "Published"));
+        await Reject(db, PostgresErrorCodes.CheckViolation);
+        db.StaffingRequests.Add(Request(company, title: " "));
+        await Reject(db, PostgresErrorCodes.CheckViolation);
+        db.StaffingRequests.Add(Request(Guid.NewGuid()));
+        await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
+
+        var invalidDate = Request(company);
+        invalidDate.UpdatedAt = now.AddMinutes(-1);
+        db.StaffingRequests.Add(invalidDate);
+        await Reject(db, PostgresErrorCodes.CheckViolation);
+        var invalidRevision = Request(company);
+        invalidRevision.Revision = -1;
+        db.StaffingRequests.Add(invalidRevision);
+        await Reject(db, PostgresErrorCodes.CheckViolation);
+        var invalidActor = Request(company);
+        invalidActor.SubmittedByUserId = Guid.NewGuid();
+        db.StaffingRequests.Add(invalidActor);
+        await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
+
+        await using (var first = new AlRabeeDbContext(options))
+        await using (var second = new AlRabeeDbContext(options))
+        {
+            var a = await first.StaffingRequests.SingleAsync(x => x.Id == request.Id);
+            var b = await second.StaffingRequests.SingleAsync(x => x.Id == request.Id);
+            a.Status = "Approved";
+            a.Revision++;
+            first.StaffingDecisions.Add(new StaffingDecisionRecord
+            {
+                Id = Guid.NewGuid(), StaffingRequestId = request.Id, AdminUserId = admin,
+                FromStatus = "Submitted", ToStatus = "Approved", Reason = "Synthetic approval", OccurredAt = now
+            });
+            await first.SaveChangesAsync();
+            b.Status = "Rejected";
+            b.Revision++;
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
+        }
+        Assert.Equal("Approved", (await db.StaffingRequests.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(1, await db.StaffingDecisions.CountAsync());
+        StaffingDecisionRecord Decision(Guid actor, string reason, string to = "Cancelled") => new()
+        {
+            Id = Guid.NewGuid(), StaffingRequestId = request.Id, AdminUserId = actor,
+            FromStatus = "Approved", ToStatus = to, Reason = reason, OccurredAt = now
+        };
+        db.StaffingDecisions.Add(Decision(admin, " "));
+        await Reject(db, PostgresErrorCodes.CheckViolation);
+        db.StaffingDecisions.Add(Decision(admin, "Invalid status", "Published"));
+        await Reject(db, PostgresErrorCodes.CheckViolation);
+        db.StaffingDecisions.Add(Decision(Guid.NewGuid(), "Unknown actor"));
+        await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
+
+        JobRecord Job(Guid organization, Guid? creator, Guid? publisher) => new()
+        {
+            Id = Guid.NewGuid(), OrganizationId = organization, StaffingRequestId = request.Id,
+            CreatedByAdminId = creator, PublishedByAdminId = publisher,
+            Title = "Centralized job", Description = "Synthetic", City = "Aden", EmploymentType = "FullTime",
+            Status = "Published", CreatedAt = now, PublishedAt = now
+        };
+        db.Jobs.Add(Job(otherCompany, admin, admin));
+        await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
+        db.Jobs.Add(Job(company, null, admin));
+        await Reject(db, PostgresErrorCodes.CheckViolation);
+        db.Jobs.Add(Job(company, admin, null));
+        await Reject(db, PostgresErrorCodes.CheckViolation);
+        db.Jobs.Add(Job(company, Guid.NewGuid(), admin));
+        await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
+        db.Jobs.Add(Job(company, admin, Guid.NewGuid()));
+        await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
+        db.Jobs.Add(Job(company, admin, admin));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var linked = await db.Jobs.AsNoTracking().SingleAsync(x => x.StaffingRequestId == request.Id);
+        Assert.Equal(admin, linked.PublishedByAdminId);
+        db.StaffingRequests.Remove(await db.StaffingRequests.SingleAsync(x => x.Id == request.Id));
+        await Reject(db, PostgresErrorCodes.ForeignKeyViolation);
     }
 
     private static async Task Reject(AlRabeeDbContext db, string sqlState)

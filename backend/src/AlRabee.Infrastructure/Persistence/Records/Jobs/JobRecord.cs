@@ -4,6 +4,10 @@ public sealed class JobRecord
 {
     public Guid Id { get; set; }
     public Guid OrganizationId { get; set; }
+    // Null only for legacy records from before centralized recruitment.
+    public Guid? StaffingRequestId { get; set; }
+    public Guid? CreatedByAdminId { get; set; }
+    public Guid? PublishedByAdminId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
@@ -13,3 +17,4 @@ public sealed class JobRecord
     public DateTimeOffset? PublishedAt { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }
 }
+

@@ -1,5 +1,5 @@
 # Persistence boundary
-11 relational record types and individual EF configurations under schema recruitment. Records are storage models, not REST DTOs or domain aggregates. Membership, saved job and application uniqueness; composite FKs enforce document ownership and job organization consistency. Authorization, password hashing, verified identity, workflow transitions and retention policy remain separate application features. No real user seed or automatic migration at API startup.
+Initial migration: 11 relational record types and individual EF configurations under schema recruitment. Records are storage models, not REST DTOs or domain aggregates. Membership, saved job and application uniqueness; composite FKs enforce document ownership and job organization consistency. Authorization, password hashing, verified identity, workflow transitions and retention policy remain separate application features. No real user seed or automatic migration at API startup.
 
 Generate and review migrations using the pinned dotnet-ef tool in backend; set ALRABEE_MIGRATION_CONNECTION explicitly to a disposable database. Use PostgreSQL integration CI to validate migration, constraints and rollback. Never roll back a production migration without an approved recovery plan.
 
@@ -14,7 +14,10 @@ erDiagram
     USERS ||--o| PROFILES : owns
     USERS ||--o{ MEMBERSHIPS : joins
     ORGANIZATIONS ||--o{ MEMBERSHIPS : contains
-    ORGANIZATIONS ||--o{ JOBS : publishes
+    ORGANIZATIONS ||--o{ JOBS : associated_with
+    ORGANIZATIONS ||--o{ STAFFING_REQUESTS : submits
+    STAFFING_REQUESTS ||--o{ STAFFING_DECISIONS : records
+    STAFFING_REQUESTS o|--o{ JOBS : source_for
     USERS ||--o{ DOCUMENTS : owns
     USERS ||--o{ APPLICATIONS : submits
     JOBS ||--o{ APPLICATIONS : receives
@@ -27,3 +30,7 @@ erDiagram
     USERS o|--o{ AUDIT_EVENTS : acts
     ORGANIZATIONS o|--o{ AUDIT_EVENTS : scopes
 ```
+
+## FND-07 — central staffing persistence
+StaffingRequests and StaffingDecisions add a distinct employer request and administrative decision history. A composite FK keeps a linked advertisement in the same organization. The creator/publisher references are user FKs, not proof of administrator permissions. Revision is an optimistic concurrency token: BE-18 must advance it on every successful mutation and write decisions in the same transaction. Legacy jobs retain null linkage/actors; no fictional actor or approval is backfilled. BE-06 must refuse publishing legacy/unlinked jobs until an authorized reconciliation has occurred, and reject all employer mutations. Authorization, permitted transitions, audit immutability and approval enforcement are future application-layer acceptance criteria. No production migration is executed here.
+

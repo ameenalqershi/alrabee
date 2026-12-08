@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using AlRabee.Infrastructure.Persistence.Records.Staffing;
 using AlRabee.Infrastructure.Persistence.Records.Identity;
 using AlRabee.Infrastructure.Persistence.Records.Candidates;
 using AlRabee.Infrastructure.Persistence.Records.Organizations;
@@ -24,6 +25,9 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
     public DbSet<NotificationRecord> Notifications => Set<NotificationRecord>();
     public DbSet<AuditEventRecord> AuditEvents => Set<AuditEventRecord>();
 
+    public DbSet<StaffingRequestRecord> StaffingRequests => Set<StaffingRequestRecord>();
+    public DbSet<StaffingDecisionRecord> StaffingDecisions => Set<StaffingDecisionRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) => ConfigureModel(modelBuilder);
 
     internal static void ConfigureModel(ModelBuilder modelBuilder)
@@ -40,5 +44,8 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
         modelBuilder.ApplyConfiguration(new SavedJobRecordConfiguration());
         modelBuilder.ApplyConfiguration(new NotificationRecordConfiguration());
         modelBuilder.ApplyConfiguration(new AuditEventRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new StaffingRequestRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new StaffingDecisionRecordConfiguration());
     }
 }
+
