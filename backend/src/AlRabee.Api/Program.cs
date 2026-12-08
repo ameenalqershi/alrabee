@@ -52,7 +52,7 @@ builder.Services.AddAlRabeeInfrastructure();
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = context => ProblemDetailsContract.Apply(context.HttpContext, context.ProblemDetails));
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddOperationTransformer(PublicSearchOpenApi.TransformAsync));
 builder.Services.AddHealthChecks()
     .AddCheck("process", () => HealthCheckResult.Healthy(), tags: ["ready"]);
 builder.Services.AddRuntimeDependencies(builder.Configuration);

@@ -12,6 +12,8 @@ internal sealed class StaffingRequestRecordConfiguration : IEntityTypeConfigurat
     {
         builder.ToTable("StaffingRequests", table =>
         {
+            table.HasCheckConstraint("CK_StaffingRequests_work_mode", """ "WorkMode" IS NULL OR "WorkMode" IN ('OnSite','Remote','Hybrid') """);
+            table.HasCheckConstraint("CK_StaffingRequests_work_mode_city", """ "WorkMode" IS NULL OR "WorkMode" = 'Remote' OR length(btrim("City")) > 0 """);
             table.HasCheckConstraint("CK_StaffingRequests_headcount", "\"Headcount\" > 0");
             table.HasCheckConstraint("CK_StaffingRequests_status", "\"Status\" IN ('Submitted','UnderReview','NeedsInformation','Approved','Rejected','CancellationRequested','Cancelled')");
             table.HasCheckConstraint("CK_StaffingRequests_dates", "\"UpdatedAt\" >= \"CreatedAt\"");
@@ -23,6 +25,7 @@ internal sealed class StaffingRequestRecordConfiguration : IEntityTypeConfigurat
         builder.HasAlternateKey(x => new { x.Id, x.OrganizationId });
         builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
         builder.Property(x => x.City).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.WorkMode).HasMaxLength(24);
         builder.Property(x => x.EmploymentType).HasMaxLength(24).IsRequired();
         builder.Property(x => x.Requirements).HasMaxLength(16000).IsRequired();
         builder.Property(x => x.Status).HasMaxLength(24).IsRequired();

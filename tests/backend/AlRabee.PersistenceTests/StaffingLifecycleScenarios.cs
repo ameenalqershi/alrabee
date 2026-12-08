@@ -55,7 +55,7 @@ internal static class StaffingLifecycleScenarios
             .LoginAsync("staffing-reviewer@example.invalid", password, TotpVerifier.Generate(seed, clock.Now.ToUnixTimeSeconds() / 30)))!;
         var session = grant.Identity.SessionId;
         var details = StaffingDetails.Create("مطور", 3, "عدن", "FullTime", "Synthetic requirements").Value;
-        var amended = StaffingDetails.Create("مطور", 4, "عدن", "FullTime", "Clarified requirements").Value;
+        var amended = StaffingDetails.Create("مطور", 4, "عدن", "FullTime", "Clarified requirements","Hybrid").Value;
         async Task<StaffingResult> Submit(Guid actor, string key, StaffingDetails data)
         {
             await using var db = new AlRabeeDbContext(options);
@@ -70,6 +70,11 @@ internal static class StaffingLifecycleScenarios
         var id = concurrent[0].Request!.Id;
         Assert.Equal(id, concurrent[1].Request!.Id);
         Assert.Equal(StaffingOutcome.Conflict, (await Submit(employer, "request-1", amended)).Outcome);
+        var modeOnly=StaffingDetails.Create(details.Title,details.Headcount,details.City,details.EmploymentType,details.Requirements,"Remote").Value;
+        Assert.Equal(StaffingOutcome.Conflict,(await Submit(employer,"request-1",modeOnly)).Outcome);
+        var oldFingerprint=Convert.ToHexString(SHA256.HashData(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {details.Title,details.Headcount,details.City,details.EmploymentType,details.Requirements})));
+        Assert.Equal(oldFingerprint,await read.Set<StaffingSubmissionRecord>().Where(x=>x.StaffingRequestId==id).Select(x=>x.Fingerprint).SingleAsync());
+
         Assert.Single(await read.StaffingRequests.Where(x => x.OrganizationId == org).ToListAsync());
         var service = new EfStaffingRequests(read, clock);
         Assert.Null(await service.ReadAsync(outsider, null, id, default));
@@ -95,6 +100,7 @@ internal static class StaffingLifecycleScenarios
         Assert.Equal("Synthetic reason", (await service.ReadAsync(employer, null, id, default))!.ClarificationMessage);
         Assert.Equal("Submitted", (await Change(employer, null, 2, StaffingCommand.Clarify, amended)).Request!.Status);
         Assert.Equal(4, (await service.ReadAsync(employer, null, id, default))!.Headcount);
+        Assert.Equal("Hybrid",(await service.ReadAsync(employer,null,id,default))!.WorkMode);
         Assert.Equal("UnderReview", (await Change(staff, session, 3, StaffingCommand.BeginReview)).Request!.Status);
         Assert.Equal("Approved", (await Change(staff, session, 4, StaffingCommand.Approve)).Request!.Status);
         Assert.False(await read.Jobs.AnyAsync(x => x.StaffingRequestId == id));
@@ -127,7 +133,7 @@ internal static class StaffingLifecycleScenarios
             return await new EfStaffingRequests(context, clock).ChangeAsync(staff, session, newRequest.Id, revision, command,
                 "Synthetic review", null, default);
         }
-        var jobDetails = JobDetails.Create("مطور", "Synthetic description", "عدن", "FullTime", clock.Now.AddDays(5), clock.Now, "تقنية", 3).Value;
+        var jobDetails = JobDetails.Create("مطور", "Synthetic description", "عدن", "FullTime", clock.Now.AddDays(5), clock.Now, "تقنية", 3,"Remote").Value;
         async Task<JobResult> CreateJob(Guid actor, Guid currentSession)
         {
             await using var context = new AlRabeeDbContext(options);
@@ -151,6 +157,7 @@ internal static class StaffingLifecycleScenarios
         Assert.Equal(staff, draft.CreatedByAdminId);
         Assert.Equal("تقنية", draft.Category);
         Assert.Equal(3, draft.MinimumExperienceYears);
+        Assert.Equal("Remote",draft.WorkMode);
         Assert.Null(draft.PublishedAt);
         async Task<JobResult> Decide(Guid actor, long revision, JobCommand command)
         {
@@ -166,6 +173,7 @@ internal static class StaffingLifecycleScenarios
         Assert.Equal("Published", published.Status);
         Assert.Equal(staff, published.PublishedByAdminId);
         Assert.NotNull(published.PublishedAt);
+        Assert.Equal("Remote",published.WorkMode);
         await using (var edit = new AlRabeeDbContext(options))
         {
             var jobs = new EfStaffJobs(edit, clock);
@@ -173,11 +181,12 @@ internal static class StaffingLifecycleScenarios
         }
         await using (var edit = new AlRabeeDbContext(options))
             {
-            var revisedDetails = JobDetails.Create("مطور", "Synthetic description", "عدن", "FullTime", clock.Now.AddDays(5), clock.Now, "هندسة", 5).Value;
+            var revisedDetails = JobDetails.Create("مطور", "Synthetic description", "عدن", "FullTime", clock.Now.AddDays(5), clock.Now, "هندسة", 5,"Hybrid").Value;
             var edited = await new EfStaffJobs(edit, clock).EditAsync(staff, session, draft.Id, 2, revisedDetails, "Edited", default);
             Assert.Equal(JobOutcome.Saved, edited.Outcome);
             Assert.Equal("هندسة", edited.Job!.Category);
             Assert.Equal(5, edited.Job.MinimumExperienceYears);
+            Assert.Equal("Hybrid",edited.Job.WorkMode);
         }
         await read.Organizations.Where(x => x.Id == org).ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, "Suspended"));
         Assert.Equal("Closed", (await Decide(staff, 3, JobCommand.Close)).Job!.Status);
