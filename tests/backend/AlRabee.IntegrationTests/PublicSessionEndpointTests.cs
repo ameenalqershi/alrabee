@@ -772,6 +772,56 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal(1, submissions.Writes);
     }
 
+    [Fact]
+    public async Task Candidate_application_lifecycle_redacts_private_history_and_restricts_mutation()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var lifecycle = new LifecycleStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IApplicationLifecycle>();
+            services.AddSingleton<IApplicationLifecycle>(lifecycle);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var path = "/api/v1/candidate/applications/" + Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        using var history = await client.GetAsync(path + "/history");
+        Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+        Assert.True(history.Headers.CacheControl!.NoStore);
+        using var json = JsonDocument.Parse(await history.Content.ReadAsStringAsync());
+        Assert.Equal(new[] { "fromStatus", "occurredAt", "revision", "toStatus" }, json.RootElement[0].EnumerateObject().Select(x => x.Name).OrderBy(x => x, StringComparer.Ordinal));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path + "/withdraw", new { })).StatusCode);
+        Assert.Equal(0, lifecycle.Writes);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(path + "/withdraw", new { revision = 0, actor = Guid.NewGuid(), command = "Accept" })).StatusCode);
+        Assert.Equal(owner, lifecycle.Actor);
+        Assert.Equal(ApplicationCommand.Withdraw, lifecycle.Command);
+        lifecycle.Outcome = LifecycleOutcome.Conflict;
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(path + "/withdraw", new { revision = 0 })).StatusCode);
+        sessions.Kind = "Employer";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(path + "/withdraw", new { revision = 0 })).StatusCode);
+    }
+
+    private sealed class LifecycleStub : IApplicationLifecycle
+    {
+        public int Writes { get; private set; }
+        public Guid Actor { get; private set; }
+        public ApplicationCommand Command { get; private set; }
+        public LifecycleOutcome Outcome { get; set; } = LifecycleOutcome.Saved;
+        public Task<LifecycleResult> ChangeAsync(Guid actor, Guid session, Guid id, long revision, ApplicationCommand command, string? reason, bool candidate, CancellationToken ct)
+        { Actor = actor; Command = command; Writes++; return ReadAsync(actor, session, id, candidate, ct); }
+        public Task<LifecycleResult> ReadAsync(Guid actor, Guid session, Guid id, bool candidate, CancellationToken ct) =>
+            Task.FromResult(new LifecycleResult(Outcome, new ApplicationState(id, Guid.NewGuid(), "Withdrawn", 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch)));
+        public Task<IReadOnlyList<CandidateApplicationHistory>?> CandidateHistoryAsync(Guid actor, Guid session, Guid id, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<CandidateApplicationHistory>?>([new(null, "Submitted", DateTimeOffset.UnixEpoch, 0)]);
+        public Task<IReadOnlyList<StaffApplicationHistory>?> StaffHistoryAsync(Guid actor, Guid session, Guid id, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<StaffApplicationHistory>?>([]);
+    }
+
     private sealed class SubmissionStub : ICandidateApplications
     {
         public Guid Owner { get; private set; }

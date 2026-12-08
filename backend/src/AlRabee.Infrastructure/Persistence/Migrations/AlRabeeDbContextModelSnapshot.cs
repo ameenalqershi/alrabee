@@ -121,6 +121,10 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
 
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -144,6 +148,8 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Applications_dates", "\"UpdatedAt\" >= \"CreatedAt\"");
 
+                            t.HasCheckConstraint("CK_Applications_revision", "\"Revision\" >= 0");
+
                             t.HasCheckConstraint("CK_Applications_status", "\"Status\" IN ('Submitted','Review','Interview','Accepted','Rejected','Withdrawn')");
                         });
                 });
@@ -166,6 +172,13 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<long?>("Revision")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("ToStatus")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -177,8 +190,14 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ApplicationId", "OccurredAt");
 
+                    b.HasIndex("ApplicationId", "Revision")
+                        .IsUnique()
+                        .HasFilter("\"Revision\" IS NOT NULL");
+
                     b.ToTable("StatusHistory", "recruitment", t =>
                         {
+                            t.HasCheckConstraint("CK_StatusHistory_revision", "\"Revision\" IS NULL OR \"Revision\" >= 0");
+
                             t.HasCheckConstraint("CK_StatusHistory_status", "\"ToStatus\" IN ('Submitted','Review','Interview','Accepted','Rejected','Withdrawn') AND (\"FromStatus\" IS NULL OR \"FromStatus\" IN ('Submitted','Review','Interview','Accepted','Rejected','Withdrawn'))");
                         });
                 });
