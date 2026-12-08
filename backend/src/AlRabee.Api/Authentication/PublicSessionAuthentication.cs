@@ -13,6 +13,8 @@ internal sealed class PublicSessionAuthentication(IOptionsMonitor<Authentication
 {
     public const string SchemeName = "PublicSession";
     public const string Policy = "ConfirmedPublicAccount";
+    public const string WebScheme = "PublicWebSession";
+    public const string WebPolicy = "ConfirmedPublicWebAccount";
 
     public static string? ReadBearer(HttpRequest request)
     {
@@ -28,7 +30,7 @@ internal sealed class PublicSessionAuthentication(IOptionsMonitor<Authentication
     {
         if (!Context.RequestServices.GetRequiredService<IOptions<PublicSessionOptions>>().Value.Enabled)
             return AuthenticateResult.NoResult();
-        var token = ReadBearer(Request);
+        var token = Scheme.Name == WebScheme ? Request.Cookies[WebSessionOptions.AccessCookie] : ReadBearer(Request);
         if (token is null)
             return AuthenticateResult.NoResult();
 
@@ -42,14 +44,14 @@ internal sealed class PublicSessionAuthentication(IOptionsMonitor<Authentication
             new Claim(ClaimTypes.Role, session.Kind),
             new Claim("session_id", session.SessionId.ToString("D")),
             new Claim("identity_scope", "public")
-        ], SchemeName);
-        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
+        ], Scheme.Name);
+        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
     }
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.Headers.CacheControl = "no-store";
-        Response.Headers.WWWAuthenticate = "Bearer";
+        if (Scheme.Name != WebScheme) Response.Headers.WWWAuthenticate = "Bearer";
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         return Task.CompletedTask;
     }

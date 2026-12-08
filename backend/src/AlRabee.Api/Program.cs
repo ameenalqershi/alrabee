@@ -40,6 +40,7 @@ var app = builder.Build();
 _ = app.Services.GetRequiredService<IOptions<ServiceOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<RuntimeDependencyOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();
@@ -54,6 +55,7 @@ app.MapRegistrationEndpoints();
 app.MapPublicSessionEndpoints();
 app.MapPasswordRecoveryEndpoints();
 app.MapSessionManagementEndpoints();
+app.MapWebSessionEndpoints();
 app.Run();
 
 public partial class Program { }
