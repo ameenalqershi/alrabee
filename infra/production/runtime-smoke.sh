@@ -60,6 +60,8 @@ done
 docker cp "$root/postgres.pem" "$pg:/tmp/server.pem"
 docker cp "$root/postgres.key" "$pg:/tmp/server.key"
 docker exec "$pg" sh -ec 'chown postgres:postgres /tmp/server.pem /tmp/server.key; chmod 600 /tmp/server.key; cp /tmp/server.pem /tmp/server.key "$PGDATA"/; chown postgres:postgres "$PGDATA"/server.pem "$PGDATA"/server.key'
+docker exec "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET ssl_cert_file = 'server.pem'"
+docker exec "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET ssl_key_file = 'server.key'"
 docker exec "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET ssl = on"
 docker restart "$pg" >/dev/null
 for ((i=0;i<60;i++)); do
