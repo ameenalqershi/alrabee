@@ -41,6 +41,7 @@ internal static class DashboardScenarios
             Assert.DoesNotContain("\"Jobs\"", sql);
             Assert.DoesNotContain("\"Profiles\"", sql);
             Assert.DoesNotContain("\"ApplicationEvaluations\"", sql);
+            Assert.DoesNotContain("\"Interviews\"",sql);
         });
         Assert.Null(await svc.StaffAsync(employer, employerSession, org, default));
         Assert.Null(await svc.StaffAsync(staff, staffSession, org, default));
@@ -63,6 +64,7 @@ internal static class DashboardScenarios
         Assert.Equal(1, dashboard.Applications.Total);
         Assert.Equal(1, dashboard.Applications.Review);
         Assert.Equal(0, dashboard.Applications.Interview);
+        Assert.Equal(0,dashboard.Interviews.Total);
         Assert.Equal(0, (await svc.StaffAsync(staff, staffSession, otherOrg, default))!.Applications.Total);
         Assert.True((await svc.StaffAsync(staff, staffSession, null, default))!.Staffing.Total >= own.Staffing.Total);
         Assert.Null(await svc.StaffAsync(staff, Guid.NewGuid(), org, default));

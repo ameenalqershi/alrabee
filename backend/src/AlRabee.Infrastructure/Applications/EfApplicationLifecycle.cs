@@ -52,6 +52,7 @@ public sealed class EfApplicationLifecycle(AlRabeeDbContext db, TimeProvider clo
         app.Status = next;
         app.Revision++;
         app.UpdatedAt = now;
+        if (next is "Accepted" or "Rejected" or "Withdrawn") await AlRabee.Infrastructure.Coordination.EfCoordination.CancelActiveAsync(db, app, actor, candidate, now, ct);
         db.StatusHistory.Add(new() { Id = Guid.NewGuid(), ApplicationId = id, ActorUserId = actor,
             FromStatus = from, ToStatus = next, OccurredAt = now, Revision = app.Revision, Reason = candidate ? null : reason!.Trim() });
         db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actor, OrganizationId = app.OrganizationId,

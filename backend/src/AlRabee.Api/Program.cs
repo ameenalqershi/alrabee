@@ -58,6 +58,7 @@ builder.Services.AddStaffJobs();
 builder.Services.AddNotifications();
 builder.Services.AddPrivacy();
 builder.Services.AddOperations();
+builder.Services.AddScoped<AlRabee.Application.Coordination.ICoordination,AlRabee.Infrastructure.Coordination.EfCoordination>();
 if (builder.Configuration.GetValue<bool>("Telemetry:Enabled"))
 {
     var telemetry=builder.Services.AddOpenTelemetry().ConfigureResource(r=>r.AddService("AlRabee.Api"));
@@ -123,6 +124,7 @@ app.MapDashboards();
 app.MapModeration();
 app.MapPrivacy();
 app.MapOperations();
+app.MapCoordination();
 app.Run();
 
 public partial class Program { }
