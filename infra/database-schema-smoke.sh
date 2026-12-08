@@ -4,7 +4,15 @@ cd "$(dirname "$0")/.."
 container="alrabee-schema-$$"
 password="$(openssl rand -hex 24)"
 docker run -d --name "$container" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=alrabee_test -e POSTGRES_INITDB_ARGS="--locale=C.UTF-8 --encoding=UTF8" -p 127.0.0.1::5432 postgres:17 >/dev/null
-trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+backup_root=""
+cleanup() {
+  docker rm -f "$container" >/dev/null 2>&1 || true
+  if [[ -n "$backup_root" ]]; then
+    gpgconf --homedir "$backup_root/recovery" --kill all >/dev/null 2>&1 || true
+    rm -rf -- "$backup_root"
+  fi
+}
+trap cleanup EXIT
 for ((i=0; i<60; i++)); do
   if docker exec "$container" pg_isready -U postgres -d alrabee_test >/dev/null 2>&1; then break; fi
   sleep 1
@@ -18,7 +26,18 @@ dotnet test ../tests/backend/AlRabee.PersistenceTests/AlRabee.PersistenceTests.c
 
 if [[ "${1:-}" == "--backup-drill" ]]; then
   # Only this script's newly created disposable container is addressed.
-  docker exec "$container" pg_dump -U postgres -d alrabee_test -Fc --no-owner --no-privileges -f /tmp/alrabee-synthetic.dump
+  umask 077
+  backup_root=$(mktemp -d)
+  mkdir -m 700 "$backup_root/recovery"
+  # Ephemeral, unprotected private key is ONLY for this disposable synthetic drill.
+  gpg --no-options --homedir "$backup_root/recovery" --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Synthetic QA only <backup@example.invalid>' rsa2048 encr 1d
+  fingerprint=$(gpg --no-options --homedir "$backup_root/recovery" --batch --with-colons --list-keys | awk -F: '$1=="fpr"{print $10;exit}')
+  gpg --no-options --homedir "$backup_root/recovery" --batch --export "$fingerprint" > "$backup_root/public.gpg"
+  docker exec "$container" pg_dump -U postgres -d alrabee_test -Fc --no-owner --no-privileges |
+    bash ../infra/production/seal-backup.sh "$backup_root/public.gpg" "$fingerprint" "$backup_root/database.gpg"
+  bash ../infra/production/open-backup.sh "$backup_root/recovery" "$backup_root/database.gpg" "$backup_root/database.dump"
+  docker cp "$backup_root/database.dump" "$container:/tmp/alrabee-synthetic.dump"
+  rm -f -- "$backup_root/database.dump"
   docker exec "$container" createdb -U postgres alrabee_restore
   docker exec "$container" pg_restore -U postgres -d alrabee_restore --exit-on-error --no-owner --no-privileges /tmp/alrabee-synthetic.dump
   restored="$(docker exec -i "$container" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d alrabee_restore <<'SQL'
@@ -41,12 +60,18 @@ DO $$ BEGIN
 END $$;
 SQL
   # Synthetic private file backup/restore; compare bytes against restored metadata, never real CVs.
-  docker exec "$container" sh -ceu 'mkdir -m 700 /tmp/synthetic-storage /tmp/restored-storage; printf "%s" "%PDF-1.7 synthetic backup marker" > /tmp/synthetic-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf; tar -cf /tmp/synthetic-storage.tar -C /tmp/synthetic-storage .; tar -xf /tmp/synthetic-storage.tar -C /tmp/restored-storage'
+  docker exec "$container" sh -ceu 'mkdir -m 700 /tmp/synthetic-storage /tmp/restored-storage; printf "%s" "%PDF-1.7 synthetic backup marker" > /tmp/synthetic-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf'
+  docker exec "$container" tar -cf - -C /tmp/synthetic-storage . |
+    bash ../infra/production/seal-backup.sh "$backup_root/public.gpg" "$fingerprint" "$backup_root/storage.gpg"
+  bash ../infra/production/open-backup.sh "$backup_root/recovery" "$backup_root/storage.gpg" "$backup_root/storage.tar"
+  docker cp "$backup_root/storage.tar" "$container:/tmp/synthetic-storage.tar"
+  rm -f -- "$backup_root/storage.tar"
+  docker exec "$container" tar -xf /tmp/synthetic-storage.tar -C /tmp/restored-storage
   expected="$(docker exec -i "$container" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d alrabee_restore <<'SQL'
 SELECT "Digest" FROM recruitment."DocumentSecurity" WHERE "DocumentId"='4fb4166b-98d5-43c1-9787-27c1aed5d779' AND "Status"='Clean';
 SQL
 )"
   actual="$(docker exec "$container" sha256sum /tmp/restored-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf | cut -d' ' -f1 | tr '[:lower:]' '[:upper:]')"
   test "$expected" = "$actual"
-  echo "Synthetic database/file backup/restore passed: 22 migrations, 38 tables, marker, audit guard, CV digest."
+  echo "Synthetic encrypted database/file backup/restore passed: 22 migrations, 38 tables, marker, audit guard, CV digest."
 fi

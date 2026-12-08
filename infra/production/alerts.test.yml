@@ -1,0 +1,51 @@
+rule_files:
+  - alerts.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'alrabee_worker_runs_total{worker="job-expiration",result="failure"}'
+        values: '0 1 1 1 1 1'
+      - series: 'alrabee_worker_runs_total{worker="notifications",result="failure"}'
+        values: '0 0 0 0 0 0'
+      - series: 'probe_success{job="alrabee-readiness",instance="synthetic"}'
+        values: '0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AlRabeeWorkerFailure
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: AlRabeeWorkerFailure
+        exp_alerts:
+          - exp_labels: {worker: job-expiration, severity: warning}
+            exp_annotations: {summary: "AlRabee background worker failure"}
+      - eval_time: 1m
+        alertname: AlRabeeReadinessFailed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: AlRabeeReadinessFailed
+        exp_alerts:
+          - exp_labels: {job: alrabee-readiness, instance: synthetic, severity: critical}
+            exp_annotations: {summary: "AlRabee readiness probe failed"}
+      - eval_time: 5m
+        alertname: AlRabeeReadinessMissing
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="alrabee-readiness",instance="synthetic"}'
+        values: '1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: AlRabeeReadinessFailed
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: AlRabeeReadinessMissing
+        exp_alerts: []
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: AlRabeeReadinessMissing
+        exp_alerts:
+          - exp_labels: {job: alrabee-readiness, severity: critical}
+            exp_annotations: {summary: "AlRabee readiness monitoring missing"}
