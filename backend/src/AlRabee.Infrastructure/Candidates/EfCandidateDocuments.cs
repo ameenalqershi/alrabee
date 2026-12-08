@@ -117,6 +117,7 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var staff = (await db.StaffAccounts.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffAccounts\" WHERE \"UserId\" = {actorId} FOR UPDATE")
             .AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+        await db.StaffSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffSessions\" WHERE \"Id\"={sessionId} AND \"UserId\"={actorId} FOR UPDATE").AsNoTracking().ToListAsync(ct);
         var now = clock.GetUtcNow();
         if (staff is not { Enabled: true } ||
             !await db.Users.AnyAsync(x => x.Id == actorId && x.EmailConfirmed, ct) ||

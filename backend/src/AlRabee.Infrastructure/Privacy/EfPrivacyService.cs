@@ -20,6 +20,7 @@ public sealed class EfPrivacyService(AlRabeeDbContext db, ICandidateDocuments do
     private async Task<bool> Public(Guid actor, Guid session, CancellationToken ct)
     {
         await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+        await db.PublicSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"PublicSessions\" WHERE \"Id\"={session} AND \"UserId\"={actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
         var now=clock.GetUtcNow();
         return await db.Users.AnyAsync(u=>u.Id==actor&&u.EmailConfirmed,ct) &&
             await db.PublicAccounts.AnyAsync(a=>a.UserId==actor&&!a.Suspended&&!a.Erased,ct) &&
@@ -28,6 +29,7 @@ public sealed class EfPrivacyService(AlRabeeDbContext db, ICandidateDocuments do
     private async Task<bool> Staff(Guid actor,Guid session,CancellationToken ct)
     {
         await db.StaffAccounts.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffAccounts\" WHERE \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+        await db.StaffSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffSessions\" WHERE \"Id\"={session} AND \"UserId\"={actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
         var now=clock.GetUtcNow();
         return await db.StaffAccounts.AnyAsync(a=>a.UserId==actor&&a.Enabled,ct)&&await db.Users.AnyAsync(u=>u.Id==actor&&u.EmailConfirmed,ct)&&
             !await db.PublicAccounts.AnyAsync(a=>a.UserId==actor,ct)&&await db.StaffSessions.AnyAsync(s=>s.Id==session&&s.UserId==actor&&s.RevokedAt==null&&s.CreatedAt<=now&&s.ExpiresAt>now,ct)&&
@@ -36,7 +38,15 @@ public sealed class EfPrivacyService(AlRabeeDbContext db, ICandidateDocuments do
     public async Task<DataExport?> ExportAsync(Guid actor,Guid session,CancellationToken ct)
     {
         await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct);
-        if (!await Public(actor,session,ct)) return null;
+        try
+        {
+            if (!await Public(actor,session,ct)) return null;
+        }
+        catch(Npgsql.PostgresException ex) when(ex.SqlState==Npgsql.PostgresErrorCodes.SerializationFailure)
+        {
+            // A concurrent revocation changed a row in this repeatable-read snapshot.
+            return null;
+        }
         var account=await (from u in db.Users join a in db.PublicAccounts on u.Id equals a.UserId where u.Id==actor select new{u.Id,u.DisplayName,a.Email,a.Kind,u.CreatedAt}).SingleAsync(ct);
         var profile=await db.Profiles.Where(p=>p.UserId==actor).Select(p=>new{p.Headline,p.Summary,p.City,p.DetailsJson,p.CreatedAt}).SingleOrDefaultAsync(ct);
         var files=await (from d in db.Documents join s in db.Set<DocumentSecurityRecord>() on d.Id equals s.DocumentId where d.UserId==actor&&s.Status!="Deleted" select new{d.Id,d.OriginalName,d.SizeBytes,d.CreatedAt,s.Status}).Take(5001).ToListAsync(ct);
@@ -129,7 +139,7 @@ public sealed class EfPrivacyService(AlRabeeDbContext db, ICandidateDocuments do
         catch(Exception e) when(e is CryptographicException or JsonException or FormatException){return null;}
         if(value==null||value.Owner!=actor||value.Session!=session||value.Expires<=clock.GetUtcNow().ToUnixTimeSeconds())return null;
         await using var tx=await db.Database.BeginTransactionAsync(ct);
-        if(!await Public(actor,session,ct))return null;
+        if(!await Public(actor,session,ct)||value.Expires<=clock.GetUtcNow().ToUnixTimeSeconds())return null;
         var file=await documents.DownloadAsync(actor,value.Document,ct);await tx.CommitAsync(ct);return file;
     }
     private void Audit(Guid actor,Guid target,string action)=>db.AuditEvents.Add(new(){Id=Guid.NewGuid(),ActorUserId=actor,TargetId=target,Action=action,OccurredAt=clock.GetUtcNow()});
