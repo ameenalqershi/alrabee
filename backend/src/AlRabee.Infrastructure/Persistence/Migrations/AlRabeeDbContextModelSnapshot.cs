@@ -194,6 +194,12 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DetailsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
                     b.Property<string>("Headline")
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
@@ -202,9 +208,18 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
                     b.HasKey("UserId");
 
-                    b.ToTable("Profiles", "recruitment");
+                    b.ToTable("Profiles", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_Profiles_version", "\"Version\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.CredentialThrottleRecord", b =>
