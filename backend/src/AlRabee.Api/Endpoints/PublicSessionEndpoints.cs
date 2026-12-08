@@ -31,6 +31,7 @@ internal static class PublicSessionEndpoints
     {
         NoStore(context);
         if (!options.Value.Enabled) return Unavailable();
+        if (await AccountCredentialLimit.CheckAsync(context, "public-login", request.Email, cancellationToken) is { } limited) return limited;
         var service = context.RequestServices.GetRequiredService<PublicSessionService>();
         var grant = await service.LoginAsync(request.Email, request.Password, cancellationToken);
         return grant is null ? Invalid() : Results.Ok(SessionTokenResponse.From(grant));

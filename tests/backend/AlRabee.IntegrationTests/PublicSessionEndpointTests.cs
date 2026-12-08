@@ -353,6 +353,14 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         using var denied = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
         Assert.Equal(HttpStatusCode.TooManyRequests, denied.StatusCode);
         Assert.Equal("sessions", limiter.Scope);
+        limiter.AllowTransport = true;
+        using var targetDenied = await client.PostAsJsonAsync(Root + "/login", new { email = " User@Example.Invalid ", password = ExamplePassword });
+        Assert.Equal(HttpStatusCode.TooManyRequests, targetDenied.StatusCode);
+        Assert.Equal("USER@EXAMPLE.INVALID", limiter.Account);
+        Assert.Equal("public-login", limiter.Purpose);
+        limiter.AccountUnavailable = true;
+        using var targetUnavailable = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, targetUnavailable.StatusCode);
         limiter.Unavailable = true;
         using var unavailable = await client.PostAsJsonAsync(Root + "/refresh", new { refreshToken = "invalid" });
         Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
@@ -468,12 +476,22 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
 
     private sealed class Throttle : ICredentialThrottle
     {
+        public bool AllowTransport { get; set; }
         public bool Unavailable { get; set; }
+        public bool AccountUnavailable { get; set; }
+        public string? Account { get; private set; }
+        public string? Purpose { get; private set; }
         public string? Scope { get; private set; }
         public Task<bool> TryAcquireAsync(string scope, string clientKey, CancellationToken cancellationToken)
         {
             Scope = scope;
             if (Unavailable) throw new TimeoutException();
+            return Task.FromResult(AllowTransport);
+        }
+        public Task<bool> TryAcquireAccountAsync(string purpose, string normalizedEmail, CancellationToken cancellationToken)
+        {
+            Purpose = purpose; Account = normalizedEmail;
+            if (AccountUnavailable) throw new TimeoutException();
             return Task.FromResult(false);
         }
     }
