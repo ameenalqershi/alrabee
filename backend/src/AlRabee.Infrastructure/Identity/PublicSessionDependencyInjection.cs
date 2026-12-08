@@ -19,6 +19,9 @@ public static class PublicSessionDependencyInjection
         services.AddScoped<ISessionManagement, EfSessionManagement>();
         services.AddScoped<SessionRetentionService>();
         services.AddScoped<ICredentialThrottle, PostgresCredentialThrottle>();
+        services.AddOptions<SessionMaintenanceOptions>().BindConfiguration(SessionMaintenanceOptions.SectionName)
+            .Validate(x => x.IsValid(), "Invalid session maintenance interval.").ValidateOnStart();
+        services.AddHostedService<SessionMaintenanceWorker>();
         return services;
     }
 }

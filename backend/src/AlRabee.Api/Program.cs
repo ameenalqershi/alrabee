@@ -42,6 +42,7 @@ _ = app.Services.GetRequiredService<IOptions<ServiceOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<RuntimeDependencyOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value;
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();
