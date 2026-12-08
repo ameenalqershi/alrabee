@@ -1,0 +1,24 @@
+using AlRabee.Infrastructure.Identity;
+using AlRabee.Infrastructure.Readiness;
+using Microsoft.Extensions.Options;
+
+namespace AlRabee.Api.Configuration;
+
+/// <summary>Production must never silently fall back to process-local credential protection.</summary>
+internal static class AuthenticationDeploymentGuard
+{
+    public static void Validate(IServiceProvider services, IHostEnvironment environment)
+    {
+        var sessions = services.GetRequiredService<IOptions<PublicSessionOptions>>().Value.Enabled;
+        var web = services.GetRequiredService<IOptions<WebSessionOptions>>().Value.Enabled;
+        var registration = services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value.Enabled;
+        if (web && !sessions)
+            throw new InvalidOperationException("Web sessions require public session services.");
+        if (environment.IsDevelopment()) return;
+        if ((sessions || registration) &&
+            (!services.GetRequiredService<IOptions<DistributedCredentialLimitOptions>>().Value.Enabled ||
+             !services.GetRequiredService<IOptions<RuntimeDependencyOptions>>().Value.Enabled ||
+             !services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value.Enabled))
+            throw new InvalidOperationException("Production authentication requires configured runtime dependencies, shared limits and retention.");
+    }
+}

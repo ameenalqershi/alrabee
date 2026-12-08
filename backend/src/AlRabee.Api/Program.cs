@@ -1,4 +1,6 @@
 using AlRabee.Api.Configuration;
+using AlRabee.Api.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using AlRabee.Api.Endpoints;
 using AlRabee.Api.Errors;
 using AlRabee.Application.SystemInfo;
@@ -31,17 +33,35 @@ builder.Services.AddRuntimeDependencies(builder.Configuration);
 builder.Services.AddAlRabeePersistence();
 builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
+builder.Services.AddPublicSessions();
+builder.Services.AddPublicSessionAuthentication();
+builder.Services.AddOptions<DistributedCredentialLimitOptions>().BindConfiguration(DistributedCredentialLimitOptions.SectionName);
 
 var app = builder.Build();
+// Validate synchronously before the test/production server begins accepting requests.
+_ = app.Services.GetRequiredService<IOptions<ServiceOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<RuntimeDependencyOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value;
+_ = app.Services.GetRequiredService<IDataProtectionProvider>();
+AuthenticationDeploymentGuard.Validate(app.Services, app.Environment);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();
+app.UseMiddleware<DistributedCredentialLimitMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 
 app.MapSystemEndpoints();
 app.MapRegistrationEndpoints();
+app.MapPublicSessionEndpoints();
+app.MapPasswordRecoveryEndpoints();
+app.MapSessionManagementEndpoints();
+app.MapWebSessionEndpoints();
 app.Run();
 
 public partial class Program { }

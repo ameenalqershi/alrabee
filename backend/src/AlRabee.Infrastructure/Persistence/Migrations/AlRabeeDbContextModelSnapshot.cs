@@ -207,6 +207,34 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.ToTable("Profiles", "recruitment");
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.CredentialThrottleRecord", b =>
+                {
+                    b.Property<string>("Scope")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("Bucket")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("WindowStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Scope", "Bucket", "WindowStart");
+
+                    b.HasIndex("WindowStart");
+
+                    b.ToTable("CredentialThrottles", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_CredentialThrottles_count", "\"Count\" BETWEEN 1 AND 120");
+
+                            t.HasCheckConstraint("CK_CredentialThrottles_scope", "\"Scope\" IN ('registration','sessions')");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.EmailVerificationRecord", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -241,6 +269,38 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.PasswordRecoveryRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("Digest")
+                        .IsUnique();
+
+                    b.ToTable("PasswordRecoveries", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_PasswordRecoveries_dates", "\"ExpiresAt\" > \"IssuedAt\" AND (\"ConsumedAt\" IS NULL OR (\"ConsumedAt\" >= \"IssuedAt\" AND \"ConsumedAt\" < \"ExpiresAt\"))");
+
+                            t.HasCheckConstraint("CK_PasswordRecoveries_digest", "\"Digest\" ~ '^[0-9A-F]{64}$'");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -263,6 +323,77 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_PublicAccounts_email", "length(btrim(\"Email\")) > 0");
 
                             t.HasCheckConstraint("CK_PublicAccounts_kind", "\"Kind\" IN ('Candidate','Employer')");
+                        });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.PublicSessionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccessDigest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("AccessExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccessDigest")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ExpiresAt");
+
+                    b.ToTable("PublicSessions", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_PublicSessions_dates", "\"ExpiresAt\" > \"CreatedAt\" AND \"AccessExpiresAt\" > \"CreatedAt\" AND \"AccessExpiresAt\" <= \"ExpiresAt\"");
+
+                            t.HasCheckConstraint("CK_PublicSessions_digest", "\"AccessDigest\" ~ '^[0-9A-F]{64}$'");
+
+                            t.HasCheckConstraint("CK_PublicSessions_revoked", "\"RevokedAt\" IS NULL OR \"RevokedAt\" >= \"CreatedAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.RefreshGrantRecord", b =>
+                {
+                    b.Property<string>("Digest")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Digest");
+
+                    b.HasIndex("SessionId")
+                        .IsUnique()
+                        .HasFilter("\"ConsumedAt\" IS NULL");
+
+                    b.ToTable("RefreshGrants", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_RefreshGrants_dates", "\"ConsumedAt\" IS NULL OR \"ConsumedAt\" >= \"IssuedAt\"");
+
+                            t.HasCheckConstraint("CK_RefreshGrants_digest", "\"Digest\" ~ '^[0-9A-F]{64}$'");
                         });
                 });
 
@@ -675,11 +806,38 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.PasswordRecoveryRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", null)
+                        .WithOne()
+                        .HasForeignKey("AlRabee.Infrastructure.Persistence.Records.Identity.PasswordRecoveryRecord", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", b =>
                 {
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
                         .WithOne()
                         .HasForeignKey("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.PublicSessionRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Identity.RefreshGrantRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.PublicSessionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

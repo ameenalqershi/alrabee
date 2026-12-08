@@ -6,6 +6,7 @@ namespace AlRabee.Api.Configuration;
 internal static class RegistrationRateLimits
 {
     public const string Policy = "public-registration";
+    public const string SessionPolicy = "public-session-credentials";
 
     public static IServiceCollection AddRegistrationRateLimits(this IServiceCollection services)
     {
@@ -15,8 +16,16 @@ internal static class RegistrationRateLimits
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 context.Request.Path.StartsWithSegments("/api/v1/accounts")
                     ? RateLimitPartition.GetFixedWindowLimiter("registration-global", _ => Window(120))
-                    : RateLimitPartition.GetNoLimiter("other"));
+                    : (context.Request.Path.StartsWithSegments("/api/v1/sessions") || context.Request.Path.StartsWithSegments("/api/v1/web/sessions")) &&
+                      (context.Request.Path.Value?.TrimEnd('/').EndsWith("/login", StringComparison.OrdinalIgnoreCase) == true ||
+                       context.Request.Path.Value?.TrimEnd('/').EndsWith("/refresh", StringComparison.OrdinalIgnoreCase) == true ||
+                       context.Request.Path.StartsWithSegments("/api/v1/sessions/recovery"))
+                        ? RateLimitPartition.GetFixedWindowLimiter("sessions-global", _ => Window(120))
+                        : RateLimitPartition.GetNoLimiter("other"));
             options.AddPolicy(Policy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => Window(20)));
+            options.AddPolicy(SessionPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => Window(20)));
         });
