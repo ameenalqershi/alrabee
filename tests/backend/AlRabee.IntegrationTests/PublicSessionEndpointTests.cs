@@ -7,6 +7,8 @@ using System.Text.Json;
 using AlRabee.Application.Identity;
 using AlRabee.Application.Candidates;
 using AlRabee.Application.Jobs;
+using AlRabee.Application.Applications;
+using AlRabee.Domain.Applications;
 using AlRabee.Application.Organizations;
 using AlRabee.Application.Staffing;
 using AlRabee.Domain.Staffing;
@@ -689,6 +691,100 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsync(path, null)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(path)).StatusCode);
         Assert.Equal(2, saved.Writes);
+    }
+
+    [Fact]
+    public async Task Application_submission_uses_claims_consent_and_safe_receipt()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var submissions = new SubmissionStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ICandidateApplications>();
+            services.AddSingleton<ICandidateApplications>(submissions);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var job = Guid.NewGuid();
+        var document = Guid.NewGuid();
+        var path = "/api/v1/candidate/jobs/" + job + "/applications";
+        var input = new { documentId = document, coverLetter = "خطاب", consentVersion = "cv-sharing-v1", candidateId = Guid.NewGuid() };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(path, input)).StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path, new { documentId = document })).StatusCode);
+        Assert.Equal(0, submissions.Writes);
+        using var result = await client.PostAsJsonAsync(path, input);
+        Assert.Equal(HttpStatusCode.Created, result.StatusCode);
+        Assert.True(result.Headers.CacheControl!.NoStore);
+        Assert.Equal(owner, submissions.Owner);
+        Assert.NotEqual(Guid.Empty, submissions.Session);
+        Assert.Equal(job, submissions.Job);
+        Assert.Equal(document, submissions.Input!.DocumentId);
+        using var json = JsonDocument.Parse(await result.Content.ReadAsStringAsync());
+        Assert.Equal(new[] { "id", "jobId", "submittedAt" }, json.RootElement.EnumerateObject().Select(x => x.Name).OrderBy(x => x, StringComparer.Ordinal));
+        foreach (var (outcome, status) in new[] {
+            (SubmissionOutcome.Replayed, HttpStatusCode.OK), (SubmissionOutcome.Conflict, HttpStatusCode.Conflict),
+            (SubmissionOutcome.InvalidDocument, HttpStatusCode.NotFound), (SubmissionOutcome.NotFound, HttpStatusCode.NotFound),
+            (SubmissionOutcome.Forbidden, HttpStatusCode.Forbidden), (SubmissionOutcome.Unavailable, HttpStatusCode.ServiceUnavailable) })
+        {
+            submissions.Outcome = outcome;
+            Assert.Equal(status, (await client.PostAsJsonAsync(path, input)).StatusCode);
+        }
+        sessions.Kind = "Employer";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(path, input)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Web_application_requires_origin_and_csrf()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var submissions = new SubmissionStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ICandidateApplications>();
+            services.AddSingleton<ICandidateApplications>(submissions);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
+        async Task Csrf()
+        {
+            using var response = await client.GetAsync("/api/v1/web/sessions/csrf");
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+            client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", body.RootElement.GetProperty("requestToken").GetString());
+        }
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        await Csrf();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/v1/web/sessions/login", new { email = "user@example.invalid", password = ExamplePassword })).StatusCode);
+        var path = "/api/v1/web/candidate/jobs/" + Guid.NewGuid() + "/applications";
+        var input = new { documentId = Guid.NewGuid(), consentVersion = "cv-sharing-v1" };
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path, input)).StatusCode);
+        await Csrf();
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://foreign.example.invalid");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path, input)).StatusCode);
+        Assert.Equal(0, submissions.Writes);
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(path, input)).StatusCode);
+        Assert.Equal(1, submissions.Writes);
+    }
+
+    private sealed class SubmissionStub : ICandidateApplications
+    {
+        public Guid Owner { get; private set; }
+        public Guid Session { get; private set; }
+        public Guid Job { get; private set; }
+        public ApplicationSubmission? Input { get; private set; }
+        public int Writes { get; private set; }
+        public SubmissionOutcome Outcome { get; set; } = SubmissionOutcome.Created;
+        public Task<SubmissionResult> SubmitAsync(Guid candidate, Guid session, Guid jobId, ApplicationSubmission input, CancellationToken ct)
+        {
+            Owner = candidate; Session = session; Job = jobId; Input = input; Writes++;
+            return Task.FromResult(new SubmissionResult(Outcome, new SubmissionReceipt(Guid.NewGuid(), jobId, DateTimeOffset.UnixEpoch)));
+        }
     }
 
     private sealed class SavedJobsStub : ISavedJobs

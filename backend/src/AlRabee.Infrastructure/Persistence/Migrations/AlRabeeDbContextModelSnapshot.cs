@@ -24,6 +24,79 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationCvSnapshotRecord", b =>
+                {
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConsentVersion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("ConsentedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("ApplicationId");
+
+                    b.ToTable("ApplicationCvSnapshots", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_ApplicationCvSnapshots_consent", "length(btrim(\"ConsentVersion\")) > 0");
+
+                            t.HasCheckConstraint("CK_ApplicationCvSnapshots_digest", "\"Digest\" ~ '^[0-9A-F]{64}$'");
+
+                            t.HasCheckConstraint("CK_ApplicationCvSnapshots_size", "\"SizeBytes\" BETWEEN 1 AND 5242880");
+                        });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationOutboxRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId", "EventType")
+                        .IsUnique();
+
+                    b.HasIndex("OccurredAt", "Id")
+                        .HasFilter("\"ProcessedAt\" IS NULL");
+
+                    b.ToTable("ApplicationOutbox", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_ApplicationOutbox_dates", "\"ProcessedAt\" IS NULL OR \"ProcessedAt\" >= \"OccurredAt\"");
+
+                            t.HasCheckConstraint("CK_ApplicationOutbox_event", "\"EventType\" = 'Application.Submitted'");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1096,6 +1169,24 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_StaffingSubmissions_fingerprint", "\"Fingerprint\" ~ '^[0-9A-F]{64}$'");
                         });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationCvSnapshotRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord", null)
+                        .WithOne()
+                        .HasForeignKey("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationCvSnapshotRecord", "ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationOutboxRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord", b =>

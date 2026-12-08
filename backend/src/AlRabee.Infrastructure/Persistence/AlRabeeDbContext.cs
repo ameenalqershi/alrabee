@@ -67,6 +67,8 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
         modelBuilder.ApplyConfiguration(new DocumentRecordConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentSecurityRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ApplicationRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new ApplicationCvSnapshotConfiguration());
+        modelBuilder.ApplyConfiguration(new ApplicationOutboxConfiguration());
         modelBuilder.ApplyConfiguration(new StatusHistoryRecordConfiguration());
         modelBuilder.ApplyConfiguration(new SavedJobRecordConfiguration());
         modelBuilder.ApplyConfiguration(new NotificationRecordConfiguration());
