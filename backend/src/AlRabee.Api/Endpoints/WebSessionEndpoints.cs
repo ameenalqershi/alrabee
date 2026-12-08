@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using AlRabee.Api.Authentication;
 using AlRabee.Api.Configuration;
 using AlRabee.Api.Contracts.V1;
@@ -23,6 +24,12 @@ internal static class WebSessionEndpoints
             .Produces<SessionResponse>().ProducesProblem(401).ProducesProblem(503);
         group.MapPost("/logout", LogoutAsync).AllowAnonymous().WithName("LogoutWebSession")
             .Produces(204).ProducesProblem(400).ProducesProblem(503);
+        group.MapGet("/", ListAsync).RequireAuthorization(PublicSessionAuthentication.WebPolicy).WithName("ListWebSessions")
+            .Produces<SessionResponse[]>().ProducesProblem(401).ProducesProblem(503);
+        group.MapDelete("/{sessionId:guid}", RevokeAsync).RequireAuthorization(PublicSessionAuthentication.WebPolicy).WithName("RevokeWebSession")
+            .Produces(204).ProducesProblem(400).ProducesProblem(401).ProducesProblem(404).ProducesProblem(503);
+        group.MapPost("/logout-all", LogoutAllAsync).RequireAuthorization(PublicSessionAuthentication.WebPolicy).WithName("LogoutAllWebSessions")
+            .Produces(204).ProducesProblem(400).ProducesProblem(401).ProducesProblem(503);
         return endpoints;
     }
 
@@ -105,6 +112,36 @@ internal static class WebSessionEndpoints
             var grant = await service.RefreshAsync(context.Request.Cookies[WebSessionOptions.RefreshCookie], ct);
             if (grant is not null) await service.LogoutAsync(grant.Secrets.AccessToken, ct);
         }
+        ClearCookies(context);
+        return Results.NoContent();
+    }
+
+    private static Guid Owner(HttpContext context) => Guid.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    private static async Task<IResult> ListAsync(HttpContext context, ISessionManagement management, TimeProvider clock, CancellationToken ct)
+    {
+        if (!Available(context)) return Unavailable();
+        return Results.Ok((await management.ListAsync(Owner(context), clock.GetUtcNow(), ct)).Select(SessionResponse.From).ToArray());
+    }
+
+    private static async Task<IResult> RevokeAsync(Guid sessionId, HttpContext context, IAntiforgery antiforgery,
+        ISessionManagement management, TimeProvider clock, CancellationToken ct)
+    {
+        if (!Available(context)) return Unavailable();
+        if (!await ValidMutation(context, antiforgery)) return InvalidCsrf();
+        if (context.User.Identity?.IsAuthenticated != true) return Results.Problem(statusCode: 401);
+        if (!await management.RevokeAsync(Owner(context), sessionId, clock.GetUtcNow(), ct)) return Results.Problem(statusCode: 404);
+        if (context.User.FindFirstValue("session_id") == sessionId.ToString("D")) ClearCookies(context);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> LogoutAllAsync(HttpContext context, IAntiforgery antiforgery,
+        ISessionManagement management, TimeProvider clock, CancellationToken ct)
+    {
+        if (!Available(context)) return Unavailable();
+        if (!await ValidMutation(context, antiforgery)) return InvalidCsrf();
+        if (context.User.Identity?.IsAuthenticated != true) return Results.Problem(statusCode: 401);
+        await management.RevokeAllAsync(Owner(context), clock.GetUtcNow(), ct);
         ClearCookies(context);
         return Results.NoContent();
     }

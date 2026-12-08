@@ -200,6 +200,49 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task Browser_management_requires_cookie_and_csrf_and_uses_owner()
+    {
+        var store = new Store { AccountExists = true, Confirmed = true };
+        var management = new ManagementStore();
+        using var host = Enabled(store).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ISessionManagement>();
+            services.AddSingleton<ISessionManagement>(management);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
+        const string web = "/api/v1/web/sessions";
+        async Task SetCsrf()
+        {
+            using var response = await client.GetAsync(web + "/csrf");
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+            client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", body.RootElement.GetProperty("requestToken").GetString());
+        }
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        await SetCsrf();
+        using var login = await client.PostAsJsonAsync(web + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        using var json = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = json.RootElement.GetProperty("userId").GetGuid();
+        using var list = await client.GetAsync(web + "/");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Equal(owner, management.Owner);
+        await SetCsrf();
+        var target = Guid.NewGuid();
+        using var foreign = await client.DeleteAsync(web + "/" + target);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        Assert.Equal(owner, management.Owner);
+        Assert.Equal(target, management.Target);
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        using var rejected = await client.PostAsync(web + "/logout-all", null);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        await SetCsrf();
+        using var all = await client.PostAsync(web + "/logout-all", null);
+        Assert.Equal(HttpStatusCode.NoContent, all.StatusCode);
+        Assert.Equal(owner, management.Owner);
+    }
+
+    [Fact]
     public async Task Recovery_http_acknowledges_unknown_and_eligible_without_secrets()
     {
         var store = new Store();
