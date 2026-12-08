@@ -1,0 +1,58 @@
+name: Backend quality gates
+on:
+  push:
+    paths: ['backend/**', 'tests/backend/**', 'infra/**', 'contracts/**', '.github/workflows/backend-quality.yml']
+  pull_request:
+    paths: ['backend/**', 'tests/backend/**', 'infra/**', 'contracts/**', '.github/workflows/backend-quality.yml']
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Audit direct and transitive packages
+        working-directory: backend
+        run: |
+          dotnet restore AlRabee.sln -p:NuGetAudit=true -p:NuGetAuditMode=all
+          dotnet restore ../tests/backend/AlRabee.PersistenceTests/AlRabee.PersistenceTests.csproj -p:NuGetAudit=true -p:NuGetAuditMode=all
+      - name: Scan git history for secrets (redacted)
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --log-opts="--all" --redact --no-banner
+      - name: Check whitespace introduced by this change
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            git diff --check "$BASE_SHA" HEAD -- backend tests/backend infra contracts .github/workflows
+          else
+            git show --check --format= HEAD
+          fi
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify coverage tooling
+        run: python3 -m unittest discover -s infra/quality -p 'test_*.py'
+      - name: Unit, architecture and HTTP integration coverage
+        working-directory: backend
+        run: dotnet test AlRabee.sln -c Release --collect "XPlat Code Coverage" --results-directory ../test-results/quality
+      - name: Real PostgreSQL coverage
+        run: bash infra/database-schema-smoke.sh
+      - name: Enforce application line coverage
+        run: python3 infra/quality/coverage_gate.py test-results --minimum 85 --output test-results/coverage-summary.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-quality-evidence
+          path: test-results/
+          if-no-files-found: warn
