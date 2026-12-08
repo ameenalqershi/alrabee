@@ -1,0 +1,78 @@
+# Deployment template: external database/network, pre-provisioned private mounts.
+# No automatic migration, no embedded credentials, no public HTTP listener.
+name: alrabee-production
+services:
+  api:
+    image: ${ALRABEE_IMAGE:?Set approved immutable image reference}
+    user: "1654:1654"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "https://+:8443"
+      AllowedHosts: ${ALRABEE_ALLOWED_HOSTS:?Set allowed hostnames}
+      ALRABEE_SECRETS_DIRECTORY: /run/alrabee/secrets
+      Kestrel__Certificates__Default__Path: /run/alrabee/tls/api.pfx
+      RuntimeDependencies__Enabled: "true"
+      RuntimeDependencies__RequireCurrentSchema: "true"
+      RuntimeDependencies__VerifyPostgresTls: "true"
+      RuntimeDependencies__PostgresHost: ${ALRABEE_DB_HOST:?Set database DNS name}
+      RuntimeDependencies__PostgresPort: ${ALRABEE_DB_PORT:-5432}
+      RuntimeDependencies__PostgresDatabase: ${ALRABEE_DB_NAME:?Set database name}
+      RuntimeDependencies__PostgresUsername: ${ALRABEE_DB_USER:?Set non-owner runtime login}
+      RuntimeDependencies__PostgresRootCertificate: /run/alrabee/tls/postgres-ca.pem
+      RuntimeDependencies__StorageRoot: /var/lib/alrabee/storage
+      WebSessions__KeyRingDirectory: /var/lib/alrabee/keys
+      WebSessions__KeyEncryptionCertificatePath: /run/alrabee/tls/data-protection.pfx
+      PublicSessions__Enabled: ${ALRABEE_PUBLIC_SESSIONS:-false}
+      DistributedCredentialLimits__Enabled: "true"
+      SessionMaintenance__Enabled: ${ALRABEE_SESSION_MAINTENANCE:-false}
+      StaffAuthentication__Enabled: ${ALRABEE_STAFF_AUTH:-false}
+      WebSessions__Enabled: ${ALRABEE_WEB_SESSIONS:-false}
+      WebSessions__Origin: ${ALRABEE_WEB_ORIGIN:-}
+      StaffAuthentication__WebEnabled: ${ALRABEE_STAFF_WEB:-false}
+      StaffAuthentication__WebOrigin: ${ALRABEE_STAFF_ORIGIN:-}
+      VerificationEmail__Enabled: ${ALRABEE_EMAIL:-false}
+      VerificationEmail__Host: ${ALRABEE_SMTP_HOST:-}
+      VerificationEmail__Username: ${ALRABEE_SMTP_USER:-}
+      VerificationEmail__From: ${ALRABEE_SMTP_FROM:-}
+      CvScanner__Enabled: ${ALRABEE_SCANNER:-false}
+      CvScanner__Host: ${ALRABEE_SCANNER_HOST:-}
+      NotificationWorker__Enabled: ${ALRABEE_NOTIFICATIONS:-false}
+      JobExpiration__Enabled: ${ALRABEE_EXPIRATION:-false}
+      Telemetry__Enabled: ${ALRABEE_TELEMETRY:-false}
+    ports:
+      - "${ALRABEE_BIND_ADDRESS:-127.0.0.1}:${ALRABEE_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - type: bind
+        source: ${ALRABEE_SECRETS_PATH:?Provision secret directory}
+        target: /run/alrabee/secrets
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ALRABEE_TLS_PATH:?Provision certificate directory}
+        target: /run/alrabee/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ALRABEE_STORAGE_PATH:?Provision encrypted private storage}
+        target: /var/lib/alrabee/storage
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ALRABEE_KEYS_PATH:?Provision persistent protected key ring}
+        target: /var/lib/alrabee/keys
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    restart: unless-stopped
+    networks: [dependencies]
+networks:
+  dependencies:
+    external: true
+    name: ${ALRABEE_NETWORK:?Set dedicated dependency network}

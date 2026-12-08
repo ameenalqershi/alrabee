@@ -24,6 +24,14 @@ using Microsoft.Extensions.Options;
 
 var provisionStaff = args.Length == 1 && args[0] == "--provision-staff";
 var builder = WebApplication.CreateBuilder(provisionStaff ? [] : args);
+// Explicit mounted secret directory, never log its contents. Key-per-file names use __ for nesting.
+var secretsDirectory = builder.Configuration["ALRABEE_SECRETS_DIRECTORY"];
+if (!string.IsNullOrEmpty(secretsDirectory))
+{
+    if (!Path.IsPathFullyQualified(secretsDirectory) || !Directory.Exists(secretsDirectory))
+        throw new InvalidOperationException("Configured secret directory is unavailable.");
+    builder.Configuration.AddKeyPerFile(secretsDirectory, optional: false, reloadOnChange: false);
+}
 // Do not log request bodies, raw URLs, SQL parameters or provider exception detail.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.AspNetCore.HttpLogging", LogLevel.None);
