@@ -1,6 +1,6 @@
 # Versioned API handoff — FND-05
 
-The canonical currently implemented public API is `openapi/v1.json`. The live development OpenAPI is served at `/openapi/v1.json`; CI compares public service route/operation and response shape with the published contract. The only implemented public business-prefix operation is GET /api/v1/service. Health routes remain operational endpoints. Future job/account/application APIs are **not** implemented by this task.
+The canonical currently implemented public API is `openapi/v1.json`. The live development OpenAPI is served at `/openapi/v1.json`; CI compares public service route/operation and response shape with the published contract. Implemented operations: GET /api/v1/service and POST /api/v1/accounts/{register,confirm-email,resend-verification}. Account routes are disabled until SMTP is explicitly configured. Health routes remain operational endpoints; job/application APIs remain future work.
 
 - DTOs are explicit; no EF persistence records are serialized.
 - JSON properties use camelCase, IDs UUID strings, timestamps ISO 8601 UTC. No secrets in responses or fixtures.
@@ -14,4 +14,4 @@ The canonical currently implemented public API is `openapi/v1.json`. The live de
 
 
 ## Centralized recruitment rule
-Future employer routes concern own staffing requests only. Admin mutation routes and applicant/CV routes must enforce explicit platform staff permissions. The proposed route groups and negative authorization acceptance cases are in `../docs/centralized-recruitment.md`. No new live endpoint is claimed here.
+Future employer routes concern own staffing requests only. Admin mutation routes and applicant/CV routes must enforce explicit platform staff permissions. The proposed route groups and negative authorization acceptance cases are in `../docs/centralized-recruitment.md`. The account endpoints do not grant platform staff roles.
