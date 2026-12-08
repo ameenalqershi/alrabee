@@ -27,6 +27,8 @@ public sealed class EfStaffPermissionManagement(AlRabeeDbContext db, TimeProvide
         var actor = locked.SingleOrDefault(x => x.UserId == actorId);
         var target = locked.SingleOrDefault(x => x.UserId == targetId);
         if (actor is not { Enabled: true } || target is not { Enabled: true }) return false;
+        // Serialize delegation with logout; retain stable two-account lock ordering.
+        await db.StaffSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffSessions\" WHERE \"Id\" = {sessionId} AND \"UserId\" = {actorId} FOR UPDATE").AsNoTracking().ToListAsync(ct);
         var now = clock.GetUtcNow();
         if (!await db.StaffSessions.AnyAsync(s => s.Id == sessionId && s.UserId == actorId && s.RevokedAt == null &&
                 s.CreatedAt <= now && s.ExpiresAt > now, ct) ||
