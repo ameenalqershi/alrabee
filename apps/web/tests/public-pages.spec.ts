@@ -49,3 +49,41 @@ test('both pages fit narrow screens',async({page})=>{
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
+
+const detail={...job,description:'وصف الوظيفة من الخدمة\nالمهام والمسؤوليات\nتطوير التطبيقات\nالمتطلبات\nخبرة في التطوير\nالمزايا\nتدريب مستمر',canonicalPath:'/jobs/'+job.id,structuredData:{'@context':'https://schema.org','@type':'JobPosting',title:job.title,description:'Synthetic',datePosted:stamp,hiringOrganization:{'@type':'Organization',name:'Confidential'}}};
+test('job detail renders only actual description and confidential employer, and saves via cookie endpoint',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic-token'}}));
+ let saves=0;
+ await page.route('**/api/v1/web/candidate/saved-jobs/'+job.id,r=>{saves++;expect(r.request().method()).toBe('PUT');expect(r.request().headers()['x-csrf-token']).toBe('synthetic-token');return r.fulfill({status:204});});
+ await page.goto('/jobs/'+job.id);
+ await expect(page.getByRole('heading',{name:job.title})).toBeVisible();
+ await expect(page.getByText('جهة عمل سرية',{exact:false})).toBeVisible();
+ await expect(page.getByText('MUST_NOT_RENDER')).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'المهام والمسؤوليات'})).toBeVisible();
+ await expect(page.getByText('تدريب مستمر',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'قدّم الآن'})).toHaveAttribute('href','/jobs/'+job.id+'/apply');
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+ await page.setViewportSize({width:1440,height:1024});
+ for(const [node,x,y,w,h] of [['1:142',64,225,340,320],['1:150',428,225,948,680]] as const){
+  const b=await page.locator('[data-figma-node="'+node+'"]').boundingBox();expect(b).not.toBeNull();
+  expect(Math.abs(b!.x-x)).toBeLessThanOrEqual(1);expect(Math.abs(b!.y-y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b!.width-w)).toBeLessThanOrEqual(1);expect(Math.abs(b!.height-h)).toBeLessThanOrEqual(1);
+ }
+ await page.getByRole('button',{name:'حفظ الوظيفة'}).click();
+ await expect(page.getByRole('button',{name:'تم حفظ الوظيفة'})).toBeDisabled();
+ expect(saves).toBe(1);
+});
+test('plain detail is not fabricated into sections; 404 and auth failure handled',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:{...detail,description:'وصف واحد فقط'}}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ await page.route('**/api/v1/web/candidate/saved-jobs/'+job.id,r=>r.fulfill({status:401,json:{}}));
+ await page.goto('/jobs/'+job.id);
+ await expect(page.getByText('وصف واحد فقط')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'المزايا'})).toHaveCount(0);
+ await page.getByRole('button',{name:'حفظ الوظيفة'}).click();
+ await expect(page.getByText('سجّل الدخول لحفظ الوظيفة')).toBeVisible();
+ await page.unroute('**/api/v1/jobs/'+job.id);
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({status:404,json:{}}));
+ await page.reload();await expect(page.getByText('هذه الوظيفة غير متاحة.')).toBeVisible();
+});

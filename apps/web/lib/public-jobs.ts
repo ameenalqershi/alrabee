@@ -27,3 +27,8 @@ export async function searchJobs(basePath:string, filters:JobFilters={}, cursor?
  if(wire.next!==null&&(!wire.next||typeof wire.next.id!=='string'||typeof wire.next.publishedAt!=='string'))throw new Error('Invalid job cursor');
  return {items:page.items,next:wire.next};
 }
+
+export async function readJob(basePath:string,id:string,signal?:AbortSignal){
+ const api=new PublicJobsApi(new Configuration({basePath,credentials:'omit'}));
+ return api.readPublicJob({id},{signal,cache:'no-store'});
+}

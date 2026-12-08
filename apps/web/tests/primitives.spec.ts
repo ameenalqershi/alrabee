@@ -59,3 +59,18 @@ for (const [story,selector] of [
   }
  });
 }
+
+test('Figma application and confirmation preview panel geometry',async({page})=>{
+ for(const [story,node,x,y,w,h] of [['apply','1:171',370,126,700,760],['confirmation','1:198',370,180,700,480]] as const){
+  await page.setViewportSize({width:1440,height:1024});
+  await page.goto('/iframe.html?id=qualification-web-04-05--'+story+'&viewMode=story');
+  const panel=page.locator('[data-figma-node="'+node+'"]');await expect(panel).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const b=await panel.boundingBox();expect(b).not.toBeNull();
+  expect(Math.abs(b!.x-x)).toBeLessThanOrEqual(1);expect(Math.abs(b!.y-y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b!.width-w)).toBeLessThanOrEqual(1);expect(Math.abs(b!.height-h)).toBeLessThanOrEqual(1);
+  if(story==='apply')await expect(panel.locator('input')).toHaveCount(5);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
