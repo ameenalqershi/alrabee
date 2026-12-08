@@ -73,6 +73,13 @@ internal static class StaffIdentityScenarios
         Assert.False(await Replace(owner, grant.Identity.SessionId, target, [StaffPermission.ReadAudit]));
         Assert.False(await Replace(target, member.Identity.SessionId, owner, []));
         Assert.False(await Replace(owner, Guid.NewGuid(), target, []));
+        var auditCount = await read.AuditEvents.CountAsync(a => a.TargetId == target && a.Action == "Staff.PermissionsReplaced");
+        await StaffRevocationRace.VerifyAsync(options, owner, clock.Now,
+            (context, auth, ct) => new EfStaffPermissionManagement(context, clock).ReplaceAsync(owner, auth, target, [], ct),
+            result => Assert.False(result));
+        Assert.Equal(auditCount, await read.AuditEvents.CountAsync(a => a.TargetId == target && a.Action == "Staff.PermissionsReplaced"));
+        Assert.True(await read.StaffPermissions.AnyAsync(p => p.UserId == target && p.Permission == (int)StaffPermission.PublishJob));
+        Assert.NotNull(await Authenticate(member.AccessToken));
         Assert.True(await Replace(owner, grant.Identity.SessionId, target, []));
         Assert.Null(await Authenticate(member.AccessToken));
         clock.Now = clock.Now.AddSeconds(30);
