@@ -24,3 +24,10 @@ runner; inspect QA05_HTTPS in actual hosted logs. This complements the existing
 service/DB sustained test, does not replace it. No authenticated writes, reverse
 proxy, remote WAN, connection reuse, multi-node soak or real-world capacity
 qualification. No UI or product behavior changes.
+
+The initial CI run failed strict TLS validation because the synthetic CA lacked
+an explicit keyUsage extension. The corrected fixture generates a CA with critical
+CA constraints and certificate-signing usage, plus leaf constraints, key usage,
+subject/authority key identifiers and SAN. Strict OpenSSL verification checks
+both hosts and rejects the mismatched hostname before the runtime starts.
+Python retains its default verified TLS context; no validation flags are disabled.
