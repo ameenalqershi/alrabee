@@ -68,6 +68,44 @@ internal static class OperationsScenarios
         Assert.NotNull(first.Next);
         var second=(await service.AuditAsync(staff,session,null,null,first.Next!.OccurredAt,first.Next.Id,1,default))!;
         Assert.NotEqual(first.Items[0].Id,Assert.Single(second.Items).Id);
+        // Keep an uncommitted revocation open; a sensitive read must wait for it,
+        // then deny access without writing an Audit.Read event.
+        var before=await db.AuditEvents.CountAsync(a=>a.ActorUserId==staff&&a.Action=="Audit.Read");
+        await using(var revoker=new AlRabeeDbContext(options))
+        await using(var revocation=await revoker.Database.BeginTransactionAsync())
+        {
+            await revoker.StaffSessions.Where(x=>x.Id==session).ExecuteUpdateAsync(x=>x.SetProperty(s=>s.RevokedAt,now));
+            await using var reader=new AlRabeeDbContext(options);
+            await reader.Database.OpenConnectionAsync();
+            var pid=await reader.Database.SqlQueryRaw<int>("SELECT pg_backend_pid() AS \"Value\"").SingleAsync();
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var pending=new EfOperationsQuery(reader,clock).AuditAsync(staff,session,null,null,null,null,10,timeout.Token);
+            var blocked=false;
+            try
+            {
+                while(!timeout.IsCancellationRequested&&!pending.IsCompleted)
+                {
+                    blocked=await db.Database.SqlQuery<int>($"SELECT cardinality(pg_blocking_pids({pid})) AS \"Value\"").SingleAsync(timeout.Token)>0;
+                    if(blocked)break;
+                    await Task.Delay(25,timeout.Token);
+                }
+                Assert.True(blocked,"Audit read did not serialize with the session revocation.");
+                await revocation.CommitAsync();
+                Assert.Null(await pending);
+            }
+            finally
+            {
+                if(!pending.IsCompleted)
+                {
+                    await revocation.DisposeAsync();
+                    timeout.Cancel();
+                    try{await pending;}catch(OperationCanceledException){}
+                }
+            }
+        }
+        Assert.Equal(before,await db.AuditEvents.CountAsync(a=>a.ActorUserId==staff&&a.Action=="Audit.Read"));
+        Assert.Null(await service.StatusAsync(staff,session,default));
+        Assert.Null(await service.AccountHistoryAsync(staff,session,Guid.NewGuid(),default));
     }
     private sealed class FixedClock(DateTimeOffset now):TimeProvider{public override DateTimeOffset GetUtcNow()=>now;}
 }
