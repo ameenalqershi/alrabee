@@ -9,3 +9,6 @@
 
 
 Final backend qualification and remaining launch gates: [backend-final-qualification.md](backend-final-qualification.md).
+
+### Staff authorization fencing (BE-05/06/11)
+Organization review, staff advertisement management and staff application lifecycle now lock the staff account and current session in the operation transaction before authorization; organization/job mutations recheck expiry after resource locks. PostgreSQL regressions use isolated synthetic sessions with uncommitted revocation, observe the blocked operation using pg_blocking_pids, commit revocation and assert denied reads/mutations and unchanged audit counts. Operations that acquire authorization locks first may complete before logout commits. No API, migration or UI change.

@@ -25,8 +25,12 @@ public sealed class EfStaffJobs(AlRabeeDbContext db, TimeProvider clock) : IStaf
                 (permission.HasValue ? p.Permission == (int)permission.Value : ReadGrants.Contains(p.Permission)), ct);
     }
 
-    private async Task LockStaff(Guid actor, CancellationToken ct) =>
+    private async Task LockStaff(Guid actor, Guid session, CancellationToken ct)
+    {
         _ = await db.StaffAccounts.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffAccounts\" WHERE \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+
+        await db.StaffSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffSessions\" WHERE \"Id\" = {session} AND \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+    }
 
     // The global order matches BE-18: actor -> organization -> staffing request -> job.
     private async Task<(StaffingRequestRecord? Request, string? OrganizationStatus)> LockOrigin(Guid staffingId, CancellationToken ct)
@@ -45,10 +49,11 @@ public sealed class EfStaffJobs(AlRabeeDbContext db, TimeProvider clock) : IStaf
     {
         if (!JobLifecycle.ValidReason(reason)) return new(JobOutcome.Invalid);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockStaff(actor, ct);
+        await LockStaff(actor, session, ct);
         if (!await Authorized(actor, session, StaffPermission.PrepareJob, ct)) return new(JobOutcome.Forbidden);
         var origin = await LockOrigin(staffingId, ct);
         if (origin.Request is null) return new(JobOutcome.NotFound);
+        if (!await Authorized(actor, session, StaffPermission.PrepareJob, ct)) return new(JobOutcome.Forbidden);
         if (origin.Request.Status != "Approved" || origin.OrganizationStatus != "Verified") return new(JobOutcome.Conflict);
         if (await db.Jobs.AnyAsync(j => j.StaffingRequestId == staffingId && j.Status != "Closed" && j.Status != "Rejected", ct))
             return new(JobOutcome.Conflict);
@@ -77,7 +82,7 @@ public sealed class EfStaffJobs(AlRabeeDbContext db, TimeProvider clock) : IStaf
     {
         if (!JobLifecycle.ValidReason(reason) || revision < 0 || revision == long.MaxValue) return new(JobOutcome.Invalid);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockStaff(actor, ct);
+        await LockStaff(actor, session, ct);
         if (!await Authorized(actor, session, permission, ct)) return new(JobOutcome.Forbidden);
         var originId = await db.Jobs.AsNoTracking().Where(x => x.Id == id && x.CreatedByAdminId != null)
             .Select(x => x.StaffingRequestId).SingleOrDefaultAsync(ct);
@@ -88,6 +93,7 @@ public sealed class EfStaffJobs(AlRabeeDbContext db, TimeProvider clock) : IStaf
             .ToListAsync(ct)).SingleOrDefault();
         if (job is null || job.StaffingRequestId != originId || job.OrganizationId != origin.Request.OrganizationId || job.CreatedByAdminId is null)
             return new(JobOutcome.NotFound);
+        if (!await Authorized(actor, session, permission, ct)) return new(JobOutcome.Forbidden);
         if (job.Revision != revision) return new(JobOutcome.Conflict);
         // Closing/rejecting is safe even after cancellation request or suspension.
         if (command is not (JobCommand.Close or JobCommand.Reject) &&
@@ -120,24 +126,35 @@ public sealed class EfStaffJobs(AlRabeeDbContext db, TimeProvider clock) : IStaf
 
     public async Task<IReadOnlyList<JobSnapshot>?> ListAsync(Guid actor, Guid session, Guid? after, CancellationToken ct)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockStaff(actor, session, ct);
         if (!await Authorized(actor, session, null, ct)) return null;
         var q = CentralJobs();
         if (after is { } id) q = q.Where(x => x.Id.CompareTo(id) > 0);
-        return (await q.OrderBy(x => x.Id).Take(50).ToListAsync(ct)).Select(Snapshot).ToArray();
+        var result = (await q.OrderBy(x => x.Id).Take(50).ToListAsync(ct)).Select(Snapshot).ToArray();
+        await tx.CommitAsync(ct);
+        return result;
     }
 
     public async Task<JobSnapshot?> ReadAsync(Guid actor, Guid session, Guid id, CancellationToken ct)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockStaff(actor, session, ct);
         if (!await Authorized(actor, session, null, ct)) return null;
         var job = await CentralJobs().SingleOrDefaultAsync(x => x.Id == id, ct);
+        await tx.CommitAsync(ct);
         return job is null ? null : Snapshot(job);
     }
 
     public async Task<IReadOnlyList<JobHistoryItem>?> HistoryAsync(Guid actor, Guid session, Guid id, CancellationToken ct)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockStaff(actor, session, ct);
         if (!await Authorized(actor, session, null, ct) || !await CentralJobs().AnyAsync(x => x.Id == id, ct)) return null;
-        return await db.Set<JobHistoryRecord>().AsNoTracking().Where(x => x.JobId == id).OrderByDescending(x => x.Revision).Take(100)
+        var result = await db.Set<JobHistoryRecord>().AsNoTracking().Where(x => x.JobId == id).OrderByDescending(x => x.Revision).Take(100)
             .Select(x => new JobHistoryItem(x.Revision, x.ActorUserId, x.Action, x.FromStatus, x.ToStatus, x.Reason, x.OccurredAt)).ToListAsync(ct);
+        await tx.CommitAsync(ct);
+        return result;
     }
 
     private IQueryable<JobRecord> CentralJobs() => db.Jobs.AsNoTracking().Where(x => x.StaffingRequestId != null && x.CreatedByAdminId != null);
