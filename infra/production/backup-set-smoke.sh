@@ -58,6 +58,30 @@ for scenario in altered swapped unsigned link wrong-signer manifest extra; do
   esac
   deny "$root/$scenario" "$root/signer.pub" "$signer" "$setid" 24
 done
+# Even a cryptographically valid signature cannot make malformed metadata acceptable.
+for scenario in duplicate-key wrong-name bad-size bad-time; do
+  cp -a "$root/set" "$root/$scenario"
+  python3 - "$root/$scenario/manifest.json" "$scenario" <<'PYMETA'
+import json, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+data = json.loads(p.read_text())
+case = sys.argv[2]
+if case == "duplicate-key":
+    p.write_text('{"format":"duplicate",' + p.read_text()[1:])
+else:
+    if case == "wrong-name":
+        data["objects"]["../unexpected.gpg"] = data["objects"].pop("storage.gpg")
+    elif case == "bad-size":
+        data["objects"]["database.gpg"]["size"] = True
+    else:
+        data["createdAt"] = "2026-02-31T00:00:00Z"
+    p.write_text(json.dumps(data))
+PYMETA
+  rm "$root/$scenario/manifest.sig"
+  gpg --no-options --homedir "$root/signer" --batch --local-user "$signer!" --output "$root/$scenario/manifest.sig" --detach-sign "$root/$scenario/manifest.json"
+  deny "$root/$scenario" "$root/signer.pub" "$signer" "$setid" 24
+done
 if python3 backup-set.py sign "$root/set" "$root/signer" "$signer" "$setid" 24 >/dev/null 2>&1; then exit 1; fi
 # Mutation of the source after verification does not change the verified copy.
 printf x >> "$root/set/database.gpg"
