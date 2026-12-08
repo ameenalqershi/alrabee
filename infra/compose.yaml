@@ -4,6 +4,7 @@ services:
     image: postgres:17
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-alrabee}
+      POSTGRES_INITDB_ARGS: "--locale=C.UTF-8 --encoding=UTF8"
       POSTGRES_USER: ${POSTGRES_USER:-alrabee_local}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env}
     volumes:

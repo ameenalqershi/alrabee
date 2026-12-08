@@ -36,6 +36,9 @@ public sealed class JobLifecycleTests
         var now = DateTimeOffset.UnixEpoch.AddYears(50);
         Assert.True(JobDetails.Create("مطور", "خبرة في البرمجة", "عدن", "FullTime", now.AddDays(5), now).IsSuccess);
         Assert.True(JobDetails.Create("مطور", "Description", "عدن", "FullTime", null, now).IsSuccess);
+        Assert.True(JobDetails.Create("مطور", "Description", "عدن", "FullTime", null, now, "تقنية", 2).IsSuccess);
+        Assert.True(JobDetails.Create("مطور", "Description", "عدن", "FullTime", null, now, " ", 2).IsFailure);
+        Assert.True(JobDetails.Create("مطور", "Description", "عدن", "FullTime", null, now, "تقنية", 51).IsFailure);
         Assert.True(JobDetails.Create("مطور", "Description", "عدن", "FullTime", now, now).IsFailure);
         Assert.True(JobDetails.Create("مطور", "Description", "عدن", "FullTime", now.AddYears(2), now).IsFailure);
         Assert.True(JobDetails.Create("", "Description", "عدن", "FullTime", null, now).IsFailure);

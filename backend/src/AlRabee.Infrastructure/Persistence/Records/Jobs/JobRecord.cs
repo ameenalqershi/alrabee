@@ -11,6 +11,11 @@ public sealed class JobRecord
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
+    public string SearchText { get; private set; } = string.Empty;
+    public string SearchCity { get; private set; } = string.Empty;
+    public string? Category { get; set; }
+    public string? SearchCategory { get; private set; }
+    public int? MinimumExperienceYears { get; set; }
     public string EmploymentType { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public long Revision { get; set; }

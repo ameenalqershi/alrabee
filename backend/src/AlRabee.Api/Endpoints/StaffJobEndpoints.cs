@@ -9,7 +9,7 @@ namespace AlRabee.Api.Endpoints;
 
 internal static class StaffJobEndpoints
 {
-    public sealed record DetailsInput(string? Title, string? Description, string? City, string? EmploymentType, DateTimeOffset? ExpiresAt);
+    public sealed record DetailsInput(string? Title, string? Description, string? City, string? EmploymentType, DateTimeOffset? ExpiresAt, string? Category = null, int? MinimumExperienceYears = null);
     public sealed record CreateInput(Guid StaffingRequestId, DetailsInput? Details, string? Reason);
     public sealed record EditInput(long Revision, DetailsInput? Details, string? Reason);
     public sealed record DecisionInput(long Revision, string? Command, string? Reason);
@@ -52,7 +52,7 @@ internal static class StaffJobEndpoints
     private static JobDetails? Details(DetailsInput? input, TimeProvider clock)
     {
         if (input is null) return null;
-        var result = JobDetails.Create(input.Title, input.Description, input.City, input.EmploymentType, input.ExpiresAt, clock.GetUtcNow());
+        var result = JobDetails.Create(input.Title, input.Description, input.City, input.EmploymentType, input.ExpiresAt, clock.GetUtcNow(), input.Category, input.MinimumExperienceYears);
         return result.IsSuccess ? result.Value : null;
     }
 

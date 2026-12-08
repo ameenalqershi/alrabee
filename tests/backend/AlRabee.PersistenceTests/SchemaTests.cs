@@ -14,7 +14,7 @@ using AlRabee.Infrastructure.Persistence.Records.Audit;
 
 namespace AlRabee.PersistenceTests;
 
-public sealed class SchemaTests
+public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private static string Connection => Environment.GetEnvironmentVariable("ALRABEE_SCHEMA_TEST_CONNECTION")
         ?? throw new InvalidOperationException("Run the dedicated isolated PostgreSQL CI workflow.");
@@ -29,7 +29,7 @@ public sealed class SchemaTests
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         await VerifyUpgradePreservesLegacyJob(db, migrator);
-        Assert.Equal(12, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(14, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Equal(27, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
@@ -128,6 +128,7 @@ public sealed class SchemaTests
             await CandidateCvScenarios.VerifyAsync(options);
             await OrganizationScenarios.VerifyAsync(options);
             await StaffingLifecycleScenarios.VerifyAsync(options);
+            await PublicJobSearchScenarios.VerifyAsync(options, candidate, other, output);
         }
         finally
         {
@@ -137,7 +138,7 @@ public sealed class SchemaTests
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"Users\"') IS NOT NULL AS \"Value\"").SingleAsync());
         await migrator.MigrateAsync();
-        Assert.Equal(12, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(14, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(0, await db.Users.CountAsync());
         Assert.Equal(0, await db.StaffingRequests.CountAsync());
         await migrator.MigrateAsync(Migration.InitialDatabase);
