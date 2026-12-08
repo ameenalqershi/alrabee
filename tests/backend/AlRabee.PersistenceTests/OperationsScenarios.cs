@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 namespace AlRabee.PersistenceTests;
 internal static class OperationsScenarios
 {
-    public static async Task VerifyAsync(DbContextOptions<AlRabeeDbContext> options,Guid expired,Guid visible,DateTimeOffset now)
+    public static async Task VerifyAsync(DbContextOptions<AlRabeeDbContext> options,Guid expired,Guid visible,DateTimeOffset now,Xunit.Abstractions.ITestOutputHelper output)
     {
         await using var db=new AlRabeeDbContext(options);
         var cfg=Options.Create(new ExpirationOptions{BatchSize=100});var clock=new FixedClock(now);
@@ -68,6 +68,7 @@ internal static class OperationsScenarios
         Assert.NotNull(first.Next);
         var second=(await service.AuditAsync(staff,session,null,null,first.Next!.OccurredAt,first.Next.Id,1,default))!;
         Assert.NotEqual(first.Items[0].Id,Assert.Single(second.Items).Id);
+        await AuditPaginationScenarios.VerifyAsync(options,staff,session,now,output);
         // Keep an uncommitted revocation open; a sensitive read must wait for it,
         // then deny access without writing an Audit.Read event.
         var before=await db.AuditEvents.CountAsync(a=>a.ActorUserId==staff&&a.Action=="Audit.Read");

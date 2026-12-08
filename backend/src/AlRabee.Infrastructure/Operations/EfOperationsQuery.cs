@@ -28,7 +28,9 @@ public sealed class EfOperationsQuery(AlRabeeDbContext db,TimeProvider clock):IO
         var q=db.AuditEvents.AsNoTracking();
         if(target.HasValue)q=q.Where(a=>a.TargetId==target);
         if(action!=null)q=q.Where(a=>a.Action==action);
-        if(before is {} date&&beforeId is {} id)q=q.Where(a=>a.OccurredAt<date||(a.OccurredAt==date&&a.Id.CompareTo(id)<0));
+        // PostgreSQL row comparison turns the full cursor into a composite index bound.
+        if(before is {} date&&beforeId is {} id)
+            q=q.Where(a=>EF.Functions.LessThan(ValueTuple.Create(a.OccurredAt,a.Id),ValueTuple.Create(date,id)));
         var rows=await q.OrderByDescending(a=>a.OccurredAt).ThenByDescending(a=>a.Id).Take(limit+1).Select(a=>new AuditItem(a.Id,a.ActorUserId,a.OrganizationId,a.Action,a.TargetId,a.OccurredAt)).ToListAsync(ct);
         var more=rows.Count>limit;if(more)rows.RemoveAt(rows.Count-1);
         db.AuditEvents.Add(new(){Id=Guid.NewGuid(),ActorUserId=actor,TargetId=null,Action="Audit.Read",OccurredAt=clock.GetUtcNow()});
