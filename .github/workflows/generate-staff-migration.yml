@@ -1,0 +1,31 @@
+name: Generate staff migration
+on:
+  push:
+    branches: ['feature/BE-03']
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Generate provider migration
+        env:
+          ALRABEE_MIGRATION_CONNECTION: Host=localhost;Database=design_only;Username=unused;Password=unused
+        run: |
+          set -eu
+          dotnet tool restore
+          dotnet restore src/AlRabee.Infrastructure/AlRabee.Infrastructure.csproj
+          dotnet ef migrations add StaffIdentity --project src/AlRabee.Infrastructure --startup-project src/AlRabee.Infrastructure --context AlRabeeDbContext --output-dir Persistence/Migrations
+          for f in src/AlRabee.Infrastructure/Persistence/Migrations/*StaffIdentity*.cs src/AlRabee.Infrastructure/Persistence/Migrations/AlRabeeDbContextModelSnapshot.cs; do
+            echo "ALRABEE_GENERATED_START $(basename "$f")"
+            cat "$f"
+            echo "ALRABEE_GENERATED_END"
+          done

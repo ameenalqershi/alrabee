@@ -38,6 +38,10 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
 
     public DbSet<CredentialThrottleRecord> CredentialThrottles => Set<CredentialThrottleRecord>();
 
+    public DbSet<StaffAccountRecord> StaffAccounts => Set<StaffAccountRecord>();
+    public DbSet<StaffPermissionRecord> StaffPermissions => Set<StaffPermissionRecord>();
+    public DbSet<StaffSessionRecord> StaffSessions => Set<StaffSessionRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) => ConfigureModel(modelBuilder);
 
     internal static void ConfigureModel(ModelBuilder modelBuilder)
@@ -50,6 +54,9 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
         modelBuilder.ApplyConfiguration(new RefreshGrantRecordConfiguration());
         modelBuilder.ApplyConfiguration(new PasswordRecoveryRecordConfiguration());
         modelBuilder.ApplyConfiguration(new CredentialThrottleRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new StaffAccountRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new StaffPermissionRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new StaffSessionRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ProfileRecordConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationRecordConfiguration());
         modelBuilder.ApplyConfiguration(new MembershipRecordConfiguration());
