@@ -105,7 +105,7 @@ public sealed class EfPlatformModeration(AlRabeeDbContext db, TimeProvider clock
         await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {user} FOR UPDATE").AsNoTracking().ToListAsync(ct);
         var row = await db.PublicAccounts.SingleOrDefaultAsync(a=>a.UserId==user,ct);
         if (row is null || await db.StaffAccounts.AnyAsync(a=>a.UserId==user,ct)) return new(ModerationOutcome.NotFound);
-        if (row.ModerationRevision != revision || row.Suspended == suspended) return new(ModerationOutcome.Conflict);
+        if (row.Erased || row.ModerationRevision != revision || row.Suspended == suspended) return new(ModerationOutcome.Conflict);
         var now = clock.GetUtcNow();
         row.Suspended = suspended; row.ModerationRevision++;
         // Both suspension and reinstatement revoke every old family; reinstatement requires new login.

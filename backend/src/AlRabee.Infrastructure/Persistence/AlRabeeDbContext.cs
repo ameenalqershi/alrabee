@@ -76,6 +76,7 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
         modelBuilder.ApplyConfiguration(new NotificationPreferenceConfiguration());
         modelBuilder.ApplyConfiguration(new JobReportConfiguration());
         modelBuilder.ApplyConfiguration(new ModerationDecisionConfiguration());
+        modelBuilder.ApplyConfiguration(new ErasureRequestConfiguration());
         modelBuilder.ApplyConfiguration(new AuditEventRecordConfiguration());
         modelBuilder.ApplyConfiguration(new StaffingRequestRecordConfiguration());
         modelBuilder.ApplyConfiguration(new StaffingDecisionRecordConfiguration());

@@ -12,6 +12,7 @@ public static class PersistenceRegistration
         {
             var dataSource = provider.GetRequiredService<RuntimePostgresDataSource>().DataSource
                 ?? throw new InvalidOperationException("Database persistence requires enabled runtime dependencies.");
+            options.EnableSensitiveDataLogging(false).EnableDetailedErrors(false);
             options.UseNpgsql(dataSource, postgres => postgres.MigrationsHistoryTable("__EFMigrationsHistory", "public"));
         });
         return services;

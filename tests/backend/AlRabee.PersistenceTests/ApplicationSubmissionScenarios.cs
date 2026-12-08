@@ -111,6 +111,7 @@ internal static class ApplicationSubmissionScenarios
             await ApplicationLifecycleScenarios.VerifyAsync(options, storage, created.Id, candidate, session, other, otherSession, employer, employerSession, now);
             await NotificationScenarios.VerifyAsync(options, created.Id, candidate, session, other, otherSession, employer, employerSession, now);
             await ModerationScenarios.VerifyAsync(options, visible, hidden, candidate, session, other, otherSession, employer, employerSession, now);
+            await PrivacyScenarios.VerifyAsync(options, storage, directory, created.Id, candidate, session, other, otherSession, document, quarantine, now);
             await db.PublicSessions.Where(s => s.Id == session).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now));
             Assert.Equal(SubmissionOutcome.Forbidden, (await Submit(candidate, session, visible[2], document)).Outcome);
             Assert.Equal(4, await db.Set<ApplicationOutboxRecord>().CountAsync(x => x.ApplicationId == created.Id));

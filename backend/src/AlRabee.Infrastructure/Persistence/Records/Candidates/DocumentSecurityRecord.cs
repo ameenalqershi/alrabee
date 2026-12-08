@@ -6,4 +6,5 @@ public sealed class DocumentSecurityRecord
     public string Digest { get; set; } = "";
     public string Status { get; set; } = "Quarantined";
     public DateTimeOffset? ScannedAt { get; set; }
+    public DateTimeOffset? BytesErasedAt { get; set; }
 }

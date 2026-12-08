@@ -11,6 +11,7 @@ using AlRabee.Application.Applications;
 using AlRabee.Application.Notifications;
 using AlRabee.Application.Metrics;
 using AlRabee.Application.Moderation;
+using AlRabee.Application.Privacy;
 using AlRabee.Domain.Applications;
 using AlRabee.Application.Organizations;
 using AlRabee.Application.Staffing;
@@ -947,6 +948,49 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         sessions.Kind = "Employer";
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/staff/reports")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsJsonAsync("/api/v1/staff/accounts/" + actor + "/moderation", new { revision=0, suspended=true, reason="Synthetic" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Privacy_export_and_ticket_use_authenticated_owner_and_no_store()
+    {
+        var sessions=new Store{AccountExists=true,Confirmed=true,Kind="Candidate"};
+        var privacy=new PrivacyStub();
+        using var host=Enabled(sessions).WithWebHostBuilder(b=>b.ConfigureTestServices(services=>{
+            services.RemoveAll<IPrivacyService>();services.AddSingleton<IPrivacyService>(privacy);
+        }));
+        using var client=host.CreateClient(new WebApplicationFactoryClientOptions{BaseAddress=new Uri("https://localhost")});
+        const string root="/api/v1/privacy";
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(root+"/export")).StatusCode);
+        using var login=await client.PostAsJsonAsync(Root+"/login",new{email="user@example.invalid",password=ExamplePassword});
+        using var identity=JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner=identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",identity.RootElement.GetProperty("accessToken").GetString());
+        using var export=await client.GetAsync(root+"/export");
+        Assert.Equal(HttpStatusCode.OK,export.StatusCode);
+        Assert.True(export.Headers.CacheControl!.NoStore);
+        Assert.Equal("attachment",export.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.Equal(owner,privacy.Actor);
+        var id=Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created,(await client.PostAsJsonAsync(root+"/erasure-requests",new{requestId=id,userId=Guid.NewGuid()})).StatusCode);
+        Assert.Equal(owner,privacy.Actor);
+        Assert.Equal(HttpStatusCode.OK,(await client.PostAsync(root+"/cvs/"+Guid.NewGuid()+"/ticket",null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.PostAsJsonAsync(root+"/cvs/redeem",new{ticket=""})).StatusCode);
+        using var pdf=await client.PostAsJsonAsync(root+"/cvs/redeem",new{ticket="synthetic"});
+        Assert.Equal(HttpStatusCode.OK,pdf.StatusCode);
+        Assert.Equal("application/pdf",pdf.Content.Headers.ContentType!.MediaType);
+        Assert.True(pdf.Headers.CacheControl!.NoStore);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/staff/privacy/erasure-requests")).StatusCode);
+    }
+    private sealed class PrivacyStub:IPrivacyService
+    {
+        public Guid Actor{get;private set;}
+        public Task<DataExport?> ExportAsync(Guid actor,Guid session,CancellationToken ct){Actor=actor;return Task.FromResult<DataExport?>(new("{}"u8.ToArray()));}
+        public Task<PrivacyDecisionResult> RequestAsync(Guid actor,Guid session,Guid id,CancellationToken ct){Actor=actor;return Task.FromResult(new PrivacyDecisionResult("Saved",new(id,"Pending",DateTimeOffset.UnixEpoch,0)));}
+        public Task<PrivacyReceipt?> ReadAsync(Guid actor,Guid session,Guid id,CancellationToken ct)=>Task.FromResult<PrivacyReceipt?>(null);
+        public Task<IReadOnlyList<StaffPrivacyReceipt>?> ListAsync(Guid actor,Guid session,CancellationToken ct)=>Task.FromResult<IReadOnlyList<StaffPrivacyReceipt>?>(null);
+        public Task<PrivacyDecisionResult> DecideAsync(Guid actor,Guid session,Guid id,long revision,bool approve,string? reason,CancellationToken ct)=>Task.FromResult(new PrivacyDecisionResult("Forbidden"));
+        public Task<string?> IssueCvTicketAsync(Guid actor,Guid session,Guid document,CancellationToken ct)=>Task.FromResult<string?>("synthetic");
+        public Task<CvDownload?> RedeemCvTicketAsync(Guid actor,Guid session,string ticket,CancellationToken ct)=>Task.FromResult<CvDownload?>(new("synthetic.pdf","%PDF-1.7 synthetic"u8.ToArray()));
     }
 
     private sealed class PublicModerationStub : IPlatformModeration

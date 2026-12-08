@@ -336,6 +336,9 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DocumentId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("BytesErasedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Digest")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -351,9 +354,13 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
 
                     b.HasKey("DocumentId");
 
+                    b.HasIndex("Status", "BytesErasedAt", "DocumentId");
+
                     b.ToTable("DocumentSecurity", "recruitment", t =>
                         {
                             t.HasCheckConstraint("CK_DocumentSecurity_digest", "\"Digest\" ~ '^[0-9A-F]{64}$'");
+
+                            t.HasCheckConstraint("CK_DocumentSecurity_erased", "\"BytesErasedAt\" IS NULL OR \"Status\" = 'Deleted'");
 
                             t.HasCheckConstraint("CK_DocumentSecurity_scan", "\"Status\" NOT IN ('Clean','Rejected') OR \"ScannedAt\" IS NOT NULL");
 
@@ -505,6 +512,9 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
 
+                    b.Property<bool>("Erased")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -522,6 +532,8 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.ToTable("PublicAccounts", "recruitment", t =>
                         {
                             t.HasCheckConstraint("CK_PublicAccounts_email", "length(btrim(\"Email\")) > 0");
+
+                            t.HasCheckConstraint("CK_PublicAccounts_erasure", "\"Erased\" = FALSE OR \"Suspended\" = TRUE");
 
                             t.HasCheckConstraint("CK_PublicAccounts_kind", "\"Kind\" IN ('Candidate','Employer')");
 
@@ -1198,6 +1210,56 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Privacy.ErasureRequestRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedBy");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.HasIndex("Status", "CreatedAt", "Id");
+
+                    b.ToTable("ErasureRequests", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_Erasure_decision", "(\"Status\" = 'Pending' AND \"DecidedBy\" IS NULL AND \"Reason\" IS NULL AND \"DecidedAt\" IS NULL) OR (\"Status\" <> 'Pending' AND \"DecidedBy\" IS NOT NULL AND length(btrim(\"Reason\")) > 0 AND \"DecidedAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Erasure_revision", "\"Revision\" >= 0");
+
+                            t.HasCheckConstraint("CK_Erasure_status", "\"Status\" IN ('Pending','RestrictedErasure','Rejected')");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingDecisionRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1715,6 +1777,20 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Organizations.OrganizationRecord", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Privacy.ErasureRequestRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.StaffAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.PublicAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
