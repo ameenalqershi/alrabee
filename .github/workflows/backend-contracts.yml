@@ -1,5 +1,6 @@
 name: API contract generation
 on:
+  workflow_dispatch:
   push:
     paths: ['contracts/**', '.github/workflows/backend-contracts.yml']
   pull_request:
