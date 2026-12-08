@@ -12,7 +12,8 @@ using AlRabee.Infrastructure.Persistence;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
-var builder = WebApplication.CreateBuilder(args);
+var provisionStaff = args.Length == 1 && args[0] == "--provision-staff";
+var builder = WebApplication.CreateBuilder(provisionStaff ? [] : args);
 
 builder.Services.AddOptions<ServiceOptions>()
     .BindConfiguration(ServiceOptions.SectionName)
@@ -49,6 +50,12 @@ _ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value;
 _ = app.Services.GetRequiredService<IDataProtectionProvider>();
 AuthenticationDeploymentGuard.Validate(app.Services, app.Environment);
+if (provisionStaff)
+{
+    await StaffProvisionCommand.RunAsync(app.Services);
+    await app.DisposeAsync();
+    return;
+}
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();
@@ -66,6 +73,7 @@ app.MapPasswordRecoveryEndpoints();
 app.MapSessionManagementEndpoints();
 app.MapWebSessionEndpoints();
 app.MapStaffSessionEndpoints();
+app.MapStaffPermissionEndpoints();
 app.Run();
 
 public partial class Program { }

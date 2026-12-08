@@ -11,6 +11,8 @@ public static class CentralAuthorizationRegistration
         services.TryAddScoped<IResourceAccessReader, EfResourceAccessReader>();
         services.TryAddScoped<RecruitmentAuthorizer>();
         services.TryAddScoped<IStaffAuthentication, EfStaffAuthentication>();
+        services.TryAddScoped<IStaffPermissionManagement, EfStaffPermissionManagement>();
+        services.TryAddScoped<StaffProvisioning>();
         return services;
     }
 }
