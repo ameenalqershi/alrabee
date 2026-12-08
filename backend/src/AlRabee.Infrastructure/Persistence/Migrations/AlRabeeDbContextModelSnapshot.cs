@@ -849,6 +849,53 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingEmployerActionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FromStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("StaffingRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("StaffingRequestId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("StaffingEmployerActions", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffingEmployerActions_revision", "\"Revision\" > 0");
+
+                            t.HasCheckConstraint("CK_StaffingEmployerActions_transition", "(\"FromStatus\" = 'NeedsInformation' AND \"ToStatus\" = 'Submitted') OR (\"FromStatus\" IN ('Submitted','UnderReview','NeedsInformation','Approved') AND \"ToStatus\" = 'CancellationRequested')");
+                        });
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingRequestRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -917,6 +964,36 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_StaffingRequests_status", "\"Status\" IN ('Submitted','UnderReview','NeedsInformation','Approved','Rejected','CancellationRequested','Cancelled')");
 
                             t.HasCheckConstraint("CK_StaffingRequests_title", "length(btrim(\"Title\")) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingSubmissionRecord", b =>
+                {
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("StaffingRequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ActorUserId", "OrganizationId", "Key");
+
+                    b.HasIndex("StaffingRequestId", "OrganizationId");
+
+                    b.ToTable("StaffingSubmissions", "recruitment", t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffingSubmissions_fingerprint", "\"Fingerprint\" ~ '^[0-9A-F]{64}$'");
                         });
                 });
 
@@ -1164,6 +1241,21 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingEmployerActionRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingRequestRecord", null)
+                        .WithMany()
+                        .HasForeignKey("StaffingRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingRequestRecord", b =>
                 {
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Organizations.OrganizationRecord", null)
@@ -1175,6 +1267,22 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
                         .WithMany()
                         .HasForeignKey("SubmittedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingSubmissionRecord", b =>
+                {
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Identity.UserRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AlRabee.Infrastructure.Persistence.Records.Staffing.StaffingRequestRecord", null)
+                        .WithMany()
+                        .HasForeignKey("StaffingRequestId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

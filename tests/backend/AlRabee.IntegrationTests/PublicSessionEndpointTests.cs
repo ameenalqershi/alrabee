@@ -7,6 +7,8 @@ using System.Text.Json;
 using AlRabee.Application.Identity;
 using AlRabee.Application.Candidates;
 using AlRabee.Application.Organizations;
+using AlRabee.Application.Staffing;
+using AlRabee.Domain.Staffing;
 using AlRabee.Domain.Organizations;
 using AlRabee.Domain.Candidates;
 using AlRabee.Application.Identity.Sessions;
@@ -721,10 +723,13 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
     {
         var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Employer" };
         var organizations = new OrganizationStub();
+        var staffing = new StaffingStub();
         using var host = Enabled(sessions).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IOrganizations>();
             services.AddSingleton<IOrganizations>(organizations);
+            services.RemoveAll<IStaffingRequests>();
+            services.AddSingleton<IStaffingRequests>(staffing);
         }));
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
         const string web = "/api/v1/web/sessions";
@@ -754,6 +759,18 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         client.DefaultRequestHeaders.Add("Origin", "https://localhost");
         using var allowed = await client.PostAsJsonAsync(endpoint, payload);
         Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+        const string staffingEndpoint = "/api/v1/web/employer/staffing-requests";
+        var submission = new { organizationId = organizations.Id, details = new { title = "Engineer", headcount = 1, city = "Aden",
+            employmentType = "FullTime", requirements = "Synthetic" } };
+        client.DefaultRequestHeaders.Add("Idempotency-Key", "web-staffing-test");
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        using var noStaffingCsrf = await client.PostAsJsonAsync(staffingEndpoint, submission);
+        Assert.Equal(HttpStatusCode.BadRequest, noStaffingCsrf.StatusCode);
+        Assert.Equal(Guid.Empty, staffing.Actor);
+        await Csrf();
+        using var validStaffing = await client.PostAsJsonAsync(staffingEndpoint, submission);
+        Assert.Equal(HttpStatusCode.Created, validStaffing.StatusCode);
+        Assert.Equal(organizations.Owner, staffing.Actor);
         using var bearer = await client.GetAsync("/api/v1/employer/organizations");
         Assert.Equal(HttpStatusCode.Unauthorized, bearer.StatusCode);
     }
@@ -783,6 +800,77 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
             ReviewCalls++;
             return Task.FromResult(new OrganizationResult(OrganizationOutcome.Forbidden));
         }
+    }
+
+    [Fact]
+    public async Task Staffing_http_enforces_actor_scope_command_roles_and_idempotency_header()
+    {
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Employer" };
+        var requests = new StaffingStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IStaffingRequests>();
+            services.AddSingleton<IStaffingRequests>(requests);
+        }));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        const string endpoint = "/api/v1/employer/staffing-requests";
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var body = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = body.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());
+        var org = Guid.NewGuid();
+        var input = new { organizationId = org, details = new { title = "مطور", headcount = 2, city = "عدن", employmentType = "FullTime", requirements = "Synthetic" },
+            status = "Approved", actorId = Guid.NewGuid() };
+        using var missing = await client.PostAsJsonAsync(endpoint, input);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        client.DefaultRequestHeaders.Add("Idempotency-Key", "staffing-test-1");
+        using var created = await client.PostAsJsonAsync(endpoint, input);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(owner, requests.Actor);
+        Assert.Equal(org, requests.Organization);
+        Assert.Equal("staffing-test-1", requests.Key);
+        using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        Assert.Equal("Submitted", json.RootElement.GetProperty("status").GetString());
+        using var approval = await client.PostAsJsonAsync(endpoint + "/" + requests.Id + "/actions", new { revision = 0, command = "Approve", reason = "forged" });
+        Assert.Equal(HttpStatusCode.Forbidden, approval.StatusCode);
+        Assert.Equal(0, requests.Changes);
+        using var staff = await client.PostAsJsonAsync("/api/v1/staff/staffing-requests/" + requests.Id + "/decisions", new { revision = 0, command = "Approve", reason = "forged" });
+        Assert.Equal(HttpStatusCode.Unauthorized, staff.StatusCode);
+        using var foreign = await client.GetAsync(endpoint + "/" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using var cancel = await client.PostAsJsonAsync(endpoint + "/" + requests.Id + "/actions", new { revision = 0, command = "RequestCancellation", reason = "Synthetic" });
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+        Assert.Equal(1, requests.Changes);
+        sessions.Kind = "Candidate";
+        using var candidate = await client.GetAsync(endpoint);
+        Assert.Equal(HttpStatusCode.Forbidden, candidate.StatusCode);
+    }
+
+    private sealed class StaffingStub : IStaffingRequests
+    {
+        public Guid Actor { get; private set; }
+        public Guid Organization { get; private set; }
+        public Guid Id { get; } = Guid.NewGuid();
+        public string? Key { get; private set; }
+        public int Changes { get; private set; }
+        private StaffingSnapshot Snapshot(string status, long revision) =>
+            new(Id, Organization, "مطور", 2, "عدن", "FullTime", "Synthetic", status, revision, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+        public Task<StaffingResult> SubmitAsync(Guid employer, Guid organization, string key, StaffingDetails details, CancellationToken ct)
+        {
+            Actor = employer; Organization = organization; Key = key;
+            return Task.FromResult(new StaffingResult(StaffingOutcome.Saved, Snapshot("Submitted", 0)));
+        }
+        public Task<IReadOnlyList<StaffingSnapshot>?> ListAsync(Guid actor, Guid? staffSession, Guid? organization, Guid? after, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<StaffingSnapshot>?>([]);
+        public Task<StaffingSnapshot?> ReadAsync(Guid actor, Guid? staffSession, Guid id, CancellationToken ct) =>
+            Task.FromResult<StaffingSnapshot?>(id == Id ? Snapshot("Submitted", 0) : null);
+        public Task<StaffingResult> ChangeAsync(Guid actor, Guid? staffSession, Guid id, long revision, StaffingCommand command, string reason, StaffingDetails? clarification, CancellationToken ct)
+        {
+            Actor = actor; Changes++;
+            return Task.FromResult(new StaffingResult(StaffingOutcome.Saved, Snapshot("CancellationRequested", 1)));
+        }
+        public Task<IReadOnlyList<StaffingHistoryItem>?> HistoryAsync(Guid actor, Guid staffSession, Guid id, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<StaffingHistoryItem>?>(null);
     }
 
     private WebApplicationFactory<Program> Enabled(Store store) => factory.WithWebHostBuilder(builder =>

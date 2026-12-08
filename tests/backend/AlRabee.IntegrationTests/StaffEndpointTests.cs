@@ -5,6 +5,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using AlRabee.Application.Authorization;
+using AlRabee.Application.Staffing;
+using AlRabee.Domain.Staffing;
 using AlRabee.Domain.Authorization;
 using AlRabee.Infrastructure.Identity;
 using Microsoft.AspNetCore.Hosting;
@@ -44,6 +46,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             await File.WriteAllBytesAsync(certPath, cert.Export(X509ContentType.Pfx, passphrase));
             var auth = new AuthenticationStub();
             var management = new ManagementStub();
+            var staffing = new StaffingStub();
             using var host = factory.WithWebHostBuilder(builder =>
             {
                 builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -61,6 +64,8 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
                     services.RemoveAll<IStaffPermissionManagement>();
                     services.AddSingleton<IStaffAuthentication>(auth);
                     services.AddSingleton<IStaffPermissionManagement>(management);
+                    services.RemoveAll<IStaffingRequests>();
+                    services.AddSingleton<IStaffingRequests>(staffing);
                 });
             });
             using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
@@ -97,17 +102,29 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             Assert.DoesNotContain(auth.Token, await current.Content.ReadAsStringAsync());
             using var disable = await client.PostAsync(Root + "/accounts/" + target + "/disable", null);
             Assert.Equal(HttpStatusCode.NoContent, disable.StatusCode);
+            var decisionPath = Root + "/staffing-requests/" + staffing.Id + "/decisions";
+            using var noGrant = await client.PostAsJsonAsync(decisionPath, new { revision = 0, command = "Approve", reason = "Synthetic" });
+            Assert.Equal(HttpStatusCode.Forbidden, noGrant.StatusCode);
+            Assert.Equal(0, staffing.Changes);
+            auth.Permissions = [StaffPermission.ManageStaff, StaffPermission.ReviewStaffing];
+            using var employerCommand = await client.PostAsJsonAsync(decisionPath, new { revision = 0, command = "RequestCancellation", reason = "Synthetic" });
+            Assert.Equal(HttpStatusCode.Forbidden, employerCommand.StatusCode);
+            using var allowedDecision = await client.PostAsJsonAsync(decisionPath, new { revision = 0, command = "Approve", reason = "Synthetic", actorId = Guid.NewGuid() });
+            Assert.Equal(HttpStatusCode.OK, allowedDecision.StatusCode);
+            Assert.Equal(auth.User, staffing.Actor);
+            Assert.Equal(auth.Session, staffing.Session);
+            Assert.Equal(1, staffing.Changes);
             using var logout = await client.PostAsync(Root + "/sessions/logout", null);
             Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
             using var revoked = await client.GetAsync(Root + "/sessions/current");
             Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
-            await VerifyBrowser(host, auth, management, target);
+            await VerifyBrowser(host, auth, management, staffing, target);
         }
         finally { Directory.Delete(directory, true); }
     }
 
     private static async Task VerifyBrowser(WebApplicationFactory<Program> host, AuthenticationStub auth,
-        ManagementStub management, Guid target)
+        ManagementStub management, StaffingStub staffing, Guid target)
     {
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
         const string web = Root + "/web";
@@ -153,6 +170,16 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.Equal(auth.User, management.Actor);
         using var disabled = await client.PostAsync(web + "/accounts/" + target + "/disable", null);
         Assert.Equal(HttpStatusCode.NoContent, disabled.StatusCode);
+        var decisionPath = web + "/staffing-requests/" + staffing.Id + "/decisions";
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        using var rejectedDecision = await client.PostAsJsonAsync(decisionPath, new { revision = 1, command = "Approve", reason = "Synthetic" });
+        Assert.Equal(HttpStatusCode.BadRequest, rejectedDecision.StatusCode);
+        Assert.Equal(1, staffing.Changes);
+        await SetCsrf();
+        using var allowedDecision = await client.PostAsJsonAsync(decisionPath, new { revision = 1, command = "Approve", reason = "Synthetic" });
+        Assert.Equal(HttpStatusCode.OK, allowedDecision.StatusCode);
+        Assert.Equal(2, staffing.Changes);
+        Assert.Equal(auth.Session, staffing.Session);
         using var logout = await client.PostAsync(web + "/sessions/logout", null);
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
         using var revoked = await client.GetAsync(web + "/sessions/current");
@@ -185,6 +212,29 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             _active = false;
             return Task.FromResult(true);
         }
+    }
+
+    private sealed class StaffingStub : IStaffingRequests
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+        public Guid Actor { get; private set; }
+        public Guid? Session { get; private set; }
+        public int Changes { get; private set; }
+        public Task<StaffingResult> SubmitAsync(Guid employer, Guid organization, string key, StaffingDetails details, CancellationToken ct) =>
+            Task.FromResult(new StaffingResult(StaffingOutcome.Forbidden));
+        public Task<IReadOnlyList<StaffingSnapshot>?> ListAsync(Guid actor, Guid? staffSession, Guid? organization, Guid? after, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<StaffingSnapshot>?>([]);
+        public Task<StaffingSnapshot?> ReadAsync(Guid actor, Guid? staffSession, Guid id, CancellationToken ct) =>
+            Task.FromResult<StaffingSnapshot?>(null);
+        public Task<StaffingResult> ChangeAsync(Guid actor, Guid? staffSession, Guid id, long revision, StaffingCommand command, string reason, StaffingDetails? clarification, CancellationToken ct)
+        {
+            Actor = actor; Session = staffSession; Changes++;
+            return Task.FromResult(new StaffingResult(StaffingOutcome.Saved,
+                new StaffingSnapshot(id, Guid.NewGuid(), "Synthetic", 1, "Aden", "FullTime", "Synthetic", "Approved", revision + 1,
+                    DateTimeOffset.UtcNow, DateTimeOffset.UtcNow)));
+        }
+        public Task<IReadOnlyList<StaffingHistoryItem>?> HistoryAsync(Guid actor, Guid staffSession, Guid id, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<StaffingHistoryItem>?>([]);
     }
 
     private sealed class ManagementStub : IStaffPermissionManagement
