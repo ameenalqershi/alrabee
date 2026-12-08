@@ -51,6 +51,7 @@ _ = app.Services.GetRequiredService<IOptions<VerificationEmailOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<SessionMaintenanceOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<StaffAuthenticationOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<CvScannerOptions>>().Value;
 _ = app.Services.GetRequiredService<IDataProtectionProvider>();
 AuthenticationDeploymentGuard.Validate(app.Services, app.Environment);
 if (provisionStaff)
@@ -79,6 +80,7 @@ app.MapStaffSessionEndpoints();
 app.MapStaffPermissionEndpoints();
 app.MapStaffWebSessionEndpoints();
 app.MapCandidateProfileEndpoints();
+app.MapCandidateCvEndpoints();
 app.Run();
 
 public partial class Program { }

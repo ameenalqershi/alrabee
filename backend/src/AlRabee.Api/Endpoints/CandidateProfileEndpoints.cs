@@ -42,13 +42,16 @@ internal static class CandidateProfileEndpoints
 
     private static async Task<IResult> Read(HttpContext context, ICandidateProfiles profiles, CancellationToken ct)
     {
-        var profile = await profiles.ReadAsync(Owner(context), ct);
+        var owner = Owner(context);
+        if (!context.Request.IsHttps) return Results.Problem(statusCode: 403);
+        var profile = await profiles.ReadAsync(owner, ct);
         return profile is null ? Results.Problem(statusCode: 403) : Results.Ok(ProfileResponse.From(profile.Version, profile.Profile));
     }
 
     private static async Task<IResult> Update(UpdateProfileRequest request, HttpContext context, ICandidateProfiles profiles, TimeProvider clock, CancellationToken ct)
     {
         var owner = Owner(context);
+        if (!context.Request.IsHttps) return Results.Problem(statusCode: 403);
         var validated = CandidateProfile.Create(request.Headline, request.Summary, request.City, request.Experience,
             request.Education, request.Skills, request.Preferences, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
         if (validated.IsFailure || request.Version < 0 || request.Version == long.MaxValue)
