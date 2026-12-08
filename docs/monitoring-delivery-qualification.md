@@ -6,3 +6,5 @@ The original readiness rule and its two-minute hold are unchanged. The endpoint 
 Reproduce with bash infra/production/alert-delivery-smoke.sh on an isolated Docker runner. Review actual workflow output for QA06_ALERT_FIRING and QA06_ALERT_RESOLVED. Shell syntax and fixture compilation alone do not demonstrate delivery.
 
 Remaining: configure an approved production collector and verify actual application OTel metric mapping, real TLS/authentication, routing to the agreed notification provider, alert acknowledgements and on-call ownership. No production notification sent or external endpoint configured.
+
+For the actual expiration worker pipeline, see [worker-alert-delivery-qualification.md](worker-alert-delivery-qualification.md).
