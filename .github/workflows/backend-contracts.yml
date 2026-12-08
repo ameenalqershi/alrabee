@@ -9,13 +9,38 @@ permissions:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: bash contracts/generate-clients.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build generated TypeScript client
+        working-directory: contracts/generated/typescript
+        run: |
+          npm install --ignore-scripts
+          npm run build
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Compile generated Dart client
+        working-directory: contracts/generated/dart
+        run: |
+          dart pub get
+          mkdir -p bin
+          cat > bin/compile_smoke.dart <<'DART'
+          import 'package:alrabee_api_client/api.dart';
+          void main() {
+            print(ApiClient().runtimeType);
+            print(SystemApi().runtimeType);
+          }
+          DART
+          dart compile kernel bin/compile_smoke.dart -o /tmp/alrabee-client.dill
       - uses: actions/upload-artifact@v4
         with:
           name: alrabee-api-clients-v1
           path: contracts/generated/
           if-no-files-found: error
+
 

@@ -12,5 +12,4 @@ done
 port="$(docker port "$container" 5432/tcp | head -n1 | cut -d: -f2)"
 export ALRABEE_SCHEMA_TEST_CONNECTION="Host=127.0.0.1;Port=$port;Database=alrabee_test;Username=postgres;Password=$password"
 cd backend
-dotnet test ../tests/backend/AlRabee.PersistenceTests/AlRabee.PersistenceTests.csproj -c Release --logger 'trx;LogFileName=persistence.trx' --results-directory ../test-results/schema
-
+dotnet test ../tests/backend/AlRabee.PersistenceTests/AlRabee.PersistenceTests.csproj -c Release --logger 'trx;LogFileName=persistence.trx' --results-directory ../test-results/schema --collect "XPlat Code Coverage"
