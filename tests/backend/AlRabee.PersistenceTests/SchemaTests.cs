@@ -123,6 +123,7 @@ public sealed class SchemaTests
             await RecoveryScenarios.VerifyAsync(options);
             await CredentialThrottleScenarios.VerifyAsync(options);
             await StaffIdentityScenarios.VerifyAsync(options);
+            await CandidateProfileScenarios.VerifyAsync(options);
         }
         finally
         {

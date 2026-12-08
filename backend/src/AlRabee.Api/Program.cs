@@ -78,6 +78,7 @@ app.MapWebSessionEndpoints();
 app.MapStaffSessionEndpoints();
 app.MapStaffPermissionEndpoints();
 app.MapStaffWebSessionEndpoints();
+app.MapCandidateProfileEndpoints();
 app.Run();
 
 public partial class Program { }
