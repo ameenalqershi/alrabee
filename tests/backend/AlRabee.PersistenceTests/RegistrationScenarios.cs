@@ -84,9 +84,11 @@ internal static class RegistrationScenarios
         var confirmation = Confirm(race.Secret);
         var rotation = Resend("race@example.invalid");
         await Task.WhenAll(confirmation, rotation);
-        Assert.NotEqual(confirmation.Result, rotation.Result is not null);
-        if (rotation.Result is not null)
-            Assert.True(await Confirm(rotation.Result.Token.Secret));
+        var wasConfirmed = await confirmation;
+        var rotated = await rotation;
+        Assert.NotEqual(wasConfirmed, rotated is not null);
+        if (rotated is not null)
+            Assert.True(await Confirm(rotated.Token.Secret));
 
         var expiring = (await Register("expiry@example.invalid", "Employer")).DeliveryToken!;
         clock.Now = expiring.ExpiresAt;
