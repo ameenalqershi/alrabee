@@ -64,8 +64,12 @@ public sealed class EfRecruitmentDashboard(AlRabeeDbContext db, TimeProvider clo
             jobCounts.GetValueOrDefault("Published"), jobCounts.GetValueOrDefault("Closed"), jobCounts.GetValueOrDefault("Rejected"), await visible.LongCountAsync(ct));
         var apps = new ApplicationCounts(appCounts.Values.Sum(), appCounts.GetValueOrDefault("Submitted"), appCounts.GetValueOrDefault("Review"),
             appCounts.GetValueOrDefault("Interview"), appCounts.GetValueOrDefault("Accepted"), appCounts.GetValueOrDefault("Rejected"), appCounts.GetValueOrDefault("Withdrawn"));
+        var interviewCounts=await db.Set<AlRabee.Infrastructure.Persistence.Records.Coordination.InterviewRecord>()
+            .Where(i=>applications.Any(a=>a.Id==i.ApplicationId)).GroupBy(i=>i.Status)
+            .Select(g=>new { Status=g.Key,Count=g.LongCount() }).ToDictionaryAsync(g=>g.Status,g=>g.Count,ct);
+        var interviews=new InterviewCounts(interviewCounts.Values.Sum(),interviewCounts.GetValueOrDefault("Invited"),interviewCounts.GetValueOrDefault("Confirmed"),interviewCounts.GetValueOrDefault("Declined"),interviewCounts.GetValueOrDefault("Cancelled"),interviewCounts.GetValueOrDefault("Completed"));
         await tx.CommitAsync(ct);
-        return new(now, staffing, ads, apps);
+        return new(now, staffing, ads, apps, interviews);
     }
 
     private static async Task<StaffingCounts> CountStaffing(IQueryable<StaffingRequestRecord> requests, CancellationToken ct)

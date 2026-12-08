@@ -981,6 +981,25 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.True(pdf.Headers.CacheControl!.NoStore);
         Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/staff/privacy/erasure-requests")).StatusCode);
     }
+    [Fact]
+    public async Task Coordination_endpoints_reject_cross_role_requests()
+    {
+        var sessions=new Store{AccountExists=true,Confirmed=true,Kind="Employer"};
+        using var host=Enabled(sessions);
+        using var client=host.CreateClient(new WebApplicationFactoryClientOptions{BaseAddress=new Uri("https://localhost")});
+        var app=Guid.NewGuid();
+        var candidate="/api/v1/candidate/applications/"+app+"/interviews";
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(candidate)).StatusCode);
+        using var login=await client.PostAsJsonAsync(Root+"/login",new{email="user@example.invalid",password=ExamplePassword});
+        using var identity=JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",identity.RootElement.GetProperty("accessToken").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(candidate)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.PostAsJsonAsync("/api/v1/staff/applications/"+app+"/interviews",new{id=Guid.NewGuid()})).StatusCode);
+        sessions.Kind="Candidate";
+        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync("/api/v1/employer/staffing-requests/"+Guid.NewGuid()+"/messages")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.PostAsJsonAsync(candidate+"/"+Guid.NewGuid()+"/response",new{command="Confirm"})).StatusCode);
+    }
+
     private sealed class PrivacyStub:IPrivacyService
     {
         public Guid Actor{get;private set;}

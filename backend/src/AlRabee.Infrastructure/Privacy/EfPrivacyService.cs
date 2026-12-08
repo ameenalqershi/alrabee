@@ -48,7 +48,10 @@ public sealed class EfPrivacyService(AlRabeeDbContext db, ICandidateDocuments do
         var receipts=await db.Set<ErasureRequestRecord>().Where(r=>r.UserId==actor).Select(r=>new{r.Id,r.Status,r.CreatedAt}).Take(5001).ToListAsync(ct);
         var preference=await db.Set<NotificationPreferenceRecord>().Where(p=>p.UserId==actor).Select(p=>(bool?)p.ApplicationStatusUpdates).SingleOrDefaultAsync(ct);
         if(new[]{files.Count,applications.Count,saved.Count,notifications.Count,reports.Count,staffing.Count,receipts.Count}.Any(n=>n>5000))return null;
-        var result=JsonSerializer.SerializeToUtf8Bytes(new{schemaVersion=1,exportedAt=clock.GetUtcNow(),account,profile,files,applications,saved,notifications,reports,staffing,receipts,applicationStatusUpdates=preference??true});
+        var messages=await db.Set<AlRabee.Infrastructure.Persistence.Records.Coordination.StaffingMessageRecord>().Where(m=>m.ActorId==actor).Select(m=>new{m.Id,m.RequestId,m.Body,m.CreatedAt}).Take(5001).ToListAsync(ct);
+        var interviews=await db.Set<AlRabee.Infrastructure.Persistence.Records.Coordination.InterviewRecord>().Where(i=>db.Applications.Any(a=>a.Id==i.ApplicationId&&a.CandidateId==actor)).Select(i=>new{i.Id,i.ApplicationId,i.StartsAt,i.DurationMinutes,i.TimeZone,i.Mode,i.Instructions,i.Status,i.CreatedAt}).Take(5001).ToListAsync(ct);
+        if(messages.Count>5000||interviews.Count>5000)return null;
+        var result=JsonSerializer.SerializeToUtf8Bytes(new{schemaVersion=1,exportedAt=clock.GetUtcNow(),account,profile,files,applications,saved,notifications,reports,staffing,receipts,messages,interviews,applicationStatusUpdates=preference??true});
         Audit(actor,actor,"Privacy.Exported");await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(result);
     }
     public async Task<PrivacyDecisionResult> RequestAsync(Guid actor,Guid session,Guid id,CancellationToken ct)

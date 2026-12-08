@@ -216,6 +216,11 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             auth.Permissions = [StaffPermission.ReadAudit,StaffPermission.ManageUsers];
             Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(Root+"/operations/accounts/"+Guid.NewGuid()+"/history")).StatusCode);
             Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(Root+"/operations/status")).StatusCode);
+            auth.Permissions = [StaffPermission.ReviewStaffing];
+            Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(Root+"/applications/interview-queue")).StatusCode);
+            auth.Permissions = [StaffPermission.CoordinateInterviews];
+            Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(Root+"/staffing-requests/incoming-messages")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(Root+"/applications/interview-queue?status=invalid")).StatusCode);
             auth.Permissions = grants;
             using var logout = await client.PostAsync(Root + "/sessions/logout", null);
             Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
@@ -377,7 +382,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         public Guid? Organization { get; private set; }
         public Task<EmployerDashboard?> EmployerAsync(Guid actor, Guid session, Guid? organization, CancellationToken ct) => Task.FromResult<EmployerDashboard?>(null);
         public Task<StaffDashboard?> StaffAsync(Guid actor, Guid session, Guid? organization, CancellationToken ct)
-        { Actor = actor; Organization = organization; return Task.FromResult<StaffDashboard?>(new(DateTimeOffset.UnixEpoch, new(0,0,0,0,0,0,0,0), new(0,0,0,0,0,0,0), new(0,0,0,0,0,0,0))); }
+        { Actor = actor; Organization = organization; return Task.FromResult<StaffDashboard?>(new(DateTimeOffset.UnixEpoch, new(0,0,0,0,0,0,0,0), new(0,0,0,0,0,0,0), new(0,0,0,0,0,0,0), new(0,0,0,0,0,0))); }
     }
 
     private sealed class StaffCandidatesStub : IStaffCandidates
