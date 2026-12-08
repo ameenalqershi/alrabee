@@ -202,6 +202,44 @@ internal static class StaffingLifecycleScenarios
         await read.Organizations.Where(x => x.Id == org).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Suspended"));
         Assert.Equal(StaffingOutcome.Forbidden, (await Submit(employer, "request-2", details)).Outcome);
         Assert.NotNull(await service.ReadAsync(employer, null, id, default));
+        // A logout committed while a staffing mutation is waiting must win.
+        var auditCount = await read.AuditEvents.CountAsync(x => x.TargetId == id);
+        await using (var blocker = new AlRabeeDbContext(options))
+        await using (var reader = new AlRabeeDbContext(options))
+        await using (var revocation = await blocker.Database.BeginTransactionAsync())
+        {
+            await blocker.StaffSessions.Where(x => x.Id == session).ExecuteUpdateAsync(x => x.SetProperty(v => v.RevokedAt, clock.Now));
+            await reader.Database.OpenConnectionAsync();
+            var pid = await reader.Database.SqlQueryRaw<int>("SELECT pg_backend_pid() AS \"Value\"").SingleAsync();
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var pending = new EfStaffingRequests(reader, clock).ChangeAsync(staff, session, id, 7, StaffingCommand.BeginReview, "Synthetic reason", null, deadline.Token);
+            try
+            {
+                var blocked = false;
+                while (!pending.IsCompleted && !deadline.IsCancellationRequested)
+                {
+                    blocked = await read.Database.SqlQuery<int>($"SELECT cardinality(pg_blocking_pids({pid})) AS \"Value\"").SingleAsync(deadline.Token) > 0;
+                    if (blocked) break;
+                    await Task.Delay(25, deadline.Token);
+                }
+                Assert.True(blocked, "Staffing mutation did not serialize with session revocation.");
+                await revocation.CommitAsync();
+                Assert.Equal(StaffingOutcome.Forbidden, (await pending).Outcome);
+            }
+            finally
+            {
+                if (!pending.IsCompleted)
+                {
+                    await revocation.DisposeAsync();
+                    deadline.Cancel();
+                    try { await pending; } catch (OperationCanceledException) { }
+                }
+            }
+        }
+        Assert.Equal(auditCount, await read.AuditEvents.CountAsync(x => x.TargetId == id));
+        Assert.Null(await service.ReadAsync(staff, session, id, default));
+        Assert.Null(await service.HistoryAsync(staff, session, id, default));
+        Assert.Null(await service.ListAsync(staff, session, null, null, default));
         await read.StaffPermissions.Where(x => x.UserId == staff).ExecuteDeleteAsync();
         Assert.Null(await service.ListAsync(staff, session, null, null, default));
         Assert.Equal(StaffingOutcome.Forbidden, (await Change(staff, session, 7, StaffingCommand.BeginReview)).Outcome);
