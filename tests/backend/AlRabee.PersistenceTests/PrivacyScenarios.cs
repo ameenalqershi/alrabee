@@ -106,7 +106,33 @@ internal static class PrivacyScenarios
         File.SetLastWriteTimeUtc(Path.Combine(directory,CvStorage.Key(orphan)),now.AddDays(-4).UtcDateTime);
         var young=Guid.NewGuid();await storage.WriteAsync(young,"%PDF-1.7 young"u8.ToArray(),default);
         File.SetLastWriteTimeUtc(Path.Combine(directory,CvStorage.Key(young)),now.UtcDateTime);
-        await new AttachmentRetention(db,storage,Options.Create(new PrivacyRetentionOptions{BatchSize=100}),clock).SweepAsync(default);
+        var additional=Enumerable.Range(0,7).Select(_=>Guid.NewGuid()).ToArray();
+        foreach(var extra in additional)
+        {
+            await storage.WriteAsync(extra,"%PDF-1.7 orphan"u8.ToArray(),default);
+            File.SetLastWriteTimeUtc(Path.Combine(directory,CvStorage.Key(extra)),now.AddDays(-4).UtcDateTime);
+        }
+        var orphans=additional.Append(orphan).ToArray();
+        File.SetLastWriteTimeUtc(Path.Combine(directory,CvStorage.Key(document)),now.AddDays(-400).UtcDateTime);
+        var directoryLookalike=Directory.CreateDirectory(Path.Combine(directory,CvStorage.Key(Guid.NewGuid())));
+        Directory.SetLastWriteTimeUtc(directoryLookalike.FullName,now.AddDays(-4).UtcDateTime);
+        for(var i=0;i<5;i++)File.WriteAllText(Path.Combine(directory,$"synthetic-unrelated-{i}"),"synthetic");
+        using var cursor=new OrphanScanCursor();
+        var policy=Options.Create(new PrivacyRetentionOptions{BatchSize=1,OrphanScanLimit=2});
+        int remaining=orphans.Length;
+        for(var i=0;i<150 && remaining>0;i++)
+        {
+            await new AttachmentRetention(db,storage,policy,clock,cursor).SweepAsync(default);
+            var next=orphans.Count(x=>File.Exists(Path.Combine(directory,CvStorage.Key(x))));
+            Assert.InRange(remaining-next,0,1);
+            remaining=next;
+        }
+        Assert.Equal(0,remaining);
+        Assert.True(Directory.Exists(directoryLookalike.FullName));
+        for(var i=0;i<5;i++)Assert.True(File.Exists(Path.Combine(directory,$"synthetic-unrelated-{i}")));
+        // Finish the bounded tombstone queue independently of the orphan cursor.
+        for(var i=0;i<20&&File.Exists(Path.Combine(directory,CvStorage.Key(quarantine)));i++)
+            await new AttachmentRetention(db,storage,policy,clock,cursor).SweepAsync(default);
         Assert.False(File.Exists(Path.Combine(directory,CvStorage.Key(orphan))));
         Assert.True(File.Exists(Path.Combine(directory,CvStorage.Key(young))));
         Assert.False(File.Exists(Path.Combine(directory,CvStorage.Key(quarantine))));
