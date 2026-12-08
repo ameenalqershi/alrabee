@@ -16,6 +16,9 @@ INSERT INTO recruitment."Jobs" ("Id","OrganizationId","StaffingRequestId","Creat
 SELECT CASE WHEN "Title"='فريدبحثتجريبي' THEN '85b0382f-3c8b-4e76-b2e2-8a56dceebcc3'::uuid ELSE gen_random_uuid() END,
 '85b0382f-3c8b-4e76-b2e2-8a56dceebcc2',"Id",'85b0382f-3c8b-4e76-b2e2-8a56dceebcc1','85b0382f-3c8b-4e76-b2e2-8a56dceebcc1',"Title",'Synthetic public description','عدن','FullTime','Published',0,now()-interval '1 day',now()-interval '1 hour'
 FROM origins;
+-- New WorkMode contract: one explicitly remote eligible ad; the other ads remain legacy null.
+UPDATE recruitment."Jobs" SET "WorkMode"='Remote',"Category"='تقنية',"MinimumExperienceYears"=3
+WHERE "Id"='85b0382f-3c8b-4e76-b2e2-8a56dceebcc3';
 COMMIT;
 VACUUM (ANALYZE) recruitment."Jobs";
 ANALYZE recruitment."StaffingRequests";
