@@ -1,0 +1,5 @@
+# BE-18 — centralized staffing requests
+
+Employer submissions are not job advertisements. The domain recognizes seven states and explicit commands with deny-by-default transitions. Only a member of an eligible organization may submit, clarify or request cancellation. Only authorized MFA staff may begin review, request information, approve, reject or accept cancellation. Approval never writes a Job. Cancellation never implicitly changes a Job; cancellation of a linked active job requires a separate staff job action. The initial policy returns a declined cancellation to UnderReview (fresh review required), not directly to Approved. Terminal Rejected/Cancelled requests are not reopened.
+
+Input limits: 1–1000 openings, bounded title/city/requirements, explicit employment types. The application contract uses a revision per mutation, a submission key scoped to employer, organization and payload, and separate administrative history. Pending and verified organizations may submit, suspended ones may not. Storage, API and end-to-end qualification follow; no production deployment or UI changes.
