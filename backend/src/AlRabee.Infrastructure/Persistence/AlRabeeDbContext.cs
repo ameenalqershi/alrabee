@@ -59,6 +59,7 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
         modelBuilder.ApplyConfiguration(new StaffSessionRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ProfileRecordConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new OrganizationReviewRecordConfiguration());
         modelBuilder.ApplyConfiguration(new MembershipRecordConfiguration());
         modelBuilder.ApplyConfiguration(new JobRecordConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentRecordConfiguration());
