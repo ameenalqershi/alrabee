@@ -122,6 +122,7 @@ public sealed class SchemaTests
             await SessionScenarios.VerifyAsync(options);
             await RecoveryScenarios.VerifyAsync(options);
             await CredentialThrottleScenarios.VerifyAsync(options);
+            await StaffIdentityScenarios.VerifyAsync(options);
         }
         finally
         {

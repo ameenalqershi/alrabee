@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using AlRabee.Domain.Authorization;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -29,7 +30,7 @@ public static class TotpVerifier
         {
             if (step < 0) continue;
             var same = CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(code), Encoding.ASCII.GetBytes(Generate(seed, step)));
-            if (same && (lastStep is null || step > lastStep)) matched = step;
+            if (same && StaffSessionPolicy.IsFresh(lastStep, step)) matched = step;
         }
         return matched;
     }
