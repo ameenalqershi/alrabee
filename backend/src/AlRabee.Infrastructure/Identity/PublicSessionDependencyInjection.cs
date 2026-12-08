@@ -1,4 +1,5 @@
 using AlRabee.Application.Identity.Sessions;
+using AlRabee.Application.Identity.Security;
 using AlRabee.Application.Identity.Recovery;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,6 +18,7 @@ public static class PublicSessionDependencyInjection
         services.AddScoped<PasswordRecoveryService>();
         services.AddScoped<ISessionManagement, EfSessionManagement>();
         services.AddScoped<SessionRetentionService>();
+        services.AddScoped<ICredentialThrottle, PostgresCredentialThrottle>();
         return services;
     }
 }

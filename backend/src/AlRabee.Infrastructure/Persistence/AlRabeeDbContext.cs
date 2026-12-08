@@ -36,6 +36,8 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
 
     public DbSet<PasswordRecoveryRecord> PasswordRecoveries => Set<PasswordRecoveryRecord>();
 
+    public DbSet<CredentialThrottleRecord> CredentialThrottles => Set<CredentialThrottleRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) => ConfigureModel(modelBuilder);
 
     internal static void ConfigureModel(ModelBuilder modelBuilder)
@@ -47,6 +49,7 @@ public sealed class AlRabeeDbContext(DbContextOptions<AlRabeeDbContext> options)
         modelBuilder.ApplyConfiguration(new PublicSessionRecordConfiguration());
         modelBuilder.ApplyConfiguration(new RefreshGrantRecordConfiguration());
         modelBuilder.ApplyConfiguration(new PasswordRecoveryRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new CredentialThrottleRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ProfileRecordConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationRecordConfiguration());
         modelBuilder.ApplyConfiguration(new MembershipRecordConfiguration());

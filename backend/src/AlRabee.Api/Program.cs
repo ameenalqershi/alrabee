@@ -34,6 +34,7 @@ builder.Services.AddPublicRegistration(builder.Configuration);
 builder.Services.AddRegistrationRateLimits();
 builder.Services.AddPublicSessions();
 builder.Services.AddPublicSessionAuthentication();
+builder.Services.AddOptions<DistributedCredentialLimitOptions>().BindConfiguration(DistributedCredentialLimitOptions.SectionName);
 
 var app = builder.Build();
 // Validate synchronously before the test/production server begins accepting requests.
@@ -44,6 +45,7 @@ _ = app.Services.GetRequiredService<IOptions<WebSessionOptions>>().Value;
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();
+app.UseMiddleware<DistributedCredentialLimitMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 
