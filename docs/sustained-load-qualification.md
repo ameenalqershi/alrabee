@@ -7,3 +7,5 @@ Run only on a disposable database:
 The dedicated workflow runs 60 seconds on relevant pull requests and offers 60/900/3600 seconds via workflow_dispatch after merge. The chosen duration must elapse before success; a bounded deadline allows up to 60 additional seconds. See the TRX artifact for QA05_SOAK. No long-run success is implied merely by adding these options.
 
 This is a paced, service/DB regression, not a peak throughput benchmark or a production SLO. The application uses a fixed fixture clock to isolate database/contention behavior; session expiry, login, CV scanning, new applications beyond the initial burst, real HTTP/TLS, multi-node distribution, background-worker throughput, CPU/memory trends and realistic long-running staging traffic are not covered by this phase. No real user data, UI change or production deployment.
+
+Public HTTPS regression: [https-load-qualification.md](https-load-qualification.md).

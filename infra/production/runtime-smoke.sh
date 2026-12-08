@@ -35,15 +35,22 @@ certpw=$(openssl rand -hex 24)
 printf '%s' "$runtime" > "$root/secrets/RuntimeDependencies__PostgresPassword"
 printf '%s' "$certpw" > "$root/secrets/Kestrel__Certificates__Default__Password"
 printf '%s' "$certpw" > "$root/secrets/WebSessions__KeyEncryptionCertificatePassword"
-openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Synthetic QA CA' -keyout "$root/ca.key" -out "$root/ca.pem" >/dev/null 2>&1
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Synthetic QA CA' -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' -addext 'subjectKeyIdentifier=hash' -keyout "$root/ca.key" -out "$root/ca.pem" >/dev/null 2>&1
 issue() {
   local name=$1 san=$2
   openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$name" -keyout "$root/$name.key" -out "$root/$name.csr" >/dev/null 2>&1
-  printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\n' "$san" > "$root/$name.ext"
+  printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\nsubjectAltName=%s\n' "$san" > "$root/$name.ext"
   openssl x509 -req -in "$root/$name.csr" -CA "$root/ca.pem" -CAkey "$root/ca.key" -CAcreateserial -days 1 -extfile "$root/$name.ext" -out "$root/$name.pem" >/dev/null 2>&1
 }
 issue localhost DNS:localhost
 issue postgres DNS:postgres,DNS:localhost
+# Strict X.509 validation is required by newer Python/OpenSSL clients.
+openssl verify -x509_strict -purpose sslserver -verify_hostname localhost -CAfile "$root/ca.pem" "$root/localhost.pem"
+openssl verify -x509_strict -purpose sslserver -verify_hostname postgres -CAfile "$root/ca.pem" "$root/postgres.pem"
+if openssl verify -x509_strict -purpose sslserver -verify_hostname postgres-wrong -CAfile "$root/ca.pem" "$root/postgres.pem" >/dev/null 2>&1; then
+  echo 'Unexpected certificate hostname acceptance' >&2; exit 1
+fi
+
 export QA_CERT_PASSWORD="$certpw"
 openssl pkcs12 -export -inkey "$root/localhost.key" -in "$root/localhost.pem" -certfile "$root/ca.pem" -out "$root/tls/api.pfx" -passout env:QA_CERT_PASSWORD 2>/dev/null
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Synthetic DP' -keyout "$root/dp.key" -out "$root/dp.pem" >/dev/null 2>&1
@@ -112,6 +119,9 @@ wait_status() {
 wait_status /health/ready 200
 test "$(request /api/v1/service)" = 200
 test "$(request /api/v1/jobs)" = 200
+# Bounded real HTTPS public read workload, with synthetic ads in this disposable DB.
+docker exec -i "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 < infra/production/public-load-fixture.sql >/dev/null
+python3 infra/production/public-https-load.py "$ALRABEE_HTTPS_PORT" "$root/ca.pem"
 # Actual TLS, no bypass flags, verify hostname and HSTS.
 curl --cacert "$root/ca.pem" -fsS -D "$root/headers" -o /dev/null "$url/api/v1/service"
 grep -iq '^strict-transport-security: max-age=31536000' "$root/headers"
