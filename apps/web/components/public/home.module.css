@@ -77,3 +77,6 @@
 .error {color:#a52626;margin-top:8px;}
 @media(min-width:1101px){.banner .darkLink{transform:translateY(5px);}}
 @media(max-width:700px){.darkLink{width:100%;}}
+@media(min-width:1101px){
+ .search {grid-template-columns:minmax(0,370fr) minmax(0,320fr) 154px;}
+}

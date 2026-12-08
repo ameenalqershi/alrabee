@@ -26,3 +26,8 @@
 .error{color:#a52626;margin-top:8px!important;}
 @media(max-width:1100px){.main{padding:24px}.content{grid-template-columns:260px minmax(0,1fr);gap:16px}.search{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 120px;}}
 @media(max-width:700px){.page{min-height:100vh}.main{padding:16px}.search,.content,.results{grid-template-columns:1fr}.filters{min-height:0;gap:12px}.filters .apply{margin-top:4px}.heading{font-size:28px}.results{direction:rtl}}
+/* Source input instances 1:95..103: 288x54, 14px Tajawal regular. */
+.filterControl,.field input {font-size:14px;line-height:17px;}
+.filterControl:not([open]) summary {display:flex;align-items:center;min-height:52px;}
+.filterControl[open] label.field {display:flex;align-items:stretch;}
+@media(min-width:1101px){.filters {gap:22px;}}

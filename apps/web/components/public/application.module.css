@@ -16,3 +16,16 @@
 .accent{background:var(--accent);color:var(--ink);}
 .primary{background:var(--ink);color:white;}
 @media(max-width:700px){.identity{min-height:0;padding:16px}.application{margin-top:24px}.upload{grid-template-columns:1fr}.controls{gap:12px}}
+
+/* Preserve original 1:159 vertical rhythm; identity notice and consent are contract-driven. */
+.srOnly {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+@media(min-width:1101px) {
+ .identity {min-height:136px;}
+ .controls {margin-top:28px;gap:0;}
+ .upload {margin-bottom:28px;}
+ .label {display:block;min-height:54px;}
+ .refresh {min-height:28px;display:flex;align-items:center;}
+ .controls > [role=status],.controls > [role=alert] {min-height:28px;}
+ .consent {margin-top:8px;}
+ .send {margin-top:3px;}
+}
