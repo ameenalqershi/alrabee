@@ -131,7 +131,7 @@ public sealed class EfStaffingRequests(AlRabeeDbContext db, TimeProvider clock) 
         if (command == StaffingCommand.Cancel && await db.Jobs.AnyAsync(j => j.StaffingRequestId == id &&
             j.Status != "Closed" && j.Status != "Rejected", ct)) return new(StaffingOutcome.Conflict);
         var now = clock.GetUtcNow();
-        if (now < row.UpdatedAt) now = row.UpdatedAt;
+        if (now <= row.UpdatedAt) now = row.UpdatedAt.AddTicks(10);
         if (clarification is not null) Apply(row, clarification);
         if (staff)
             db.StaffingDecisions.Add(new StaffingDecisionRecord { Id = Guid.NewGuid(), StaffingRequestId = id, AdminUserId = actor,
@@ -152,12 +152,14 @@ public sealed class EfStaffingRequests(AlRabeeDbContext db, TimeProvider clock) 
     {
         if (!await IsStaff(actor, staffSession, ct) || !await db.StaffingRequests.AnyAsync(x => x.Id == id, ct)) return null;
         var staff = db.StaffingDecisions.AsNoTracking().Where(x => x.StaffingRequestId == id)
+            .OrderByDescending(x => x.OccurredAt).ThenByDescending(x => x.Id).Take(100)
             .Select(x => new StaffingHistoryItem(x.AdminUserId, "Staff", x.FromStatus, x.ToStatus, x.Reason, x.OccurredAt));
         var employer = db.Set<StaffingEmployerActionRecord>().AsNoTracking().Where(x => x.StaffingRequestId == id)
+            .OrderByDescending(x => x.OccurredAt).ThenByDescending(x => x.Id).Take(100)
             .Select(x => new StaffingHistoryItem(x.ActorUserId, "Employer", x.FromStatus, x.ToStatus, x.Reason, x.OccurredAt));
         // Each source is bounded before in-memory merge; return most recent 100 events.
-        var left = await staff.OrderByDescending(x => x.OccurredAt).Take(100).ToListAsync(ct);
-        var right = await employer.OrderByDescending(x => x.OccurredAt).Take(100).ToListAsync(ct);
+        var left = await staff.ToListAsync(ct);
+        var right = await employer.ToListAsync(ct);
         return left.Concat(right).OrderByDescending(x => x.OccurredAt).Take(100).ToArray();
     }
 

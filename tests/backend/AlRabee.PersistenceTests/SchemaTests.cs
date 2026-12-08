@@ -126,6 +126,7 @@ public sealed class SchemaTests
             await CandidateProfileScenarios.VerifyAsync(options);
             await CandidateCvScenarios.VerifyAsync(options);
             await OrganizationScenarios.VerifyAsync(options);
+            await StaffingLifecycleScenarios.VerifyAsync(options);
         }
         finally
         {
