@@ -55,10 +55,17 @@ sudo chown -R 1654:1654 "$root"/{secrets,tls,storage,keys}
 sudo chmod 700 "$root"/{secrets,tls,storage,keys}
 docker network create "$ALRABEE_NETWORK" >/dev/null
 docker run -d --name "$pg" --network "$ALRABEE_NETWORK" --network-alias postgres --network-alias postgres-wrong   -e POSTGRES_PASSWORD="$admin" -e POSTGRES_DB="$ALRABEE_DB_NAME"   -e POSTGRES_INITDB_ARGS="--locale=C.UTF-8 --encoding=UTF8" -p 127.0.0.1::5432 postgres:17 >/dev/null
-for ((i=0;i<60;i++)); do
-  if docker exec "$pg" pg_isready -U postgres -d "$ALRABEE_DB_NAME" >/dev/null 2>&1; then break; fi
-  sleep 1
-done
+wait_postgres() {
+  # The official image starts a temporary socket-only server during initdb.
+  # Require the final TCP listener, not that temporary server, before proceeding.
+  for ((i=0;i<60;i++)); do
+    if docker exec "$pg" pg_isready -h 127.0.0.1 -p 5432 -U postgres -d "$ALRABEE_DB_NAME" >/dev/null 2>&1; then return 0; fi
+    sleep 1
+  done
+  echo "PostgreSQL final TCP listener did not become ready" >&2
+  return 1
+}
+wait_postgres
 docker cp "$root/postgres.pem" "$pg:/tmp/server.pem"
 docker cp "$root/postgres.key" "$pg:/tmp/server.key"
 docker exec "$pg" sh -ec 'chown postgres:postgres /tmp/server.pem /tmp/server.key; chmod 600 /tmp/server.key; cp /tmp/server.pem /tmp/server.key "$PGDATA"/; chown postgres:postgres "$PGDATA"/server.pem "$PGDATA"/server.key'
@@ -66,10 +73,7 @@ docker exec "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 -c "
 docker exec "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET ssl_key_file = 'server.key'"
 docker exec "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET ssl = on"
 docker restart "$pg" >/dev/null
-for ((i=0;i<60;i++)); do
-  if docker exec "$pg" pg_isready -U postgres -d "$ALRABEE_DB_NAME" >/dev/null 2>&1; then break; fi
-  sleep 1
-done
+wait_postgres
 port=$(docker port "$pg" 5432/tcp | head -1 | cut -d: -f2)
 # Migration identity is separate from runtime LOGIN. Superuser is synthetic CI only.
 export ALRABEE_MIGRATION_CONNECTION="Host=localhost;Port=$port;Database=$ALRABEE_DB_NAME;Username=postgres;Password=$admin;SSL Mode=VerifyFull;Root Certificate=$root/ca.pem"
@@ -116,7 +120,7 @@ if curl -fsS --max-time 5 "http://localhost:$ALRABEE_HTTPS_PORT/api/v1/service" 
 "${compose[@]}" exec -T api sh -ec 'test "$(id -u)" = 1654; test -w /var/lib/alrabee/storage; test -w /var/lib/alrabee/keys; test ! -w /app; test ! -w /run/alrabee/secrets; test -r /run/alrabee/secrets/RuntimeDependencies__PostgresPassword'
 test "$(docker exec "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -Atc "SELECT EXISTS(SELECT 1 FROM pg_stat_activity a JOIN pg_stat_ssl s USING(pid) WHERE a.usename='alrabee_api' AND s.ssl)")" = t
 # Verify effective LOGIN rights (not just SET ROLE as database owner).
-docker exec -e PGPASSWORD="$runtime" "$pg" psql -h localhost -U alrabee_api -d "$ALRABEE_DB_NAME" -At -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM public."__EFMigrationsHistory"' | grep -qx 23
+docker exec -e PGPASSWORD="$runtime" "$pg" psql -h localhost -U alrabee_api -d "$ALRABEE_DB_NAME" -At -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM public."__EFMigrationsHistory"' | grep -qx 24
 if docker exec -e PGPASSWORD="$runtime" "$pg" psql -h localhost -U alrabee_api -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 -c 'TRUNCATE recruitment."AuditEvents"' >/dev/null 2>&1; then exit 1; fi
 # Same server and CA, wrong DNS name: VerifyFull must fail, process still live.
 ALRABEE_DB_HOST=postgres-wrong "${compose[@]}" up -d --force-recreate

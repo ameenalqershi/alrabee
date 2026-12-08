@@ -6427,24 +6427,38 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "maxLength": 120
-            }
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "maxItems": 10
+            },
+            "style": "form",
+            "explode": true,
+            "description": "Repeat parameter for OR within this category; AND across categories. Single value remains valid."
           },
           {
             "name": "employmentType",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "enum": [
-                "FullTime",
-                "PartTime",
-                "Contract",
-                "Internship",
-                "Temporary"
-              ]
-            }
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "FullTime",
+                  "PartTime",
+                  "Contract",
+                  "Internship",
+                  "Temporary"
+                ]
+              },
+              "maxItems": 10
+            },
+            "style": "form",
+            "explode": true,
+            "description": "Repeat parameter for OR within this category; AND across categories. Single value remains valid."
           },
           {
             "name": "publishedSince",
@@ -6489,9 +6503,16 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "maxLength": 120
-            }
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "maxItems": 10
+            },
+            "style": "form",
+            "explode": true,
+            "description": "Repeat parameter for OR within this category; AND across categories. Single value remains valid."
           },
           {
             "name": "experienceYears",
@@ -6503,6 +6524,26 @@
               "maximum": 50
             },
             "description": "Candidate experience; matches jobs with known minimum experience no higher than this value."
+          },
+          {
+            "name": "workMode",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Repeat for OR (e.g. workMode=Remote&workMode=Hybrid). AND with city and other filters. Null modes never match a mode filter. Empty-city Remote jobs match only when city filter is omitted.",
+            "schema": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "OnSite",
+                  "Remote",
+                  "Hybrid"
+                ]
+              }
+            }
           }
         ],
         "responses": {
@@ -15609,7 +15650,19 @@
             ]
           },
           "remote": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Legacy preference flag; explicit workMode takes precedence (Remote=true only for Remote). Old boolean is not inferred into workMode."
+          },
+          "workMode": {
+            "type": "string",
+            "enum": [
+              "OnSite",
+              "Remote",
+              "Hybrid",
+              null
+            ],
+            "nullable": true,
+            "description": "Null means unclassified; never infer a work mode."
           }
         }
       },
@@ -15942,7 +15995,8 @@
           },
           "city": {
             "type": "string",
-            "maxLength": 120
+            "maxLength": 120,
+            "description": "Independent geographic scope. Empty string only for unrestricted Remote in new writes."
           },
           "employmentType": {
             "type": "string",
@@ -15957,6 +16011,17 @@
           "requirements": {
             "type": "string",
             "maxLength": 16000
+          },
+          "workMode": {
+            "type": "string",
+            "enum": [
+              "OnSite",
+              "Remote",
+              "Hybrid",
+              null
+            ],
+            "nullable": true,
+            "description": "Null means unclassified; never infer a work mode."
           }
         }
       },
@@ -16069,7 +16134,8 @@
           },
           "city": {
             "type": "string",
-            "maxLength": 120
+            "maxLength": 120,
+            "description": "Independent geographic scope. Empty string only for unrestricted Remote in new writes."
           },
           "employmentType": {
             "type": "string",
@@ -16114,6 +16180,17 @@
             "type": "string",
             "maxLength": 4000,
             "nullable": true
+          },
+          "workMode": {
+            "type": "string",
+            "enum": [
+              "OnSite",
+              "Remote",
+              "Hybrid",
+              null
+            ],
+            "nullable": true,
+            "description": "Null means unclassified; never infer a work mode."
           }
         }
       },
@@ -16192,7 +16269,8 @@
           },
           "city": {
             "type": "string",
-            "maxLength": 120
+            "maxLength": 120,
+            "description": "Independent geographic scope. Empty string only for unrestricted Remote in new writes."
           },
           "employmentType": {
             "type": "string",
@@ -16219,6 +16297,17 @@
             "minimum": 0,
             "maximum": 50,
             "nullable": true
+          },
+          "workMode": {
+            "type": "string",
+            "enum": [
+              "OnSite",
+              "Remote",
+              "Hybrid",
+              null
+            ],
+            "nullable": true,
+            "description": "Null means unclassified; never infer a work mode."
           }
         }
       },
@@ -16331,7 +16420,8 @@
           },
           "city": {
             "type": "string",
-            "maxLength": 120
+            "maxLength": 120,
+            "description": "Independent geographic scope. Empty string only for unrestricted Remote in new writes."
           },
           "employmentType": {
             "type": "string",
@@ -16391,6 +16481,17 @@
             "minimum": 0,
             "maximum": 50,
             "nullable": true
+          },
+          "workMode": {
+            "type": "string",
+            "enum": [
+              "OnSite",
+              "Remote",
+              "Hybrid",
+              null
+            ],
+            "nullable": true,
+            "description": "Null means unclassified; never infer a work mode."
           }
         }
       },
@@ -16461,7 +16562,8 @@
             "type": "string"
           },
           "city": {
-            "type": "string"
+            "type": "string",
+            "description": "Independent geographic scope. Empty string only for unrestricted Remote in new writes."
           },
           "employmentType": {
             "type": "string"
@@ -16485,6 +16587,17 @@
             "minimum": 0,
             "maximum": 50,
             "nullable": true
+          },
+          "workMode": {
+            "type": "string",
+            "enum": [
+              "OnSite",
+              "Remote",
+              "Hybrid",
+              null
+            ],
+            "nullable": true,
+            "description": "Null means unclassified; never infer a work mode."
           }
         },
         "required": [
@@ -16495,7 +16608,8 @@
           "publishedAt",
           "expiresAt",
           "category",
-          "minimumExperienceYears"
+          "minimumExperienceYears",
+          "workMode"
         ]
       },
       "PublicJobCursor": {
@@ -16639,6 +16753,15 @@
           },
           "jobLocation": {
             "$ref": "#/components/schemas/PublicJobLocation"
+          },
+          "jobLocationType": {
+            "type": "string",
+            "enum": [
+              "TELECOMMUTE"
+            ]
+          },
+          "applicantLocationRequirements": {
+            "$ref": "#/components/schemas/PublicApplicantArea"
           }
         },
         "required": [
@@ -16647,8 +16770,7 @@
           "title",
           "description",
           "datePosted",
-          "hiringOrganization",
-          "jobLocation"
+          "hiringOrganization"
         ]
       },
       "PublicJobDetailResponse": {
@@ -16662,7 +16784,8 @@
             "type": "string"
           },
           "city": {
-            "type": "string"
+            "type": "string",
+            "description": "Independent geographic scope. Empty string only for unrestricted Remote in new writes."
           },
           "employmentType": {
             "type": "string"
@@ -16695,6 +16818,17 @@
           },
           "structuredData": {
             "$ref": "#/components/schemas/PublicJobPosting"
+          },
+          "workMode": {
+            "type": "string",
+            "enum": [
+              "OnSite",
+              "Remote",
+              "Hybrid",
+              null
+            ],
+            "nullable": true,
+            "description": "Null means unclassified; never infer a work mode."
           }
         },
         "required": [
@@ -16708,7 +16842,8 @@
           "minimumExperienceYears",
           "description",
           "canonicalPath",
-          "structuredData"
+          "structuredData",
+          "workMode"
         ]
       },
       "SavedJobItem": {
@@ -18338,6 +18473,24 @@
           "items",
           "next"
         ]
+      },
+      "PublicApplicantArea": {
+        "type": "object",
+        "required": [
+          "@type",
+          "name"
+        ],
+        "properties": {
+          "@type": {
+            "type": "string",
+            "enum": [
+              "AdministrativeArea"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {

@@ -13,10 +13,16 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+ready=false
+# Do not mistake the socket-only initdb server for the final TCP server.
 for ((i=0; i<60; i++)); do
-  if docker exec "$container" pg_isready -U postgres -d alrabee_test >/dev/null 2>&1; then break; fi
+  if docker exec "$container" pg_isready -h 127.0.0.1 -p 5432 -U postgres -d alrabee_test >/dev/null 2>&1; then ready=true; break; fi
   sleep 1
 done
+if [[ "$ready" != true ]]; then
+  echo "PostgreSQL final TCP listener did not become ready" >&2
+  exit 1
+fi
 port="$(docker port "$container" 5432/tcp | head -n1 | cut -d: -f2)"
 export ALRABEE_SCHEMA_TEST_CONNECTION="Host=127.0.0.1;Port=$port;Database=alrabee_test;Username=postgres;Password=$password"
 if [[ "${1:-}" == "--backup-drill" ]]; then export ALRABEE_SYNTHETIC_BACKUP_DRILL=1; else unset ALRABEE_SYNTHETIC_BACKUP_DRILL; fi
@@ -41,7 +47,7 @@ if [[ "${1:-}" == "--backup-drill" ]]; then
   docker exec "$container" createdb -U postgres alrabee_restore
   docker exec "$container" pg_restore -U postgres -d alrabee_restore --exit-on-error --no-owner --no-privileges /tmp/alrabee-synthetic.dump
   restored="$(docker exec -i "$container" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d alrabee_restore <<'SQL'
-SELECT (SELECT count(*) FROM public."__EFMigrationsHistory") = 23
+SELECT (SELECT count(*) FROM public."__EFMigrationsHistory") = 24
  AND (SELECT count(*) FROM information_schema.tables WHERE table_schema='recruitment' AND table_type='BASE TABLE') = 38
  AND EXISTS (SELECT 1 FROM recruitment."Users" WHERE "Id"='7b16cf14-3b01-4da4-8201-4b00f82d1910' AND "NormalizedEmail"='BACKUP-DRILL@EXAMPLE.INVALID')
  AND EXISTS (SELECT 1 FROM recruitment."AuditEvents" WHERE "Action"='Synthetic.Backup')
@@ -73,5 +79,5 @@ SQL
 )"
   actual="$(docker exec "$container" sha256sum /tmp/restored-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf | cut -d' ' -f1 | tr '[:lower:]' '[:upper:]')"
   test "$expected" = "$actual"
-  echo "Synthetic encrypted database/file backup/restore passed: 23 migrations, 38 tables, marker, audit guard, CV digest."
+  echo "Synthetic encrypted database/file backup/restore passed: 24 migrations, 38 tables, marker, audit guard, CV digest."
 fi

@@ -54,9 +54,14 @@ internal static class CandidateProfileScenarios
         Assert.Equal("Degree", Assert.Single(saved.Profile.Education).Qualification);
         Assert.Equal(new[] { "C#", "SQL" }, saved.Profile.Skills);
         Assert.True(saved.Profile.Preferences.Remote);
+        Assert.Null(saved.Profile.Preferences.WorkMode);
         Assert.Equal(0L, (await profiles.ReadAsync(other, default))!.Version);
         Assert.Equal(ProfileWriteOutcome.Conflict, await Write(owner, 0));
         Assert.Equal(ProfileWriteOutcome.Saved, await Write(owner, 1));
         Assert.Equal(2L, (await profiles.ReadAsync(owner, default))!.Version);
+        var updated=CandidateProfile.Create(null,null,null,null,null,null,new("Engineer","عدن","FullTime",false,"Hybrid"),today).Value;
+        await using(var context=new AlRabeeDbContext(options))
+            Assert.Equal(ProfileWriteOutcome.Saved,await new EfCandidateProfiles(context,clock).SaveAsync(owner,2,updated,default));
+        Assert.Equal("Hybrid",(await profiles.ReadAsync(owner,default))!.Profile.Preferences.WorkMode);
     }
 }

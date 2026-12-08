@@ -16,6 +16,7 @@ public sealed class JobRecord
     public string? Category { get; set; }
     public string? SearchCategory { get; private set; }
     public int? MinimumExperienceYears { get; set; }
+    public string? WorkMode { get; set; }
     public string EmploymentType { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public long Revision { get; set; }
