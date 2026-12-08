@@ -92,6 +92,7 @@ if (provisionStaff)
 }
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseMiddleware<ApiSecurityBoundary>();
 app.UseRateLimiter();
 app.UseMiddleware<DistributedCredentialLimitMiddleware>();
 app.UseAuthentication();

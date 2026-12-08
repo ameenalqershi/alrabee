@@ -17,7 +17,7 @@ internal sealed class ConfiguredDataProtectionProvider : IDataProtectionProvider
         if ((web.Enabled || staffOptions.Value.Enabled) && !environment.IsDevelopment() && !web.HasSharedKeyConfiguration())
             throw new InvalidOperationException("Production web sessions require an encrypted shared Data Protection key ring.");
 
-        if ((!web.Enabled && !staffOptions.Value.Enabled) || !web.HasSharedKeyConfiguration())
+        if (!web.HasSharedKeyConfiguration())
         {
             // Browser sessions are disabled or explicitly in development. No persistent unencrypted keys.
             _provider = new EphemeralDataProtectionProvider();

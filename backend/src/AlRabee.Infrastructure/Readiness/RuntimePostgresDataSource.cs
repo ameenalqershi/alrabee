@@ -24,8 +24,10 @@ public sealed class RuntimePostgresDataSource : IDisposable
             Timeout = 3,
             CommandTimeout = 3,
             IncludeErrorDetail = false,
-            PersistSecurityInfo = false
+            PersistSecurityInfo = false,
+            SslMode = settings.VerifyPostgresTls ? SslMode.VerifyFull : SslMode.Prefer
         };
+        if (!string.IsNullOrEmpty(settings.PostgresRootCertificate)) connection.RootCertificate = settings.PostgresRootCertificate;
         DataSource = NpgsqlDataSource.Create(connection.ConnectionString);
     }
 

@@ -11,6 +11,8 @@ public sealed class RuntimeDependencyOptions
     public string PostgresDatabase { get; init; } = "";
     public string PostgresUsername { get; init; } = "";
     public string PostgresPassword { get; init; } = "";
+    public bool VerifyPostgresTls { get; init; }
+    public string PostgresRootCertificate { get; init; } = "";
     public string StorageRoot { get; init; } = "";
 
     public bool IsValid() => !Enabled ||
@@ -20,5 +22,5 @@ public sealed class RuntimeDependencyOptions
          !string.IsNullOrWhiteSpace(PostgresUsername) &&
          !string.IsNullOrWhiteSpace(PostgresPassword) &&
          !string.IsNullOrWhiteSpace(StorageRoot) &&
-         Path.IsPathFullyQualified(StorageRoot));
+         Path.IsPathFullyQualified(StorageRoot) && (!VerifyPostgresTls || string.IsNullOrEmpty(PostgresRootCertificate) || Path.IsPathFullyQualified(PostgresRootCertificate)));
 }

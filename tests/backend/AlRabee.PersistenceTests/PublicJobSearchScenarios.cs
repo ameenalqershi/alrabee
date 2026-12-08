@@ -143,6 +143,7 @@ internal static class PublicJobSearchScenarios
             Assert.Contains("IX_Jobs_SearchText", plan);
         }
         await db.Database.CloseConnectionAsync();
+        await FinalLoadScenarios.VerifyAsync(options,now,rows[0].Id,rows[3].Id,output);
         await db.Organizations.Where(o => o.Id == org).ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, "Suspended"));
         Assert.Empty((await Search()).Items);
         Assert.Null(await detail.ReadAsync(rows[0].Id, default));
