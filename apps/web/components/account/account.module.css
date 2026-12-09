@@ -1,0 +1,26 @@
+.fields{display:grid;gap:28px;margin-top:38px;}
+.submit{width:100%;margin-top:53px;}
+.notice{font-size:14px;line-height:1.5;color:var(--muted);margin:12px 0;}
+.notice[role=alert]{color:#a52626;}
+.links{display:flex;gap:18px;flex-wrap:wrap;margin-top:20px;font-size:15px;}
+.links a{text-underline-offset:3px;}
+.field{position:relative;min-width:0;}
+.field input{width:100%;}
+.cv{display:flex;gap:8px;align-items:center;min-width:0;}
+.cv input{min-width:0;flex:1;padding:10px;}
+.cv button{white-space:nowrap;}
+.cvStatus{font-size:14px;color:var(--muted);overflow-wrap:anywhere;}
+.progress{width:100%;accent-color:var(--accent);}
+.confirmHeader{height:88px;background:white;display:flex;align-items:center;gap:58px;padding:0 32px;}
+.confirmHeader a{text-decoration:none;}
+.confirmHeader span{font-size:18px;font-weight:700;}
+.confirmMain{width:min(750px,calc(100% - 32px));margin:28px auto 0;}
+.confirmMain h1{font-size:34px;line-height:41px;margin:0;}
+.confirmMain>p{font-size:16px;line-height:19px;margin:13px 0 0;color:var(--muted);}
+.confirmForm{margin-top:33px;background:white;border:1px solid var(--border);border-radius:16px;padding:17px 29px;min-height:300px;}
+.confirmForm h2{font-size:20px;margin:0 0 20px;}
+.confirmForm label{display:block;font-size:14px;margin-bottom:5px;color:var(--muted);}
+.confirmForm input{margin-bottom:20px;}
+.confirmForm button{width:100%;}
+@media(max-width:700px){.fields{gap:20px;margin-top:28px}.submit{margin-top:28px}.cv{flex-wrap:wrap}.cv input{width:100%}.confirmHeader{padding:0 16px;gap:20px}.confirmForm{padding:20px}}
+.fields input[dir=ltr]::placeholder{text-align:right;direction:rtl;}

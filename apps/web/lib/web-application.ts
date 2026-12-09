@@ -8,7 +8,9 @@ export function httpStatus(error:unknown):number|undefined{
 export const currentSession=(signal?:AbortSignal)=>new WebSessionsApi(config()).getCurrentWebSession({signal,cache:'no-store'});
 export async function listCvs(userId:string,signal?:AbortSignal,sessionId?:string){
  const s=await currentSession(signal);if(s.accountKind!=='Candidate'||s.userId!==userId||(sessionId&&s.sessionId!==sessionId))throw new Error('Session changed');
- return new CandidateCvsApi(config()).listWebCandidateCvs({signal,cache:'no-store'});
+ const result=await new CandidateCvsApi(config()).listWebCandidateCvs({signal,cache:'no-store'});
+ const after=await currentSession(signal);if(after.accountKind!=='Candidate'||after.userId!==s.userId||after.sessionId!==s.sessionId)throw new Error('Session changed');
+ return result;
 }
 export async function mutationToken(userId:string,sessionId?:string){
  const s=await currentSession();if(s.accountKind!=='Candidate'||s.userId!==userId||(sessionId&&s.sessionId!==sessionId))throw new Error('Session changed');
