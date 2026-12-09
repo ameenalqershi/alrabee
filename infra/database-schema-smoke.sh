@@ -51,15 +51,15 @@ if [[ "${1:-}" == "--backup-drill" ]]; then
   docker exec "$container" sh -ceu 'mkdir -m 700 /tmp/synthetic-storage /tmp/restored-storage; printf "%s" "%PDF-1.7 synthetic backup marker" > /tmp/synthetic-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf'
   docker exec "$container" tar -cf - -C /tmp/synthetic-storage . |
     bash ../infra/production/seal-backup.sh "$backup_root/public.gpg" "$fingerprint" "$backup_root/set/storage.gpg"
-  python3 ../infra/production/backup-set.py sign "$backup_root/set" "$backup_root/signer" "$signer" "$setid" 24
-  verified=$(python3 ../infra/production/backup-set.py verify "$backup_root/set" "$backup_root/signer.pub" "$signer" "$setid" 24 "$backup_root/staging")
+  python3 ../infra/production/backup-set.py sign "$backup_root/set" "$backup_root/signer" "$signer" "$setid" 25
+  verified=$(python3 ../infra/production/backup-set.py verify "$backup_root/set" "$backup_root/signer.pub" "$signer" "$setid" 25 "$backup_root/staging")
   bash ../infra/production/open-backup.sh "$backup_root/recovery" "$verified/database.gpg" "$backup_root/database.dump"
   docker cp "$backup_root/database.dump" "$container:/tmp/alrabee-synthetic.dump"
   rm -f -- "$backup_root/database.dump"
   docker exec "$container" createdb -U postgres alrabee_restore
   docker exec "$container" pg_restore -U postgres -d alrabee_restore --exit-on-error --no-owner --no-privileges /tmp/alrabee-synthetic.dump
   restored="$(docker exec -i "$container" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d alrabee_restore <<'SQL'
-SELECT (SELECT count(*) FROM public."__EFMigrationsHistory") = 24
+SELECT (SELECT count(*) FROM public."__EFMigrationsHistory") = 25
  AND (SELECT count(*) FROM information_schema.tables WHERE table_schema='recruitment' AND table_type='BASE TABLE') = 38
  AND EXISTS (SELECT 1 FROM recruitment."Users" WHERE "Id"='7b16cf14-3b01-4da4-8201-4b00f82d1910' AND "NormalizedEmail"='BACKUP-DRILL@EXAMPLE.INVALID')
  AND EXISTS (SELECT 1 FROM recruitment."AuditEvents" WHERE "Action"='Synthetic.Backup')
@@ -89,5 +89,5 @@ SQL
   actual="$(docker exec "$container" sha256sum /tmp/restored-storage/cv-4fb4166b98d543c1978727c1aed5d779.pdf | cut -d' ' -f1 | tr '[:lower:]' '[:upper:]')"
   test "$expected" = "$actual"
   echo "QA06_SIGNED_RESTORE passed: pinned manifest verified before decryption and restore."
-  echo "Synthetic encrypted database/file backup/restore passed: 24 migrations, 38 tables, marker, audit guard, CV digest."
+  echo "Synthetic encrypted database/file backup/restore passed: 25 migrations, 38 tables, marker, audit guard, CV digest."
 fi

@@ -118,13 +118,12 @@ public sealed class RegistrationUseCaseTests
         public string? Digest { get; private set; }
         public TimeSpan Interval { get; private set; }
 
-        public Task<bool> TryCreateAsync(RegistrationDetails details, string passwordHash, string digest,
-            DateTimeOffset issuedAt, DateTimeOffset expiresAt, CancellationToken cancellationToken = default)
+        public Task<bool> TryCreateAsync(RegistrationDetails details, string passwordHash, IssuedVerificationToken token, CancellationToken cancellationToken = default)
         {
             Calls++;
             Email = details.NormalizedEmail;
             Hash = passwordHash;
-            Digest = digest;
+            Digest = token.Digest;
             return Task.FromResult(Created);
         }
 
@@ -136,13 +135,12 @@ public sealed class RegistrationUseCaseTests
             return Task.FromResult(Confirmed);
         }
 
-        public Task<string?> TryRotateAsync(string normalizedEmail, string digest, DateTimeOffset issuedAt,
-            DateTimeOffset expiresAt, DateTimeOffset issuedBeforeOrAt, CancellationToken cancellationToken = default)
+        public Task<string?> TryRotateAsync(string normalizedEmail, IssuedVerificationToken token, DateTimeOffset issuedBeforeOrAt, CancellationToken cancellationToken = default)
         {
             Calls++;
             Email = normalizedEmail;
-            Digest = digest;
-            Interval = issuedAt - issuedBeforeOrAt;
+            Digest = token.Digest;
+            Interval = token.IssuedAt - issuedBeforeOrAt;
             return Task.FromResult(Recipient);
         }
     }

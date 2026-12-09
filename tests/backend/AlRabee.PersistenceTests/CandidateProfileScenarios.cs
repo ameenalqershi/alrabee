@@ -19,9 +19,9 @@ internal static class CandidateProfileScenarios
         {
             await using var db = new AlRabeeDbContext(options);
             const string password = "synthetic candidate passphrase";
-            var outcome = await new RegistrationService(new EfRegistrationStore(db), credentials, tokens)
+            var outcome = await new RegistrationService(new EfRegistrationStore(db, IdentityMailTestKeys.Provider, clock), credentials, tokens)
                 .RegisterAsync(email, "Synthetic", kind, password);
-            Assert.True(await new ConfirmEmailService(new EfRegistrationStore(db), tokens, credentials, clock)
+            Assert.True(await new ConfirmEmailService(new EfRegistrationStore(db, IdentityMailTestKeys.Provider, clock), tokens, credentials, clock)
                 .ConfirmAsync(outcome.Value.DeliveryToken!.Secret, password));
             return await db.Users.Where(x => x.NormalizedEmail == email.ToUpperInvariant()).Select(x => x.Id).SingleAsync();
         }

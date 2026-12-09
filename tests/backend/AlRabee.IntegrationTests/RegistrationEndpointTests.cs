@@ -27,7 +27,7 @@ public sealed class RegistrationEndpointTests(ApiFactory factory) : IClassFixtur
     }
 
     [Fact]
-    public async Task New_duplicate_and_failed_delivery_have_same_public_response()
+    public async Task New_duplicate_and_queued_delivery_have_same_public_response()
     {
         var store = new Store { Created = true };
         var sender = new Sender();
@@ -37,23 +37,22 @@ public sealed class RegistrationEndpointTests(ApiFactory factory) : IClassFixtur
         using var first = await client.PostAsJsonAsync("/api/v1/accounts/register", payload);
         Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
         var body = await first.Content.ReadAsStringAsync();
-        Assert.Equal(1, sender.Calls);
-        Assert.Equal(payload.email, sender.Email);
-        Assert.NotNull(sender.Token);
-        Assert.DoesNotContain(sender.Token!.Secret, body);
-        Assert.DoesNotContain(sender.Token.Digest, body);
+        Assert.Equal(0, sender.Calls);
+        Assert.NotNull(store.QueuedToken);
+        Assert.DoesNotContain(store.QueuedToken!.Secret, body);
+        Assert.DoesNotContain(store.QueuedToken.Digest, body);
         Assert.DoesNotContain(payload.password, body);
         store.Created = false;
         using var duplicate = await client.PostAsJsonAsync("/api/v1/accounts/register", payload);
         Assert.Equal(HttpStatusCode.Accepted, duplicate.StatusCode);
         Assert.Equal(body, await duplicate.Content.ReadAsStringAsync());
-        Assert.Equal(1, sender.Calls);
+        Assert.Equal(0, sender.Calls);
         store.Created = true;
         sender.Succeeded = false;
         using var failed = await client.PostAsJsonAsync("/api/v1/accounts/register", payload);
         Assert.Equal(HttpStatusCode.Accepted, failed.StatusCode);
         Assert.Equal(body, await failed.Content.ReadAsStringAsync());
-        Assert.Equal(2, sender.Calls);
+        Assert.Equal(0, sender.Calls);
     }
 
     [Fact]
@@ -89,9 +88,9 @@ public sealed class RegistrationEndpointTests(ApiFactory factory) : IClassFixtur
         using var eligible = await client.PostAsJsonAsync("/api/v1/accounts/resend-verification", new { email = "stored@example.invalid" });
         Assert.Equal(HttpStatusCode.Accepted, eligible.StatusCode);
         Assert.Equal(body, await eligible.Content.ReadAsStringAsync());
-        Assert.Equal("Stored@example.invalid", sender.Email);
-        Assert.Equal(1, sender.Calls);
-        Assert.DoesNotContain(sender.Token!.Secret, body);
+        Assert.Equal("Stored@example.invalid", store.QueuedAddress);
+        Assert.Equal(0, sender.Calls);
+        Assert.DoesNotContain(store.QueuedToken!.Secret, body);
     }
 
     [Fact]
@@ -181,11 +180,13 @@ public sealed class RegistrationEndpointTests(ApiFactory factory) : IClassFixtur
         public string? Recipient { get; set; }
         public string? Digest { get; private set; }
         public int Writes { get; private set; }
+        public IssuedVerificationToken? QueuedToken { get; private set; }
+        public string? QueuedAddress { get; private set; }
 
-        public Task<bool> TryCreateAsync(RegistrationDetails details, string passwordHash, string digest,
-            DateTimeOffset issuedAt, DateTimeOffset expiresAt, CancellationToken cancellationToken = default)
+        public Task<bool> TryCreateAsync(RegistrationDetails details, string passwordHash, IssuedVerificationToken token, CancellationToken cancellationToken = default)
         {
             Writes++;
+            if (Created) { QueuedToken = token; QueuedAddress = details.Email; }
             return Task.FromResult(Created);
         }
 
@@ -195,8 +196,10 @@ public sealed class RegistrationEndpointTests(ApiFactory factory) : IClassFixtur
             return Task.FromResult(Confirmed);
         }
 
-        public Task<string?> TryRotateAsync(string normalizedEmail, string digest, DateTimeOffset issuedAt,
-            DateTimeOffset expiresAt, DateTimeOffset issuedBeforeOrAt, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Recipient);
+        public Task<string?> TryRotateAsync(string normalizedEmail, IssuedVerificationToken token, DateTimeOffset issuedBeforeOrAt, CancellationToken cancellationToken = default)
+        {
+            if (Recipient is not null) { QueuedToken = token; QueuedAddress = Recipient; }
+            return Task.FromResult(Recipient);
+        }
     }
 }

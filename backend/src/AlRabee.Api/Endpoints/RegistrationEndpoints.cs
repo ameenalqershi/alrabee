@@ -37,12 +37,7 @@ internal static class RegistrationEndpoints
         if (result.IsFailure)
             return Results.Problem(statusCode: 400, title: result.Error.Message,
                 extensions: new Dictionary<string, object?> { ["code"] = result.Error.Code });
-        if (result.Value.DeliveryToken is { } token)
-        {
-            var sender = context.RequestServices.GetRequiredService<IVerificationEmailSender>();
-            await sender.TrySendAsync(request.Email!.Trim(' '), token, cancellationToken);
-        }
-        // Same public acknowledgement for duplicate, newly created, or SMTP delivery failure.
+        // The token and encrypted delivery are committed together; no SMTP on the request path.
         return Results.Json(Acknowledgement, statusCode: 202);
     }
 
@@ -65,10 +60,7 @@ internal static class RegistrationEndpoints
             return Unavailable();
         if (await AccountCredentialLimit.CheckAsync(context, "verification", request.Email, cancellationToken) is { } limited) return limited;
         var service = context.RequestServices.GetRequiredService<ResendVerificationService>();
-        var delivery = await service.ResendAsync(request.Email, cancellationToken);
-        if (delivery is not null)
-            await context.RequestServices.GetRequiredService<IVerificationEmailSender>()
-                .TrySendAsync(delivery.Email, delivery.Token, cancellationToken);
+        await service.ResendAsync(request.Email, cancellationToken);
         return Results.Json(Acknowledgement, statusCode: 202);
     }
 

@@ -11,11 +11,11 @@ internal sealed class ConfiguredDataProtectionProvider : IDataProtectionProvider
     private readonly IDataProtectionProvider _provider;
     private readonly X509Certificate2? _certificate;
 
-    public ConfiguredDataProtectionProvider(IOptions<WebSessionOptions> options, IOptions<StaffAuthenticationOptions> staffOptions, IHostEnvironment environment)
+    public ConfiguredDataProtectionProvider(IOptions<WebSessionOptions> options, IOptions<StaffAuthenticationOptions> staffOptions, IOptions<AlRabee.Infrastructure.Identity.VerificationEmailOptions> mailOptions, IHostEnvironment environment)
     {
         var web = options.Value;
-        if ((web.Enabled || staffOptions.Value.Enabled) && !environment.IsDevelopment() && !web.HasSharedKeyConfiguration())
-            throw new InvalidOperationException("Production web sessions require an encrypted shared Data Protection key ring.");
+        if ((web.Enabled || staffOptions.Value.Enabled || mailOptions.Value.Enabled) && !environment.IsDevelopment() && !web.HasSharedKeyConfiguration())
+            throw new InvalidOperationException("Production web sessions, staff identities and identity mail require an encrypted shared Data Protection key ring.");
 
         if (!web.HasSharedKeyConfiguration())
         {

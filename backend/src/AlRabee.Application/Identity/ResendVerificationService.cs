@@ -12,8 +12,7 @@ public sealed class ResendVerificationService(IRegistrationStore store, IEmailVe
             return null;
 
         var token = tokens.Issue();
-        var recipient = await store.TryRotateAsync(address.ToUpperInvariant(), token.Digest,
-            token.IssuedAt, token.ExpiresAt, token.IssuedAt.Subtract(MinimumInterval), cancellationToken);
+        var recipient = await store.TryRotateAsync(address.ToUpperInvariant(), token, token.IssuedAt.Subtract(MinimumInterval), cancellationToken);
         return recipient is null ? null : new VerificationDelivery(recipient, token);
     }
 }

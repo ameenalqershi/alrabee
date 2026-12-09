@@ -20,10 +20,10 @@ internal static class RecoveryScenarios
         const string original = "synthetic original credential";
         const string next = "synthetic replacement credential";
         await using var setup = new AlRabeeDbContext(options);
-        var registration = await new RegistrationService(new EfRegistrationStore(setup), passwords, emailTokens)
+        var registration = await new RegistrationService(new EfRegistrationStore(setup, IdentityMailTestKeys.Provider, clock), passwords, emailTokens)
             .RegisterAsync(email, "Recovery test", "Candidate", original);
         var verification = registration.Value.DeliveryToken!;
-        Assert.True(await new ConfirmEmailService(new EfRegistrationStore(setup), emailTokens, passwords, clock)
+        Assert.True(await new ConfirmEmailService(new EfRegistrationStore(setup, IdentityMailTestKeys.Provider, clock), emailTokens, passwords, clock)
             .ConfirmAsync(verification.Secret, original));
 
         async Task<SessionGrant?> Login(string password)
@@ -36,31 +36,29 @@ internal static class RecoveryScenarios
         async Task<bool> Complete(string? secret)
         {
             await using var db = new AlRabeeDbContext(options);
-            return await new PasswordRecoveryService(new EfPasswordRecoveryStore(db), emailTokens, passwords, new Sender(), clock)
+            return await new PasswordRecoveryService(new EfPasswordRecoveryStore(db, IdentityMailTestKeys.Provider, clock), emailTokens, passwords, clock)
                 .CompleteAsync(secret, next);
         }
 
-        async Task<Sender> Request(string address)
+        async Task<VerificationDelivery?> Request(string address)
         {
             await using var db = new AlRabeeDbContext(options);
-            var sender = new Sender();
-            await new PasswordRecoveryService(new EfPasswordRecoveryStore(db), emailTokens, passwords, sender, clock).RequestAsync(address);
-            return sender;
+            return await new PasswordRecoveryService(new EfPasswordRecoveryStore(db, IdentityMailTestKeys.Provider, clock), emailTokens, passwords, clock).RequestAsync(address);
         }
 
         var left = (await Login(original))!;
         var right = (await Login(original))!;
         var unknown = await Request("not-registered@example.invalid");
-        Assert.Null(unknown.Token);
-        Assert.Null((await Request("invalid")).Token);
+        Assert.Null(unknown);
+        Assert.Null(await Request("invalid"));
         Assert.False(await Complete(verification.Secret));
 
-        var issued = (await Request(email.ToUpperInvariant())).Token!;
-        Assert.Null((await Request(email)).Token);
+        var issued = (await Request(email.ToUpperInvariant()))!.Token;
+        Assert.Null((await Request(email))?.Token);
         Assert.False(await Complete(issued.Digest));
         clock.Now = issued.IssuedAt.AddMinutes(2);
         var rotated = await Task.WhenAll(Request(email), Request(email));
-        var replacement = Assert.Single(rotated, x => x.Token is not null).Token!;
+        var replacement = Assert.Single(rotated, x => x is not null)!.Token;
         Assert.False(await Complete(issued.Secret));
         var reset = await Task.WhenAll(Complete(replacement.Secret), Complete(replacement.Secret));
         Assert.Single(reset, x => x);
@@ -85,7 +83,7 @@ internal static class RecoveryScenarios
         Assert.Equal(2, await management.RevokeAllAsync(fresh.Identity.UserId, clock.Now, default));
         Assert.Empty(await management.ListAsync(fresh.Identity.UserId, clock.Now, default));
         clock.Now = clock.Now.AddMinutes(2);
-        var expiring = (await Request(email)).Token!;
+        var expiring = (await Request(email))!.Token;
         clock.Now = expiring.ExpiresAt;
         Assert.False(await Complete(expiring.Secret));
 
@@ -97,16 +95,6 @@ internal static class RecoveryScenarios
         Assert.False(await read.PublicSessions.AnyAsync(s => s.Id == left.Identity.SessionId));
         Assert.False(await read.RefreshGrants.AnyAsync(g => g.SessionId == left.Identity.SessionId));
         Assert.False(await read.PasswordRecoveries.AnyAsync(r => r.UserId == fresh.Identity.UserId));
-    }
-
-    private sealed class Sender : IPasswordRecoverySender
-    {
-        public IssuedVerificationToken? Token { get; private set; }
-        public Task<bool> TrySendRecoveryAsync(string email, IssuedVerificationToken token, CancellationToken cancellationToken)
-        {
-            Token = token;
-            return Task.FromResult(true);
-        }
     }
 
     private sealed class MutableClock : TimeProvider

@@ -47,14 +47,14 @@ internal static class SessionScenarios
 
         await using var setup = new AlRabeeDbContext(options);
         var verificationTokens = new EmailVerificationTokens(clock);
-        var registration = await new RegistrationService(new EfRegistrationStore(setup), credentials, verificationTokens)
+        var registration = await new RegistrationService(new EfRegistrationStore(setup, IdentityMailTestKeys.Provider, clock), credentials, verificationTokens)
             .RegisterAsync(address, "Synthetic", "Employer", provisional);
         Assert.True(registration.IsSuccess);
         Assert.Null(await Login(address, provisional));
         Assert.Null(await Login("unknown@example.invalid", password));
         Assert.Null(await Login("invalid", password));
         Assert.Null(await Login(address, "short"));
-        Assert.True(await new ConfirmEmailService(new EfRegistrationStore(setup), verificationTokens, credentials, clock)
+        Assert.True(await new ConfirmEmailService(new EfRegistrationStore(setup, IdentityMailTestKeys.Provider, clock), verificationTokens, credentials, clock)
             .ConfirmAsync(registration.Value.DeliveryToken!.Secret, password));
         Assert.Null(await Login(address, provisional));
 

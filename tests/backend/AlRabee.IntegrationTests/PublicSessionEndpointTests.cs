@@ -288,8 +288,9 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         using var eligible = await client.PostAsJsonAsync(Root + "/recovery/request", new { email = "stored@example.invalid" });
         Assert.Equal(HttpStatusCode.Accepted, eligible.StatusCode);
         Assert.Equal(await unknown.Content.ReadAsStringAsync(), await eligible.Content.ReadAsStringAsync());
-        Assert.NotNull(sender.Token);
-        var token = sender.Token!;
+        Assert.Null(sender.Token);
+        Assert.NotNull(recovery.QueuedToken);
+        var token = recovery.QueuedToken!;
         Assert.DoesNotContain(token.Secret, await eligible.Content.ReadAsStringAsync());
         using var malformed = await client.PostAsJsonAsync(Root + "/recovery/complete", new { token = "invalid", password = ExamplePassword });
         Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
@@ -431,8 +432,12 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         public bool Completed { get; set; }
         public string? Digest { get; private set; }
         public string? Hash { get; private set; }
-        public Task<string?> IssueAsync(string normalizedEmail, IssuedVerificationToken token, CancellationToken cancellationToken) =>
-            Task.FromResult(Recipient);
+        public IssuedVerificationToken? QueuedToken { get; private set; }
+        public Task<string?> IssueAsync(string normalizedEmail, IssuedVerificationToken token, CancellationToken cancellationToken)
+        {
+            if (Recipient is not null) QueuedToken = token;
+            return Task.FromResult(Recipient);
+        }
         public Task<bool> CompleteAsync(string digest, string finalHash, DateTimeOffset now, CancellationToken cancellationToken)
         {
             Digest = digest;

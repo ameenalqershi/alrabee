@@ -19,6 +19,8 @@ public static class RegistrationDependencyInjection
         services.AddScoped<ConfirmEmailService>();
         services.AddScoped<ResendVerificationService>();
         services.AddScoped<IVerificationEmailSender, SmtpVerificationEmailSender>();
+        services.AddScoped<IdentityMailDispatcher>();
+        services.AddHostedService<IdentityMailWorker>();
         return services;
     }
 }
