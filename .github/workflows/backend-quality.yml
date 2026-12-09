@@ -2,6 +2,7 @@ name: Backend quality gates
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['backend/**', 'tests/backend/**', 'infra/**', 'contracts/**', '.github/workflows/backend-quality.yml']
   pull_request:
     paths: ['backend/**', 'tests/backend/**', 'infra/**', 'contracts/**', '.github/workflows/backend-quality.yml']
@@ -18,11 +19,17 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Verify backend workflow trigger policy
+        run: python3 -m unittest discover -s infra/quality -p test_workflow_triggers.py -v
       - name: Audit direct and transitive packages
         working-directory: backend
         run: |
           dotnet restore AlRabee.sln -p:NuGetAudit=true -p:NuGetAuditMode=all
           dotnet restore ../tests/backend/AlRabee.PersistenceTests/AlRabee.PersistenceTests.csproj -p:NuGetAudit=true -p:NuGetAuditMode=all
+          dotnet restore ../tests/backend/AlRabee.SmtpTests/AlRabee.SmtpTests.csproj -p:NuGetAudit=true -p:NuGetAuditMode=all
+          dotnet restore ../tests/backend/AlRabee.CvScannerTests/AlRabee.CvScannerTests.csproj -p:NuGetAudit=true -p:NuGetAuditMode=all
+      - name: Verify C# whitespace formatting (authored backend and tests)
+        run: bash infra/quality/verify-backend-format.sh
       - name: Scan git history for secrets (redacted)
         run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --log-opts="--all" --redact --no-banner
       - name: Check whitespace introduced by this change

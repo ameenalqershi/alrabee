@@ -66,12 +66,12 @@ builder.Services.AddStaffJobs();
 builder.Services.AddNotifications();
 builder.Services.AddPrivacy();
 builder.Services.AddOperations();
-builder.Services.AddScoped<AlRabee.Application.Coordination.ICoordination,AlRabee.Infrastructure.Coordination.EfCoordination>();
+builder.Services.AddScoped<AlRabee.Application.Coordination.ICoordination, AlRabee.Infrastructure.Coordination.EfCoordination>();
 if (builder.Configuration.GetValue<bool>("Telemetry:Enabled"))
 {
-    var telemetry=builder.Services.AddOpenTelemetry().ConfigureResource(r=>r.AddService("AlRabee.Api"));
-    telemetry.WithTracing(t=>t.AddSource(OperationsTelemetry.Name).AddOtlpExporter());
-    telemetry.WithMetrics(m=>m.AddMeter(OperationsTelemetry.Name).AddOtlpExporter());
+    var telemetry = builder.Services.AddOpenTelemetry().ConfigureResource(r => r.AddService("AlRabee.Api"));
+    telemetry.WithTracing(t => t.AddSource(OperationsTelemetry.Name).AddOtlpExporter());
+    telemetry.WithMetrics(m => m.AddMeter(OperationsTelemetry.Name).AddOtlpExporter());
 }
 builder.Services.AddScoped<AlRabee.Application.Moderation.IPlatformModeration, AlRabee.Infrastructure.Moderation.EfPlatformModeration>();
 builder.Services.AddPublicRegistration(builder.Configuration);

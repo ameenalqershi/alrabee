@@ -15,7 +15,8 @@ public sealed class EfResourceAccessReader(AlRabeeDbContext db) : IResourceAcces
                             where r.Id == requestId
                             select new
                             {
-                                r.SubmittedByUserId, r.OrganizationId,
+                                r.SubmittedByUserId,
+                                r.OrganizationId,
                                 Member = o.Status != "Suspended" && db.Memberships.Any(m =>
                                     m.UserId == actorId && m.OrganizationId == r.OrganizationId)
                             }).SingleOrDefaultAsync(ct);
@@ -25,8 +26,12 @@ public sealed class EfResourceAccessReader(AlRabeeDbContext db) : IResourceAcces
     public async Task<ResourceAccess?> ReadOrganizationAsync(Guid actorId, Guid organizationId, CancellationToken ct)
     {
         var result = await db.Organizations.AsNoTracking().Where(o => o.Id == organizationId)
-            .Select(o => new { o.Id, Member = o.Status != "Suspended" && db.Memberships.Any(m =>
-                m.UserId == actorId && m.OrganizationId == o.Id) }).SingleOrDefaultAsync(ct);
+            .Select(o => new
+            {
+                o.Id,
+                Member = o.Status != "Suspended" && db.Memberships.Any(m =>
+                m.UserId == actorId && m.OrganizationId == o.Id)
+            }).SingleOrDefaultAsync(ct);
         return result is null ? null : new ResourceAccess(OrganizationId: result.Id, VerifiedOrganizationMembership: result.Member);
     }
 

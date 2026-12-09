@@ -27,6 +27,8 @@ public sealed class EfStaffPermissionManagement(AlRabeeDbContext db, TimeProvide
         var actor = locked.SingleOrDefault(x => x.UserId == actorId);
         var target = locked.SingleOrDefault(x => x.UserId == targetId);
         if (actor is not { Enabled: true } || target is not { Enabled: true }) return false;
+        // Serialize delegation with logout; retain stable two-account lock ordering.
+        await db.StaffSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffSessions\" WHERE \"Id\" = {sessionId} AND \"UserId\" = {actorId} FOR UPDATE").AsNoTracking().ToListAsync(ct);
         var now = clock.GetUtcNow();
         if (!await db.StaffSessions.AnyAsync(s => s.Id == sessionId && s.UserId == actorId && s.RevokedAt == null &&
                 s.CreatedAt <= now && s.ExpiresAt > now, ct) ||
@@ -45,8 +47,14 @@ public sealed class EfStaffPermissionManagement(AlRabeeDbContext db, TimeProvide
         }
         await db.StaffSessions.Where(s => s.UserId == targetId && s.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, x => x.CreatedAt > now ? x.CreatedAt : now), ct);
-        db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actorId, TargetId = targetId,
-            Action = disable ? "Staff.Disabled" : "Staff.PermissionsReplaced", OccurredAt = now });
+        db.AuditEvents.Add(new AuditEventRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actorId,
+            TargetId = targetId,
+            Action = disable ? "Staff.Disabled" : "Staff.PermissionsReplaced",
+            OccurredAt = now
+        });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;

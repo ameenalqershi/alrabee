@@ -2,6 +2,7 @@ name: PostgreSQL schema integration
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['backend/**', 'infra/database-schema-smoke.sh', 'infra/production/**', 'tests/backend/AlRabee.PersistenceTests/**', '.github/workflows/backend-schema.yml']
   pull_request:
     paths: ['backend/**', 'infra/database-schema-smoke.sh', 'infra/production/**', 'tests/backend/AlRabee.PersistenceTests/**', '.github/workflows/backend-schema.yml']
@@ -20,9 +21,36 @@ jobs:
         run: docker run --rm --entrypoint /bin/promtool -v "$PWD/infra/production:/rules:ro" -w /rules prom/prometheus:v3.5.0 test rules alerts.test.yml
       - name: Verify physical point-in-time recovery on disposable cluster
         run: docker run --rm --user postgres --entrypoint bash -v "$PWD/infra/production/pitr-smoke.sh:/pitr-smoke.sh:ro" postgres:17 /pitr-smoke.sh
+      - name: Verify encrypted WAL point-in-time recovery on disposable cluster
+        run: |
+          set -o pipefail
+          docker run --rm --entrypoint bash -v "$PWD/infra/production:/qa:ro" postgres:17 -ec '
+            if ! command -v gpg >/dev/null || ! command -v gpgconf >/dev/null || ! command -v python3 >/dev/null; then
+              apt-get update -qq && apt-get install -y --no-install-recommends gnupg python3 >/dev/null
+            fi
+            exec gosu postgres bash /qa/encrypted-wal-pitr-smoke.sh
+          ' | tee /tmp/encrypted-wal-pitr.log
+          grep -q 'QA06_ENCRYPTED_WAL_PITR passed:' /tmp/encrypted-wal-pitr.log
+          grep -q 'QA06_ENCRYPTED_PHYSICAL_BASE passed:' /tmp/encrypted-wal-pitr.log
+          grep -q 'QA06_SIGNED_PHYSICAL_SET passed:' /tmp/encrypted-wal-pitr.log
       - run: bash infra/production/backup-crypto-smoke.sh
       - run: bash infra/production/backup-set-smoke.sh
       - run: bash infra/database-schema-smoke.sh --backup-drill
+      - name: Full persistence suite using Testcontainers
+        env:
+          ALRABEE_TESTCONTAINERS: '1'
+        run: |
+          dotnet test tests/backend/AlRabee.PersistenceTests/AlRabee.PersistenceTests.csproj -c Release --logger 'trx;LogFileName=testcontainers.trx' --results-directory test-results/testcontainers
+          grep -q 'QA02_TESTCONTAINERS passed' test-results/testcontainers/testcontainers.trx
+          grep -q 'QA03_HTTP_DB_JOURNEY passed:' test-results/testcontainers/testcontainers.trx
+          grep -q 'QA04_PROTECTED_KEY_RESTORE passed:' test-results/testcontainers/testcontainers.trx
+          grep -q 'QA04_CERTIFICATE_DB_TRANSITION passed:' test-results/testcontainers/testcontainers.trx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testcontainers-evidence
+          path: test-results/testcontainers/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

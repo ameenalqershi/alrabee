@@ -68,3 +68,19 @@ or workflow deployment steps are introduced.
 
 Local regression tests:
 `python3 -m unittest discover -s infra/quality -p test_release_evidence.py -v`.
+
+## FND-06 — backend CI trigger deduplication
+Backend push-triggered qualification runs only on main; pull_request retains
+the same path filters, and workflow_dispatch remains available. Feature branch
+commits with no open PR are not automatically qualified by these backend
+workflows: open a draft PR early or dispatch explicitly. This removes duplicate
+push/PR job executions without changing any backend test job, security check,
+coverage threshold, timeout, or the main qualification path. Worker alerts
+already used main-only push; the one-hour soak remains explicitly dispatched.
+Repository foundation checks keep their existing all-branch triggers because
+the foundation is shared with UI agents. Do not assume this halves wall-clock
+latency: runners already execute in parallel and the nine-minute worker alert
+drill retains its real timing. Branch protection and independent approval remain
+separate administrative requirements.
+
+Regression guard: `python3 -m unittest discover -s infra/quality -p test_workflow_triggers.py -v`.

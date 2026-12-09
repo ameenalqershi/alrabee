@@ -21,8 +21,12 @@ public sealed class VerificationEmailOptionsTests
     {
         var options = new VerificationEmailOptions
         {
-            Enabled = true, Host = "smtp.example.invalid", Port = port,
-            Username = "synthetic", Password = "synthetic-placeholder", From = from
+            Enabled = true,
+            Host = "smtp.example.invalid",
+            Port = port,
+            Username = "synthetic",
+            Password = "synthetic-placeholder",
+            From = from
         };
         Assert.Equal(valid, options.IsValid());
     }

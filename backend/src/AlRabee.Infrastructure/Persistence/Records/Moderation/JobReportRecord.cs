@@ -1,4 +1,5 @@
 namespace AlRabee.Infrastructure.Persistence.Records.Moderation;
+
 public sealed class JobReportRecord
 {
     public Guid Id { get; set; }

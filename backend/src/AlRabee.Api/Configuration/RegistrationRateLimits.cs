@@ -35,6 +35,9 @@ internal static class RegistrationRateLimits
 
     private static FixedWindowRateLimiterOptions Window(int count) => new()
     {
-        PermitLimit = count, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+        PermitLimit = count,
+        Window = TimeSpan.FromMinutes(1),
+        QueueLimit = 0,
+        AutoReplenishment = true
     };
 }

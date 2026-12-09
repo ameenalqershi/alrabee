@@ -21,8 +21,8 @@ internal sealed class AuditEventRecordConfiguration : IEntityTypeConfiguration<A
         builder.HasOne<UserRecord>().WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<OrganizationRecord>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.OrganizationId, x.OccurredAt });
-        builder.HasIndex(x=>new{x.OccurredAt,x.Id}).IsDescending(true,true);
-        builder.HasIndex(x=>new{x.TargetId,x.OccurredAt,x.Id}).IsDescending(false,true,true);
-        builder.HasIndex(x=>new{x.Action,x.OccurredAt,x.Id}).IsDescending(false,true,true);
+        builder.HasIndex(x => new { x.OccurredAt, x.Id }).IsDescending(true, true);
+        builder.HasIndex(x => new { x.TargetId, x.OccurredAt, x.Id }).IsDescending(false, true, true);
+        builder.HasIndex(x => new { x.Action, x.OccurredAt, x.Id }).IsDescending(false, true, true);
     }
 }

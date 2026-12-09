@@ -40,16 +40,35 @@ public sealed class CvStorage(IOptions<RuntimeDependencyOptions> options)
         return bytes;
     }
 
-    public IEnumerable<Guid> OldCanonicalFiles(DateTimeOffset cutoff)
+    internal IEnumerable<string> EnumerateEntries()
     {
-        var root=Path.GetDirectoryName(PathFor(Guid.Empty))!;
-        foreach(var path in Directory.EnumerateFiles(root,"cv-*.pdf",SearchOption.TopDirectoryOnly))
+        var root = Path.GetDirectoryName(PathFor(Guid.Empty))!;
+        return Directory.EnumerateFileSystemEntries(root, "*", new EnumerationOptions
         {
-            var name=Path.GetFileName(path);
-            if(name.Length!=39 || !Guid.TryParseExact(name.AsSpan(3,32),"N",out var id) || name!=Key(id))continue;
-            var info=new FileInfo(path);
-            if((info.Attributes&FileAttributes.ReparsePoint)==0 && info.LastWriteTimeUtc<=cutoff.UtcDateTime)yield return id;
+            RecurseSubdirectories = false,
+            AttributesToSkip = 0,
+            IgnoreInaccessible = false
+        });
+    }
+
+    internal static bool TryCanonicalId(string path, out Guid id)
+    {
+        var name = Path.GetFileName(path);
+        id = default;
+        return name.Length == 39 && Guid.TryParseExact(name.AsSpan(3, 32), "N", out id) && name == Key(id);
+    }
+
+    internal bool IsOldCanonicalFile(Guid id, DateTimeOffset cutoff)
+    {
+        var path = PathFor(id);
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists && (info.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) == 0
+                && info.LastWriteTimeUtc <= cutoff.UtcDateTime;
         }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
     }
 
     public void Delete(Guid id) => File.Delete(PathFor(id));

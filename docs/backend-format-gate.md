@@ -1,0 +1,7 @@
+# FND-06 — authored backend formatting gate
+
+`bash infra/quality/verify-backend-format.sh` verifies .NET formatter whitespace and encoding against the repository `.editorconfig` without rewriting files. Restore the backend solution and standalone PersistenceTests, SmtpTests and CvScannerTests projects first. CI audits direct/transitive packages in all four restore scopes. All authored C# in the backend and backend test projects participates. Historical EF migrations and generated model snapshots are deliberately excluded from this format-only gate, not from migration roundtrip or build checks. Generated `obj` files are not authored source.
+
+This is formatting, not a full style/analyzer policy or a substitute for architecture/security/coverage checks. No rule changes to other agents' UI code. Review format-only edits separately from behavior. Branch protection remains a shared repository governance decision; this gate does not impose a ruleset or claim independent approval.
+
+Initial cleanup evidence: 104 authored C# files changed. An isolated Roslyn comparison parsed the pre/post files, required equivalent syntax trees and exact token kinds/text and non-whitespace trivia, and returned 104/104. This excludes whitespace and end-of-line trivia only. All four formatting invocations passed after normalizing path arguments; the separate quality tooling suite passed 10/10. The runtime and database regression results must still be verified on the PR revision.

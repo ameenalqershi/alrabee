@@ -32,8 +32,16 @@ public sealed class ApplicationNotificationDispatcher(AlRabeeDbContext db, TimeP
             var optedOut = await db.Set<NotificationPreferenceRecord>().AnyAsync(p => p.UserId == owner && !p.ApplicationStatusUpdates, ct);
             if (eligible && (item.EventType == "Application.Submitted" || !optedOut) &&
                 !await db.Notifications.AnyAsync(n => n.SourceEventId == id, ct))
-                db.Notifications.Add(new NotificationRecord { Id = Guid.NewGuid(), UserId = owner, Type = item.EventType, Body = message,
-                    ApplicationId = item.ApplicationId, SourceEventId = id, CreatedAt = item.OccurredAt });
+                db.Notifications.Add(new NotificationRecord
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = owner,
+                    Type = item.EventType,
+                    Body = message,
+                    ApplicationId = item.ApplicationId,
+                    SourceEventId = id,
+                    CreatedAt = item.OccurredAt
+                });
             item.ProcessedAt = now < item.OccurredAt ? item.OccurredAt : now;
             item.NextAttemptAt = null;
             await db.SaveChangesAsync(ct);

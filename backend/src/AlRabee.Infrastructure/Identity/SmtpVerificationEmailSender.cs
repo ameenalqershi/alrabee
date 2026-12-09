@@ -26,7 +26,8 @@ public sealed class SmtpVerificationEmailSender(IOptions<VerificationEmailOption
         {
             Subject = recovery ? "AlRabee — استعادة كلمة المرور" : "AlRabee — تأكيد البريد الإلكتروني",
             Body = (recovery ? "رمز استعادة كلمة المرور:\n" : "رمز تأكيد البريد الإلكتروني الخاص بك:\n") + token.Secret +
-                "\nصالح لمدة 30 دقيقة. إذا لم تطلب هذه العملية، تجاهل هذه الرسالة.",
+                "\nينتهي الرمز عند " + token.ExpiresAt.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture) +
+                ". إذا لم تطلب هذه العملية، تجاهل هذه الرسالة.",
             IsBodyHtml = false
         };
         using var client = new SmtpClient(settings.Host, settings.Port)

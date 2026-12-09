@@ -23,6 +23,7 @@ public sealed class EfApplicationLifecycle(AlRabeeDbContext db, TimeProvider clo
             return auth is not null && auth.RevokedAt is null && auth.CreatedAt <= now && auth.AccessExpiresAt > now && auth.ExpiresAt > now;
         }
         var staff = (await db.StaffAccounts.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffAccounts\" WHERE \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+        await db.StaffSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffSessions\" WHERE \"Id\" = {session} AND \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
         var time = clock.GetUtcNow();
         return staff is { Enabled: true } && await db.Users.AnyAsync(u => u.Id == actor && u.EmailConfirmed, ct) &&
             !await db.PublicAccounts.AnyAsync(a => a.UserId == actor, ct) &&
@@ -80,10 +81,26 @@ public sealed class EfApplicationLifecycle(AlRabeeDbContext db, TimeProvider clo
         app.Revision++;
         app.UpdatedAt = now;
         if (next is "Accepted" or "Rejected" or "Withdrawn") await AlRabee.Infrastructure.Coordination.EfCoordination.CancelActiveAsync(db, app, actor, candidate, now, ct);
-        db.StatusHistory.Add(new() { Id = Guid.NewGuid(), ApplicationId = id, ActorUserId = actor,
-            FromStatus = from, ToStatus = next, OccurredAt = now, Revision = app.Revision, Reason = candidate ? null : reason!.Trim() });
-        db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actor, OrganizationId = app.OrganizationId,
-            Action = "Application." + command, TargetId = id, OccurredAt = now });
+        db.StatusHistory.Add(new()
+        {
+            Id = Guid.NewGuid(),
+            ApplicationId = id,
+            ActorUserId = actor,
+            FromStatus = from,
+            ToStatus = next,
+            OccurredAt = now,
+            Revision = app.Revision,
+            Reason = candidate ? null : reason!.Trim()
+        });
+        db.AuditEvents.Add(new AuditEventRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actor,
+            OrganizationId = app.OrganizationId,
+            Action = "Application." + command,
+            TargetId = id,
+            OccurredAt = now
+        });
         db.Set<ApplicationOutboxRecord>().Add(new() { Id = Guid.NewGuid(), ApplicationId = id, EventType = "Application." + next, OccurredAt = now });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

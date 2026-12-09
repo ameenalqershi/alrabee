@@ -80,17 +80,17 @@ public sealed class PublicJobDetailEndpointTests(ApiFactory factory) : IClassFix
     [InlineData("عدن")]
     public async Task Remote_details_do_not_invent_a_physical_location(string city)
     {
-        var id=Guid.NewGuid();
-        using var host=Host(new DetailStub(new(id,"Synthetic","Public",city,"FullTime",DateTimeOffset.UnixEpoch,null,"تقنية",3,"Remote")));
-        using var client=host.CreateClient();
-        using var json=JsonDocument.Parse(await client.GetStringAsync("/api/v1/jobs/"+id));
-        Assert.Equal("Remote",json.RootElement.GetProperty("workMode").GetString());
-        var data=json.RootElement.GetProperty("structuredData");
-        Assert.Equal("Confidential",data.GetProperty("hiringOrganization").GetProperty("name").GetString());
-        Assert.Equal("TELECOMMUTE",data.GetProperty("jobLocationType").GetString());
-        Assert.False(data.TryGetProperty("jobLocation",out _));
-        Assert.Equal(city!="",data.TryGetProperty("applicantLocationRequirements",out var area));
-        if(city!="")Assert.Equal(city,area.GetProperty("name").GetString());
+        var id = Guid.NewGuid();
+        using var host = Host(new DetailStub(new(id, "Synthetic", "Public", city, "FullTime", DateTimeOffset.UnixEpoch, null, "تقنية", 3, "Remote")));
+        using var client = host.CreateClient();
+        using var json = JsonDocument.Parse(await client.GetStringAsync("/api/v1/jobs/" + id));
+        Assert.Equal("Remote", json.RootElement.GetProperty("workMode").GetString());
+        var data = json.RootElement.GetProperty("structuredData");
+        Assert.Equal("Confidential", data.GetProperty("hiringOrganization").GetProperty("name").GetString());
+        Assert.Equal("TELECOMMUTE", data.GetProperty("jobLocationType").GetString());
+        Assert.False(data.TryGetProperty("jobLocation", out _));
+        Assert.Equal(city != "", data.TryGetProperty("applicantLocationRequirements", out var area));
+        if (city != "") Assert.Equal(city, area.GetProperty("name").GetString());
     }
 
     private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> Host(DetailStub stub) =>

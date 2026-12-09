@@ -26,9 +26,9 @@ internal static class OrganizationScenarios
         async Task<Guid> Register(string address, string kind)
         {
             await using var db = new AlRabeeDbContext(options);
-            var result = await new RegistrationService(new EfRegistrationStore(db), passwords, tokens)
+            var result = await new RegistrationService(new EfRegistrationStore(db, IdentityMailTestKeys.Provider, clock), passwords, tokens)
                 .RegisterAsync(address, "Synthetic", kind, password);
-            Assert.True(await new ConfirmEmailService(new EfRegistrationStore(db), tokens, passwords, clock)
+            Assert.True(await new ConfirmEmailService(new EfRegistrationStore(db, IdentityMailTestKeys.Provider, clock), tokens, passwords, clock)
                 .ConfirmAsync(result.Value.DeliveryToken!.Secret, password));
             return await db.Users.Where(u => u.NormalizedEmail == address.ToUpperInvariant()).Select(u => u.Id).SingleAsync();
         }
@@ -91,6 +91,13 @@ internal static class OrganizationScenarios
         Assert.Equal(5, await read.Set<OrganizationReviewRecord>().CountAsync(x => x.OrganizationId == organization.Id));
         Assert.True(await read.AuditEvents.AnyAsync(x => x.OrganizationId == organization.Id && x.ActorUserId == staff && x.Action == "Organization.Reviewed"));
 
+        var auditCount = await read.AuditEvents.CountAsync(x => x.TargetId == organization.Id);
+        await StaffRevocationRace.VerifyAsync(options, staff, clock.Now,
+            (context, auth, ct) => new EfOrganizations(context, clock).ReviewAsync(staff, auth, organization.Id, 6, "Suspended", "Synthetic", ct),
+            result => Assert.Equal(OrganizationOutcome.Forbidden, result.Outcome));
+        await StaffRevocationRace.VerifyAsync(options, staff, clock.Now,
+            (context, auth, ct) => new EfOrganizations(context, clock).ListForReviewAsync(staff, auth, null, ct), result => Assert.Null(result));
+        Assert.Equal(auditCount, await read.AuditEvents.CountAsync(x => x.TargetId == organization.Id));
         await read.StaffPermissions.Where(x => x.UserId == staff).ExecuteDeleteAsync();
         Assert.Equal(OrganizationOutcome.Forbidden, (await Review(6, "Suspended")).Outcome);
         Assert.Null(await service.ListForReviewAsync(staff, grant.Identity.SessionId, null, default));

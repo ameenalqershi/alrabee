@@ -69,6 +69,7 @@ internal static class WebSessionEndpoints
     {
         if (!Available(context)) return Unavailable();
         if (!await ValidMutation(context, antiforgery)) return InvalidCsrf();
+        if (await AccountCredentialLimit.CheckAsync(context, "public-login", request.Email, ct) is { } limited) return limited;
         var service = context.RequestServices.GetRequiredService<PublicSessionService>();
         var grant = await service.LoginAsync(request.Email, request.Password, ct);
         if (grant is null) return Results.Problem(statusCode: 401, title: "Invalid credentials or session.");
@@ -148,7 +149,12 @@ internal static class WebSessionEndpoints
 
     private static CookieOptions Cookie(DateTimeOffset? expiry = null) => new()
     {
-        HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/", Expires = expiry, IsEssential = true
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.Strict,
+        Path = "/",
+        Expires = expiry,
+        IsEssential = true
     };
 
     private static void WriteCookies(HttpContext context, SessionGrant grant)

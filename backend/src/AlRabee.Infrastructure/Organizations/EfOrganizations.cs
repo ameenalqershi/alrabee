@@ -11,8 +11,10 @@ namespace AlRabee.Infrastructure.Organizations;
 public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : IOrganizations
 {
     private Task<bool> Employer(Guid owner, CancellationToken ct) =>
-        (from p in db.PublicAccounts.AsNoTracking() join u in db.Users.AsNoTracking() on p.UserId equals u.Id
-         where p.UserId == owner && p.Kind == "Employer" && !p.Suspended && u.EmailConfirmed select p).AnyAsync(ct);
+        (from p in db.PublicAccounts.AsNoTracking()
+         join u in db.Users.AsNoTracking() on p.UserId equals u.Id
+         where p.UserId == owner && p.Kind == "Employer" && !p.Suspended && u.EmailConfirmed
+         select p).AnyAsync(ct);
 
     private async Task LockUser(Guid id, CancellationToken ct) =>
         _ = await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {id} FOR UPDATE").AsNoTracking().ToListAsync(ct);
@@ -69,6 +71,12 @@ public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : I
         return new(OrganizationOutcome.Saved, Snapshot(row));
     }
 
+    private async Task LockStaff(Guid actor, Guid session, CancellationToken ct)
+    {
+        await db.StaffAccounts.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffAccounts\" WHERE \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+        await db.StaffSessions.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffSessions\" WHERE \"Id\" = {session} AND \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+    }
+
     private async Task<bool> Staff(Guid actor, Guid session, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
@@ -81,10 +89,13 @@ public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : I
 
     public async Task<IReadOnlyList<OrganizationSnapshot>?> ListForReviewAsync(Guid actor, Guid session, Guid? after, CancellationToken ct)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockStaff(actor, session, ct);
         if (!await Staff(actor, session, ct)) return null;
         var query = db.Organizations.AsNoTracking();
         if (after is { } id) query = query.Where(o => o.Id.CompareTo(id) > 0);
         var rows = await query.OrderBy(o => o.Id).Take(50).ToListAsync(ct);
+        await tx.CommitAsync(ct);
         return rows.Select(Snapshot).ToArray();
     }
 
@@ -92,10 +103,11 @@ public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : I
     {
         if (!OrganizationReviewPolicy.ValidReason(reason)) return new(OrganizationOutcome.Invalid);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        _ = await db.StaffAccounts.FromSqlInterpolated($"SELECT * FROM recruitment.\"StaffAccounts\" WHERE \"UserId\" = {actor} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+        await LockStaff(actor, session, ct);
         if (!await Staff(actor, session, ct)) return new(OrganizationOutcome.Forbidden);
         var row = await LockOrganization(id, ct);
         if (row is null) return new(OrganizationOutcome.NotFound);
+        if (!await Staff(actor, session, ct)) return new(OrganizationOutcome.Forbidden);
         if (row.Version != version || version == long.MaxValue || !OrganizationReviewPolicy.Allows(row.Status, status))
             return new(OrganizationOutcome.Conflict);
         if (status == "Verified" && OrganizationDetails.Create(row.Name, row.ContactEmail, row.ContactPhone, row.City, row.Website).IsFailure)
@@ -110,12 +122,27 @@ public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : I
     }
 
     private void Decision(Guid actor, OrganizationRecord row, string next, string reason) =>
-        db.Set<OrganizationReviewRecord>().Add(new OrganizationReviewRecord { Id = Guid.NewGuid(), ActorUserId = actor,
-            OrganizationId = row.Id, FromStatus = row.Status, ToStatus = next, Reason = reason, OccurredAt = clock.GetUtcNow() });
+        db.Set<OrganizationReviewRecord>().Add(new OrganizationReviewRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actor,
+            OrganizationId = row.Id,
+            FromStatus = row.Status,
+            ToStatus = next,
+            Reason = reason,
+            OccurredAt = clock.GetUtcNow()
+        });
 
     private void Audit(Guid actor, Guid id, string action) =>
-        db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actor, OrganizationId = id,
-            TargetId = id, Action = action, OccurredAt = clock.GetUtcNow() });
+        db.AuditEvents.Add(new AuditEventRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actor,
+            OrganizationId = id,
+            TargetId = id,
+            Action = action,
+            OccurredAt = clock.GetUtcNow()
+        });
 
     private static void Apply(OrganizationRecord row, OrganizationDetails details)
     {

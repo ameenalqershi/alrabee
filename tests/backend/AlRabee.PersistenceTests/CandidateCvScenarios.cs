@@ -32,9 +32,9 @@ internal static class CandidateCvScenarios
             async Task<Guid> Register(string email, string kind)
             {
                 await using var db = new AlRabeeDbContext(options);
-                var result = await new RegistrationService(new EfRegistrationStore(db), passwords, tokens)
+                var result = await new RegistrationService(new EfRegistrationStore(db, IdentityMailTestKeys.Provider, clock), passwords, tokens)
                     .RegisterAsync(email, "Synthetic", kind, password);
-                Assert.True(await new ConfirmEmailService(new EfRegistrationStore(db), tokens, passwords, clock)
+                Assert.True(await new ConfirmEmailService(new EfRegistrationStore(db, IdentityMailTestKeys.Provider, clock), tokens, passwords, clock)
                     .ConfirmAsync(result.Value.DeliveryToken!.Secret, password));
                 return await db.Users.Where(x => x.NormalizedEmail == email.ToUpperInvariant()).Select(x => x.Id).SingleAsync();
             }
@@ -113,8 +113,14 @@ internal static class CandidateCvScenarios
             var job = await db.Jobs.AsNoTracking().FirstAsync(x => x.Status == "Published");
             var application = new AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord
             {
-                Id = Guid.NewGuid(), CandidateId = owner, OrganizationId = job.OrganizationId, JobId = job.Id,
-                DocumentId = replacement.Id, Status = "Submitted", CreatedAt = clock.Now, UpdatedAt = clock.Now
+                Id = Guid.NewGuid(),
+                CandidateId = owner,
+                OrganizationId = job.OrganizationId,
+                JobId = job.Id,
+                DocumentId = replacement.Id,
+                Status = "Submitted",
+                CreatedAt = clock.Now,
+                UpdatedAt = clock.Now
             };
             db.Applications.Add(application);
             await db.SaveChangesAsync();

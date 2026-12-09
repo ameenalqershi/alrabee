@@ -33,6 +33,11 @@ internal static class StaffWebBoundary
 
     public static CookieOptions Cookie(DateTimeOffset? expiry = null) => new()
     {
-        HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/", Expires = expiry, IsEssential = true
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.Strict,
+        Path = "/",
+        Expires = expiry,
+        IsEssential = true
     };
 }

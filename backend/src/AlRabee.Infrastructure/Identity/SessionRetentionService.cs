@@ -16,6 +16,9 @@ public sealed class SessionRetentionService(AlRabeeDbContext db)
         var ids = families.Select(x => x.Id).ToArray();
         await db.RefreshGrants.Where(x => ids.Contains(x.SessionId)).ExecuteDeleteAsync(ct);
         var count = await db.PublicSessions.Where(x => ids.Contains(x.Id)).ExecuteDeleteAsync(ct);
+        await db.EmailVerifications.Where(x => x.ExpiresAt <= cutoff && x.PendingMail != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.PendingMail, (string?)null)
+                .SetProperty(x => x.MailNextAttemptAt, (DateTimeOffset?)null).SetProperty(x => x.MailAttempts, 0), ct);
         await db.PasswordRecoveries.Where(x => x.ExpiresAt <= cutoff).ExecuteDeleteAsync(ct);
         await db.CredentialThrottles.Where(x => x.WindowStart < cutoff.AddMinutes(-5)).ExecuteDeleteAsync(ct);
         await db.StaffSessions.Where(x => x.ExpiresAt <= cutoff).ExecuteDeleteAsync(ct);

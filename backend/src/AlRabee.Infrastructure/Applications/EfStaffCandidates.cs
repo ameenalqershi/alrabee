@@ -35,8 +35,16 @@ public sealed class EfStaffCandidates(AlRabeeDbContext db, CvStorage storage, Ti
         join u in db.Users.AsNoTracking() on a.CandidateId equals u.Id
         join profile in db.Profiles.AsNoTracking() on u.Id equals profile.UserId into profiles
         from p in profiles.DefaultIfEmpty()
-        select new CandidateRow { ApplicationId = a.Id, CandidateId = u.Id, DisplayName = u.DisplayName,
-            City = p == null ? null : p.City, Status = a.Status, Revision = a.Revision, SubmittedAt = a.CreatedAt };
+        select new CandidateRow
+        {
+            ApplicationId = a.Id,
+            CandidateId = u.Id,
+            DisplayName = u.DisplayName,
+            City = p == null ? null : p.City,
+            Status = a.Status,
+            Revision = a.Revision,
+            SubmittedAt = a.CreatedAt
+        };
 
     private sealed class CandidateRow
     {
@@ -77,8 +85,12 @@ public sealed class EfStaffCandidates(AlRabeeDbContext db, CvStorage storage, Ti
                              join p in db.Profiles.AsNoTracking() on a.CandidateId equals p.UserId into profiles
                              from p in profiles.DefaultIfEmpty()
                              where a.Id == application
-                             select new { Headline = p == null ? null : p.Headline, a.CoverLetter,
-                                 Consented = db.Set<ApplicationCvSnapshotRecord>().Any(s => s.ApplicationId == a.Id && s.ConsentVersion == ApplicationSubmission.ConsentVersion) }).SingleAsync(ct);
+                             select new
+                             {
+                                 Headline = p == null ? null : p.Headline,
+                                 a.CoverLetter,
+                                 Consented = db.Set<ApplicationCvSnapshotRecord>().Any(s => s.ApplicationId == a.Id && s.ConsentVersion == ApplicationSubmission.ConsentVersion)
+                             }).SingleAsync(ct);
         Audit(actor, application, "Application.CandidateRead", clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -127,8 +139,15 @@ public sealed class EfStaffCandidates(AlRabeeDbContext db, CvStorage storage, Ti
             return new(EvaluationOutcome.Saved, Project(prior));
         }
         if (app.Revision != revision || !StaffEvaluationPolicy.CanEvaluate(app.Status)) return new(EvaluationOutcome.Conflict);
-        var entry = new ApplicationEvaluationRecord { Id = evaluationId, ApplicationId = application, ActorUserId = actor,
-            ApplicationRevision = revision, Note = note!.Trim(), CreatedAt = clock.GetUtcNow() };
+        var entry = new ApplicationEvaluationRecord
+        {
+            Id = evaluationId,
+            ApplicationId = application,
+            ActorUserId = actor,
+            ApplicationRevision = revision,
+            Note = note!.Trim(),
+            CreatedAt = clock.GetUtcNow()
+        };
         db.Set<ApplicationEvaluationRecord>().Add(entry);
         Audit(actor, application, "Application.Evaluated", entry.CreatedAt);
         await db.SaveChangesAsync(ct);

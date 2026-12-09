@@ -1,4 +1,5 @@
 namespace AlRabee.Infrastructure.Persistence.Records.Applications;
+
 public sealed class ApplicationEvaluationRecord
 {
     public Guid Id { get; set; }

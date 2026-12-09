@@ -12,10 +12,10 @@ public sealed class EfPublicJobSearch(AlRabeeDbContext db, TimeProvider clock) :
         var now = clock.GetUtcNow();
         var query = PublicJobVisibility.At(db, now);
         if (criteria.Query is { } term) query = query.Where(j => j.SearchText.Contains(term));
-        if (criteria.Cities.Count > 0) { var cities=criteria.Cities.ToArray(); query=query.Where(j=>cities.Contains(j.SearchCity)); }
-        if (criteria.EmploymentTypes.Count > 0) { var types=criteria.EmploymentTypes.ToArray(); query=query.Where(j=>types.Contains(j.EmploymentType)); }
-        if (criteria.Categories.Count > 0) { var categories=criteria.Categories.ToArray(); query=query.Where(j=>j.SearchCategory!=null && categories.Contains(j.SearchCategory)); }
-        if (criteria.WorkModes.Count > 0) { var modes=criteria.WorkModes.ToArray(); query=query.Where(j=>j.WorkMode!=null && modes.Contains(j.WorkMode)); }
+        if (criteria.Cities.Count > 0) { var cities = criteria.Cities.ToArray(); query = query.Where(j => cities.Contains(j.SearchCity)); }
+        if (criteria.EmploymentTypes.Count > 0) { var types = criteria.EmploymentTypes.ToArray(); query = query.Where(j => types.Contains(j.EmploymentType)); }
+        if (criteria.Categories.Count > 0) { var categories = criteria.Categories.ToArray(); query = query.Where(j => j.SearchCategory != null && categories.Contains(j.SearchCategory)); }
+        if (criteria.WorkModes.Count > 0) { var modes = criteria.WorkModes.ToArray(); query = query.Where(j => j.WorkMode != null && modes.Contains(j.WorkMode)); }
         if (criteria.ExperienceYears is { } years) query = query.Where(j => j.MinimumExperienceYears != null && j.MinimumExperienceYears <= years);
         if (criteria.PublishedSince is { } since) query = query.Where(j => j.PublishedAt >= since);
         if (criteria.BeforePublishedAt is { } before && criteria.BeforeId is { } id)

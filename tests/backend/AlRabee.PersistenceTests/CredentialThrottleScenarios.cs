@@ -33,6 +33,24 @@ internal static class CredentialThrottleScenarios
         Assert.True(await Acquire("sessions", "another-client"));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Acquire("invalid", "synthetic-client"));
         await Assert.ThrowsAsync<ArgumentException>(() => Acquire("sessions", ""));
+        async Task<bool> Target(string purpose, string email)
+        {
+            await using var db = new AlRabeeDbContext(options);
+            return await new PostgresCredentialThrottle(db).TryAcquireAccountAsync(purpose, email, default);
+        }
+        var targetAttempts = await Task.WhenAll(Enumerable.Range(0, 12).Select(i => Target("public-login",
+            i % 2 == 0 ? "synthetic@example.invalid" : "SYNTHETIC@EXAMPLE.INVALID")));
+        var targetRows = await read.CredentialThrottles.AsNoTracking().Where(x => x.Scope == "sessions" && x.Bucket != "global").ToListAsync();
+        var targetBucket = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("account:public-login:SYNTHETIC@EXAMPLE.INVALID")));
+        var targetWindows = targetRows.Where(x => x.Bucket == targetBucket).ToArray();
+        Assert.NotEmpty(targetWindows);
+        Assert.All(targetWindows, x => Assert.InRange(x.Count, 1, 5));
+        Assert.Equal(targetAttempts.Count(x => x), targetWindows.Sum(x => x.Count));
+        if (targetWindows.Length == 1) Assert.Equal(5, targetAttempts.Count(x => x));
+        Assert.True(await Target("public-login", "another@example.invalid"));
+        Assert.True(await Target("recovery", "synthetic@example.invalid"));
+        Assert.True(await Target("verification", "synthetic@example.invalid"));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Target("invalid", "synthetic@example.invalid"));
         await new SessionRetentionService(read).PurgeExpiredAsync(DateTimeOffset.UtcNow.AddMinutes(10));
         Assert.False(await read.CredentialThrottles.AnyAsync());
     }

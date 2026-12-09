@@ -16,12 +16,16 @@ public sealed record PublicJobDetailResponse(Guid Id, string Title, string Descr
             new PublicJobPosting(job.Title, System.Net.WebUtility.HtmlEncode(job.Description), job.PublishedAt, job.ExpiresAt,
                 job.EmploymentType switch
                 {
-                    "FullTime" => "FULL_TIME", "PartTime" => "PART_TIME", "Contract" => "CONTRACTOR",
-                    "Internship" => "INTERN", "Temporary" => "TEMPORARY", _ => null
+                    "FullTime" => "FULL_TIME",
+                    "PartTime" => "PART_TIME",
+                    "Contract" => "CONTRACTOR",
+                    "Internship" => "INTERN",
+                    "Temporary" => "TEMPORARY",
+                    _ => null
                 }, new PublicHiringOrganization("Confidential"),
                 job.WorkMode == "Remote" ? null : new PublicJobLocation(new PublicJobAddress(job.City)),
                 job.WorkMode == "Remote" ? "TELECOMMUTE" : null,
-                job.WorkMode == "Remote" && job.City.Length>0 ? new PublicApplicantArea(job.City) : null),job.WorkMode);
+                job.WorkMode == "Remote" && job.City.Length > 0 ? new PublicApplicantArea(job.City) : null), job.WorkMode);
     }
 }
 

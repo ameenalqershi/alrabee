@@ -23,10 +23,22 @@ public sealed class StaffProvisioning(AlRabeeDbContext db, IPasswordCredentialSe
             throw new ArgumentException("Invalid staff enrollment data.");
         var id = Guid.NewGuid();
         var protectedSeed = Convert.ToBase64String(protection.CreateProtector(EfStaffAuthentication.SeedPurpose).Protect(seed));
-        db.Users.Add(new UserRecord { Id = id, NormalizedEmail = details.Value.NormalizedEmail, DisplayName = details.Value.DisplayName,
-            EmailConfirmed = true, CreatedAt = now });
-        db.StaffAccounts.Add(new StaffAccountRecord { UserId = id, PasswordHash = passwords.Hash(password), ProtectedTotpSeed = protectedSeed,
-            LastTotpStep = step, Enabled = true });
+        db.Users.Add(new UserRecord
+        {
+            Id = id,
+            NormalizedEmail = details.Value.NormalizedEmail,
+            DisplayName = details.Value.DisplayName,
+            EmailConfirmed = true,
+            CreatedAt = now
+        });
+        db.StaffAccounts.Add(new StaffAccountRecord
+        {
+            UserId = id,
+            PasswordHash = passwords.Hash(password),
+            ProtectedTotpSeed = protectedSeed,
+            LastTotpStep = step,
+            Enabled = true
+        });
         db.StaffPermissions.AddRange(permissions.Distinct().Select(p => new StaffPermissionRecord { UserId = id, Permission = (int)p }));
         db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), Action = "Staff.ProvisionedByOperator", TargetId = id, OccurredAt = now });
         await db.SaveChangesAsync(ct);

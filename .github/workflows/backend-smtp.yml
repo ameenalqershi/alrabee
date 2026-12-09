@@ -2,6 +2,7 @@ name: Isolated SMTP transport qualification
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['backend/**', 'tests/backend/AlRabee.SmtpTests/**', '.github/workflows/backend-smtp.yml']
   pull_request:
     paths: ['backend/**', 'tests/backend/AlRabee.SmtpTests/**', '.github/workflows/backend-smtp.yml']

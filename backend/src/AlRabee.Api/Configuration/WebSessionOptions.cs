@@ -10,6 +10,16 @@ public sealed class WebSessionOptions
     public string KeyRingDirectory { get; init; } = "";
     public string KeyEncryptionCertificatePath { get; init; } = "";
     public string KeyEncryptionCertificatePassword { get; init; } = "";
+    // A second certificate is used for decryption only during an operator-controlled transition.
+    public string KeyDecryptionCertificatePath { get; init; } = "";
+    public string KeyDecryptionCertificatePassword { get; init; } = "";
+
+    public bool HasAdditionalDecryptionCertificate() => !string.IsNullOrEmpty(KeyDecryptionCertificatePath) ||
+        !string.IsNullOrEmpty(KeyDecryptionCertificatePassword);
+
+    public bool HasValidDecryptionCertificateConfiguration() => !HasAdditionalDecryptionCertificate() ||
+        (HasSharedKeyConfiguration() && Path.IsPathFullyQualified(KeyDecryptionCertificatePath) &&
+         !string.IsNullOrEmpty(KeyDecryptionCertificatePassword));
 
     public bool HasSharedKeyConfiguration() => Path.IsPathFullyQualified(KeyRingDirectory) &&
         Path.IsPathFullyQualified(KeyEncryptionCertificatePath) && !string.IsNullOrEmpty(KeyEncryptionCertificatePassword);
