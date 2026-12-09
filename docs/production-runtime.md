@@ -44,3 +44,5 @@ Review the effective Compose configuration privately, verify the runtime user
 and live dependencies in the approved isolated staging environment, then
 obtain owner and independent reviewer approval. No live service is created here.
 Synthetic unit tests: `python3 -m unittest discover -s infra/production -p test_preflight.py -v`.
+
+Optional Data Protection certificate transition: see [QA-04 certificate transition](qa04-certificate-transition.md). Set the dedicated optional path only with its protected password file and certificate; preflight checks the pair.
