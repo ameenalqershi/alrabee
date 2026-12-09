@@ -42,8 +42,11 @@ CONF
 start "$source"
 sql 'CREATE TABLE synthetic_wal(id integer PRIMARY KEY); INSERT INTO synthetic_wal VALUES (1);'
 stop "$source"
-# This is a cold synthetic base copy, not an encrypted or live base backup.
-cp -a "$source" "$restored"
+# Capture a stopped disposable cluster directly into a sealed stream. Do not retain a plaintext base copy.
+base="$root/base.tar.gpg"
+tar -cf - -C "$source" . | bash "$scripts/seal-backup.sh" "$public" "$fingerprint" "$base"
+[[ -s "$base" && $(stat -c '%a' "$base") == 600 && ! -e "$restored" ]]
+base_bytes=$(stat -c '%s' "$base")
 start "$source"
 sql "INSERT INTO synthetic_wal VALUES (2); SELECT pg_create_restore_point('alrabee_encrypted_wal_target'); INSERT INTO synthetic_wal VALUES (3); SELECT pg_switch_wal();"
 for ((i=0;i<60;i++)); do
@@ -70,6 +73,27 @@ gpg --no-options --homedir "$root/public-only" --batch --import "$public" >/dev/
 if bash "$scripts/open-backup.sh" "$root/public-only" "${segments[0]}" "$root/no-private-key" >/dev/null 2>&1; then echo 'Missing private key accepted' >&2; exit 1; fi
 [[ ! -e "$root/no-private-key" ]]
 gpgconf --homedir "$root/public-only" --kill all >/dev/null 2>&1 || true
+# Transfer only ciphertexts to the disposable recovery directory (not an offsite service).
+mkdir -m 700 "$root/recovery-set"
+mv -- "$base" "$root/recovery-set/base.tar.gpg"
+mv -- "$archive" "$root/recovery-set/archive"
+archive="$root/recovery-set/archive"
+base="$root/recovery-set/base.tar.gpg"
+# A truncated physical base must fail closed before extraction.
+cp "$base" "$root/damaged-base.gpg"
+truncate -s -16 "$root/damaged-base.gpg"
+if bash "$scripts/open-backup.sh" "$recovery" "$root/damaged-base.gpg" "$root/rejected-base" >/dev/null 2>&1; then
+  echo 'Damaged physical base accepted' >&2; exit 1
+fi
+[[ ! -e "$root/rejected-base" && ! -e "$restored" ]]
+SECONDS=0
+mkdir -m 700 "$restored"
+bash "$scripts/open-backup.sh" "$recovery" "$base" "$root/verified-base.tar"
+# This archive is produced solely by this disposable drill, never an arbitrary uploaded tarball.
+tar -xf "$root/verified-base.tar" -C "$restored"
+rm -- "$root/verified-base.tar"
+base_restore_seconds=$SECONDS
+[[ -f "$restored/PG_VERSION" && ! -e "$restored/postmaster.pid" ]]
 # Decrypt into a separate private temporary file; only copy verified output to PostgreSQL's requested path.
 cat > "$root/restore-wal.sh" <<'RESTORE'
 #!/usr/bin/env bash
@@ -99,4 +123,5 @@ done
 sql "DO \$\$ BEGIN IF pg_is_in_recovery() OR (SELECT array_agg(id ORDER BY id) FROM synthetic_wal) IS DISTINCT FROM ARRAY[1,2] THEN RAISE EXCEPTION 'incorrect encrypted WAL recovery'; END IF; END \$\$;"
 # Prove PostgreSQL actually consumed an archived segment, rather than only local pg_wal.
 grep -Eq 'restored log file "[A-F0-9]{24}" from archive' "$root/postgres.log"
+echo "QA06_ENCRYPTED_PHYSICAL_BASE passed: baseCiphertextBytes=$base_bytes baseRestoreSeconds=$base_restore_seconds corruptedBaseDenied=true recoveredFromCiphertext=true"
 echo "QA06_ENCRYPTED_WAL_PITR passed: encryptedSegments=${#segments[@]} recoverySeconds=$SECONDS corruptedDenied=true missingPrivateKeyDenied=true targetMarkers=1,2 laterMarkerAbsent=true"

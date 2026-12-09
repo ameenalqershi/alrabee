@@ -31,6 +31,7 @@ jobs:
             exec gosu postgres bash /qa/encrypted-wal-pitr-smoke.sh
           ' | tee /tmp/encrypted-wal-pitr.log
           grep -q 'QA06_ENCRYPTED_WAL_PITR passed:' /tmp/encrypted-wal-pitr.log
+          grep -q 'QA06_ENCRYPTED_PHYSICAL_BASE passed:' /tmp/encrypted-wal-pitr.log
       - run: bash infra/production/backup-crypto-smoke.sh
       - run: bash infra/production/backup-set-smoke.sh
       - run: bash infra/database-schema-smoke.sh --backup-drill
