@@ -111,8 +111,13 @@ def validate(env, uid=1654):
         for other, other_path in paths[:i]:
             if path == other_path or path in other_path.parents or other_path in path.parents:
                 errors.append(f"ALRABEE_{name}_PATH / ALRABEE_{other}_PATH: mounts must be distinct and nonnested")
+    transition = env.get("ALRABEE_DP_DECRYPTION_CERTIFICATE_PATH", "")
+    if transition not in ("", "/run/alrabee/tls/data-protection-transition.pfx"):
+        errors.append("ALRABEE_DP_DECRYPTION_CERTIFICATE_PATH: expected empty or the dedicated transition certificate path")
     if "SECRETS" in mounts:
         expected = set(SECRET_FILES)
+        if transition:
+            expected.add("WebSessions__KeyDecryptionCertificatePassword")
         if flags["EMAIL"]:
             expected.add("VerificationEmail__Password")
         for name in expected:
@@ -123,7 +128,7 @@ def validate(env, uid=1654):
         except OSError:
             errors.append("ALRABEE_SECRETS_PATH: cannot inspect directory entries")
     if "TLS" in mounts:
-        for name in CERT_FILES:
+        for name in CERT_FILES + (("data-protection-transition.pfx",) if transition else ()):
             private_path(mounts["TLS"] / name, name, False)
     return errors
 

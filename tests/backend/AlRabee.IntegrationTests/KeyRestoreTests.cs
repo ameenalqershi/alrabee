@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -56,6 +57,69 @@ public sealed class KeyRestoreTests(ApiFactory factory) : IClassFixture<ApiFacto
                 Assert.Throws<CryptographicException>(() => invalid.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector(purpose).Unprotect(protectedData));
         }
         finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void Two_certificate_transition_preserves_old_and_new_payloads_across_hosts()
+    {
+        var root = Directory.CreateTempSubdirectory("alrabee-cert-transition-");
+        try
+        {
+            var keys = root.CreateSubdirectory("keys");
+            var oldPath = Path.Combine(root.FullName, "old.pfx");
+            var newPath = Path.Combine(root.FullName, "new.pfx");
+            var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+            CreateCertificate(oldPath, password);
+            CreateCertificate(newPath, password);
+            using var oldCert = X509CertificateLoader.LoadPkcs12FromFile(oldPath, password);
+            using var newCert = X509CertificateLoader.LoadPkcs12FromFile(newPath, password);
+            var now = DateTimeOffset.UtcNow;
+            void Rotate(X509Certificate2 active, X509Certificate2 other, DateTimeOffset activation)
+            {
+                var services = new ServiceCollection();
+                services.AddLogging();
+                services.AddDataProtection().PersistKeysToFileSystem(keys).SetApplicationName("AlRabee.WebSessions.v1")
+                    .ProtectKeysWithCertificate(active).UnprotectKeysWithAnyCertificate(active, other);
+                using var sp = services.BuildServiceProvider();
+                sp.GetRequiredService<IKeyManager>().CreateNewKey(activation, now.AddDays(90));
+            }
+            WebApplicationFactory<Program> Host(string active, string additional) =>
+                factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["WebSessions:KeyRingDirectory"] = keys.FullName,
+                    ["WebSessions:KeyEncryptionCertificatePath"] = active,
+                    ["WebSessions:KeyEncryptionCertificatePassword"] = password,
+                    ["WebSessions:KeyDecryptionCertificatePath"] = additional,
+                    ["WebSessions:KeyDecryptionCertificatePassword"] = additional.Length == 0 ? "" : password
+                })));
+            IDataProtector Probe(WebApplicationFactory<Program> host) => host.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("QA04.certificate-transition");
+            Rotate(oldCert, newCert, now.AddDays(-1));
+            string oldPayload;
+            using (var before = Host(oldPath, "")) oldPayload = Probe(before).Protect("before transition");
+            using (var prepared = Host(oldPath, newPath)) Assert.Equal("before transition", Probe(prepared).Unprotect(oldPayload));
+            Rotate(newCert, oldCert, now.AddMinutes(-1));
+            string newPayload;
+            using (var switched = Host(newPath, oldPath))
+            {
+                Assert.Equal("before transition", Probe(switched).Unprotect(oldPayload));
+                newPayload = Probe(switched).Protect("after transition");
+            }
+            using (var prepared = Host(oldPath, newPath)) Assert.Equal("after transition", Probe(prepared).Unprotect(newPayload));
+            using (var restarted = Host(newPath, oldPath))
+            {
+                Assert.Equal("before transition", Probe(restarted).Unprotect(oldPayload));
+                Assert.Equal("after transition", Probe(restarted).Unprotect(newPayload));
+            }
+            using (var newOnly = Host(newPath, ""))
+            {
+                Assert.Equal("after transition", Probe(newOnly).Unprotect(newPayload));
+                Assert.Throws<CryptographicException>(() => Probe(newOnly).Unprotect(oldPayload));
+            }
+            using (var oldOnly = Host(oldPath, "")) Assert.Throws<CryptographicException>(() => Probe(oldOnly).Unprotect(newPayload));
+            using (var duplicate = Host(newPath, newPath)) Assert.ThrowsAny<Exception>(() => _ = duplicate.Services);
+            using (var missing = Host(newPath, Path.Combine(root.FullName, "missing.pfx"))) Assert.ThrowsAny<Exception>(() => _ = missing.Services);
+        }
+        finally { root.Delete(true); }
     }
 
     private static void CreateCertificate(string path, string password)

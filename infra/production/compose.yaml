@@ -22,6 +22,7 @@ services:
       RuntimeDependencies__StorageRoot: /var/lib/alrabee/storage
       WebSessions__KeyRingDirectory: /var/lib/alrabee/keys
       WebSessions__KeyEncryptionCertificatePath: /run/alrabee/tls/data-protection.pfx
+      WebSessions__KeyDecryptionCertificatePath: ${ALRABEE_DP_DECRYPTION_CERTIFICATE_PATH:-}
       PublicSessions__Enabled: ${ALRABEE_PUBLIC_SESSIONS:-false}
       DistributedCredentialLimits__Enabled: "true"
       SessionMaintenance__Enabled: ${ALRABEE_SESSION_MAINTENANCE:-false}

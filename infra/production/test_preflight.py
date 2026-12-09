@@ -82,6 +82,24 @@ class PreflightTests(unittest.TestCase):
         for key in ("ALRABEE_DB_PORT", "ALRABEE_STAFF_AUTH", "ALRABEE_DB_USER"):
             self.assertTrue(any(key in e for e in errors))
 
+    def test_certificate_transition_requires_private_pair(self):
+        self.env["ALRABEE_DP_DECRYPTION_CERTIFICATE_PATH"] = "/run/alrabee/tls/data-protection-transition.pfx"
+        errors = self.check()
+        self.assertTrue(any("WebSessions__KeyDecryptionCertificatePassword" in e for e in errors))
+        self.assertTrue(any("data-protection-transition.pfx" in e for e in errors))
+        secret = Path(self.env["ALRABEE_SECRETS_PATH"]) / "WebSessions__KeyDecryptionCertificatePassword"
+        cert = Path(self.env["ALRABEE_TLS_PATH"]) / "data-protection-transition.pfx"
+        self.fixture_file(secret)
+        self.fixture_file(cert)
+        self.assertEqual([], self.check())
+        cert.chmod(0o644)
+        self.assertTrue(any("data-protection-transition.pfx" in e for e in self.check()))
+        cert.chmod(0o600)
+        self.env["ALRABEE_DP_DECRYPTION_CERTIFICATE_PATH"] = "/tmp/other.pfx"
+        self.assertTrue(any("ALRABEE_DP_DECRYPTION_CERTIFICATE_PATH" in e for e in self.check()))
+        self.env["ALRABEE_DP_DECRYPTION_CERTIFICATE_PATH"] = ""
+        self.assertTrue(any("unexpected configuration" in e for e in self.check()))
+
     def test_email_requires_own_secret_and_settings(self):
         self.env.update(ALRABEE_EMAIL="true", ALRABEE_SESSION_MAINTENANCE="true")
         self.assertTrue(any("VerificationEmail__Password" in e for e in self.check()))
