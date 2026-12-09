@@ -117,12 +117,16 @@ public sealed class EfCoordination(AlRabeeDbContext db, TimeProvider clock) : IC
         if (!await Auth(actor, session, true, StaffPermission.CoordinateInterviews, "Candidate", ct)) return new(CoordinationOutcome.Forbidden);
         var app = await App(application, actor, true, true, ct); if (app == null) return new(CoordinationOutcome.NotFound);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({input.Id.ToString("D")},20))", ct);
+        // PostgreSQL timestamps store microseconds, while .NET accepts 100ns ticks.
+        // Use the same canonical instant for replay comparison, validation and persistence.
+        var canonical = input.StartsAt.AddTicks(-(input.StartsAt.Ticks % 10));
+        var start = canonical.ToUniversalTime();
         var prior = await db.Set<InterviewRecord>().AsNoTracking().SingleOrDefaultAsync(i => i.Id == input.Id, ct);
-        if (prior != null) return prior.ApplicationId == application && prior.CreatedBy == actor && prior.StartsAt == input.StartsAt && prior.DurationMinutes == input.DurationMinutes && prior.TimeZone == input.TimeZone && prior.Mode == input.Mode && prior.Instructions == input.Instructions!.Trim() ? new(CoordinationOutcome.Replayed, Item(prior)) : new(CoordinationOutcome.Conflict);
+        if (prior != null) return prior.ApplicationId == application && prior.CreatedBy == actor && prior.StartsAt == start && prior.DurationMinutes == input.DurationMinutes && prior.TimeZone == input.TimeZone && prior.Mode == input.Mode && prior.Instructions == input.Instructions!.Trim() ? new(CoordinationOutcome.Replayed, Item(prior)) : new(CoordinationOutcome.Conflict);
         var now = clock.GetUtcNow();
-        if (!CoordinationPolicy.Appointment(input.StartsAt, input.DurationMinutes, input.TimeZone, input.Mode, input.Instructions, now)) return new(CoordinationOutcome.Invalid);
+        if (!CoordinationPolicy.Appointment(canonical, input.DurationMinutes, input.TimeZone, input.Mode, input.Instructions, now)) return new(CoordinationOutcome.Invalid);
         if (app.Status != "Interview" || !await db.PublicAccounts.AnyAsync(a => a.UserId == app.CandidateId && a.Kind == "Candidate" && !a.Suspended && !a.Erased, ct)) return new(CoordinationOutcome.Conflict);
-        var start = input.StartsAt.ToUniversalTime(); var end = start.AddMinutes(input.DurationMinutes);
+        var end = start.AddMinutes(input.DurationMinutes);
         var active = db.Set<InterviewRecord>().Where(i => i.Status == "Invited" || i.Status == "Confirmed");
         if (await active.AnyAsync(i => i.ApplicationId == application, ct) ||
             await (from i in active join a in db.Applications on i.ApplicationId equals a.Id where a.CandidateId == app.CandidateId && i.StartsAt < end && i.StartsAt.AddMinutes(i.DurationMinutes) > start select i).AnyAsync(ct)) return new(CoordinationOutcome.Conflict);
