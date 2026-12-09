@@ -1,4 +1,4 @@
-"""Authenticate a closed, encrypted logical backup set; never restore a live DB."""
+"""Authenticate a closed, encrypted logical or physical backup set; never restore a live DB."""
 import argparse
 import datetime as dt
 import hashlib
@@ -47,6 +47,24 @@ def schema_version(value):
     return value
 
 
+def expected_context(value, physical):
+    if physical:
+        require(type(value) is int and 0 < value < 2**64, "Invalid PostgreSQL system identifier")
+        return "systemIdentifier", str(value), "alrabee-physical-backup-v1"
+    return "migrationCount", schema_version(value), "alrabee-logical-backup-v1"
+
+
+def object_names(names, physical):
+    names = set(names)
+    if physical:
+        require("base.tar.gpg" in names and 2 <= len(names) <= 257 and all(
+            name == "base.tar.gpg" or re.fullmatch(r"[0-9A-F]{24}\.gpg", name) for name in names),
+            "Invalid physical backup object names or count")
+    else:
+        require(names == set(OBJECTS), "Unexpected logical backup object names")
+    return tuple(sorted(names))
+
+
 def transfer(source, destination=None, cap=None):
     """Hash the exact bytes copied to a new private file, rejecting nonregular inputs."""
     fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -82,29 +100,30 @@ def gpg(home, *args):
     return result.stdout.decode("utf-8")
 
 
-def signed_manifest(source, signer_home, signer, set_id, migration_count):
+def signed_manifest(source, signer_home, signer, set_id, migration_count, physical=False):
     source = private_dir(source)
     signer_home = private_dir(signer_home)
     signer = fingerprint(signer)
     set_id = identity(set_id)
-    migration_count = schema_version(migration_count)
-    require(set(p.name for p in source.iterdir()) == set(OBJECTS), "Set must contain only the two sealed objects")
+    field, context, format_name = expected_context(migration_count, physical)
+    names = object_names((p.name for p in source.iterdir()), physical)
     manifest = {
-        "format": "alrabee-logical-backup-v1",
+        "format": format_name,
         "setId": set_id,
         "createdAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "migrationCount": migration_count,
-        "objects": {name: transfer(source / name) for name in OBJECTS},
+        field: context,
+        "objects": {name: transfer(source / name) for name in names},
     }
     # Both outputs are new files. An incomplete pair can never be accepted by verify.
     with tempfile.TemporaryDirectory(prefix=".manifest-", dir=source) as work:
         path = Path(work)
         (path / "manifest.json").write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n")
+        require((path / "manifest.json").stat().st_size <= MAX_METADATA, "Metadata exceeds limit")
         gpg(signer_home, "--local-user", signer + "!", "--output", path / "manifest.sig",
             "--digest-algo", "SHA256", "--detach-sign", path / "manifest.json")
         for name in METADATA:
             os.link(path / name, source / name)
-    require(set(p.name for p in source.iterdir()) == set(OBJECTS + METADATA), "Unexpected backup set contents")
+    require(set(p.name for p in source.iterdir()) == set(names + METADATA), "Unexpected backup set contents")
 
 
 def no_duplicates(pairs):
@@ -115,19 +134,22 @@ def no_duplicates(pairs):
     return obj
 
 
-def read_manifest(path, set_id, migration_count):
+def read_manifest(path, set_id, migration_count, physical=False):
+    field, context, format_name = expected_context(migration_count, physical)
     manifest = json.loads(path.read_text(), object_pairs_hook=no_duplicates)
-    require(type(manifest) is dict and set(manifest) == {"format", "setId", "createdAt", "migrationCount", "objects"},
+    require(type(manifest) is dict and set(manifest) == {"format", "setId", "createdAt", field, "objects"},
             "Unexpected manifest schema")
-    require(manifest["format"] == "alrabee-logical-backup-v1" and identity(manifest["setId"]) == set_id,
+    require(manifest["format"] == format_name and identity(manifest["setId"]) == set_id,
             "Backup set identity mismatch")
-    require(schema_version(manifest["migrationCount"]) == migration_count, "Migration count mismatch")
+    require(type(manifest[field]) is type(context) and manifest[field] == context,
+            "System identifier mismatch" if physical else "Migration count mismatch")
     timestamp = manifest["createdAt"]
     require(type(timestamp) is str and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", timestamp),
             "Invalid manifest time")
     dt.datetime.strptime(timestamp, "%Y-%m-%dT%H:%M:%SZ")
     objects = manifest["objects"]
-    require(type(objects) is dict and set(objects) == set(OBJECTS), "Unexpected object names")
+    require(type(objects) is dict, "Unexpected object names")
+    object_names(objects, physical)
     for item in objects.values():
         require(type(item) is dict and set(item) == {"size", "sha256"}, "Unexpected object metadata")
         require(type(item["size"]) is int and item["size"] > 0 and type(item["sha256"]) is str
@@ -135,12 +157,14 @@ def read_manifest(path, set_id, migration_count):
     return objects
 
 
-def verify_copy(source, parent, public_key, signer, set_id, migration_count):
+def verify_copy(source, parent, public_key, signer, set_id, migration_count, physical=False):
     source, parent = private_dir(source), private_dir(parent)
     signer, set_id = fingerprint(signer), identity(set_id)
-    migration_count = schema_version(migration_count)
+    expected_context(migration_count, physical)
     require(source != parent and source not in parent.parents, "Verified staging must be outside source")
-    require(set(p.name for p in source.iterdir()) == set(OBJECTS + METADATA), "Incomplete or unexpected backup set")
+    entries = {p.name for p in source.iterdir()}
+    require(set(METADATA) <= entries, "Incomplete backup set")
+    names = object_names(entries - set(METADATA), physical)
     stage = Path(tempfile.mkdtemp(prefix="verified-", dir=parent))
     try:
         for name in METADATA:
@@ -170,10 +194,12 @@ def verify_copy(source, parent, public_key, signer, set_id, migration_count):
             finally:
                 subprocess.run(["gpgconf", "--homedir", str(home), "--kill", "all"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-        objects = read_manifest(stage / "manifest.json", set_id, migration_count)
-        for name in OBJECTS:
+        objects = read_manifest(stage / "manifest.json", set_id, migration_count, physical)
+        require(set(objects) == set(names), "Manifest and archive inventory mismatch")
+        for name in names:
             require(transfer(source / name, stage / name, objects[name]["size"]) == objects[name], "Ciphertext digest or size mismatch")
         # Only return the verified private copy, never the untrusted original paths.
+        require({p.name for p in source.iterdir()} == set(names + METADATA), "Archive inventory changed")
         return stage
     except BaseException:
         shutil.rmtree(stage)
@@ -190,19 +216,20 @@ def main():
         command.add_argument("key")
         command.add_argument("fingerprint")
         command.add_argument("set_id")
-        command.add_argument("migration_count", type=int)
+        command.add_argument("migration_count", type=int, help="Expected migration count, or system identifier with --physical")
+        command.add_argument("--physical", action="store_true", help="Closed physical base and WAL set")
         if name == "verify":
             command.add_argument("staging_parent")
     args = parser.parse_args()
     try:
         if args.action == "sign":
-            signed_manifest(args.source, args.key, args.fingerprint, args.set_id, args.migration_count)
+            signed_manifest(args.source, args.key, args.fingerprint, args.set_id, args.migration_count, args.physical)
         else:
-            print(verify_copy(args.source, args.staging_parent, args.key, args.fingerprint, args.set_id, args.migration_count))
+            print(verify_copy(args.source, args.staging_parent, args.key, args.fingerprint, args.set_id, args.migration_count, args.physical))
     except (OSError, ValueError, TypeError, AttributeError, IndexError, KeyError) as error:
         # No sensitive content, command arguments, paths or GPG logs in failures.
         print("Backup set rejected: " + (str(error) if type(error) is ValueError and error.args and
-              str(error) in {"Ciphertext digest or size mismatch", "Backup set identity mismatch", "Migration count mismatch"} else "validation failed"),
+              str(error) in {"Ciphertext digest or size mismatch", "Backup set identity mismatch", "Migration count mismatch", "System identifier mismatch"} else "validation failed"),
               file=sys.stderr)
         return 1
     return 0
