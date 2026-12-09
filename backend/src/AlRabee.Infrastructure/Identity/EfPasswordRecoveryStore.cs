@@ -18,7 +18,11 @@ public sealed class EfPasswordRecoveryStore(AlRabeeDbContext db, IDataProtection
         if (user is null || !user.EmailConfirmed || user.PasswordHash is null) return null;
         var account = await db.PublicAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == user.Id, cancellationToken);
         if (account is null || account.Suspended || account.Kind is not ("Candidate" or "Employer")) return null;
-        var existing = await db.PasswordRecoveries.SingleOrDefaultAsync(x => x.UserId == user.Id, cancellationToken);
+        // Serialize with delivery before reading the tracked retry state. Otherwise a failed send
+        // can increment MailAttempts between this read and SaveChanges, inheriting the old count.
+        var existing = (await db.PasswordRecoveries.FromSqlInterpolated($"SELECT * FROM recruitment.\"PasswordRecoveries\" WHERE \"UserId\" = {user.Id} FOR UPDATE")
+            .ToListAsync(cancellationToken)).SingleOrDefault();
+        if (token.ExpiresAt <= clock.GetUtcNow()) return null;
         if (existing is not null && existing.IssuedAt > token.IssuedAt.AddMinutes(-2)) return null;
         if (existing is null)
         {

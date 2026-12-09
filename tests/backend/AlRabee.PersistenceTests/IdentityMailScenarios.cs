@@ -90,11 +90,46 @@ internal static class IdentityMailScenarios
             var recoveryRow = await read.PasswordRecoveries.AsNoTracking().SingleAsync(x => x.UserId == user);
             Assert.NotNull(recoveryRow.PendingMail);
             Assert.DoesNotContain(priorRecovery.Secret, recoveryRow.PendingMail!);
-            sender.Accept = false;
-            Assert.True(await Dispatch(true, restarted));
+            // A failing delivery holds the recovery row while a new issue waits. Observe the
+            // actual PostgreSQL lock, rather than relying on task scheduling or sleeps alone.
             clock.Now = clock.Now.AddMinutes(2);
-            var rotated = (await Recovery())!;
+            sender.Accept = false;
+            sender.Entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            sender.Release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var issuer = new AlRabeeDbContext(options);
+            await issuer.Database.OpenConnectionAsync();
+            var pid = await issuer.Database.SqlQueryRaw<int>("SELECT pg_backend_pid() AS \"Value\"").SingleAsync();
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var send = Dispatch(true, restarted);
+            Task<VerificationDelivery?>? issue = null;
+            try
+            {
+                await sender.Entered.Task.WaitAsync(deadline.Token);
+                issue = new PasswordRecoveryService(new EfPasswordRecoveryStore(issuer, keyRing, clock), tokens, passwords, clock)
+                    .RequestAsync(email, deadline.Token);
+                var blocked = false;
+                while (!issue.IsCompleted && !deadline.IsCancellationRequested)
+                {
+                    blocked = await read.Database.SqlQuery<int>($"SELECT cardinality(pg_blocking_pids({pid})) AS \"Value\"").SingleAsync(deadline.Token) > 0;
+                    if (blocked) break;
+                    await Task.Delay(25, deadline.Token);
+                }
+                Assert.True(blocked, "Recovery rotation did not serialize with delivery.");
+            }
+            finally
+            {
+                sender.Release.TrySetResult();
+                await send;
+                if (issue is not null) await issue;
+                sender.Entered = null;
+                sender.Release = null;
+            }
+            var rotated = (await issue!)!.Token;
             Assert.NotEqual(priorRecovery.Digest, rotated.Digest);
+            recoveryRow = await read.PasswordRecoveries.AsNoTracking().SingleAsync(x => x.UserId == user);
+            Assert.Equal(rotated.Digest, recoveryRow.Digest);
+            Assert.Equal(0, recoveryRow.MailAttempts);
+            Assert.Equal(rotated.IssuedAt, recoveryRow.MailNextAttemptAt);
             sender.Accept = true;
             Assert.True(await Dispatch(true, restarted));
             Assert.Equal(rotated.Secret, sender.Token!.Secret);
