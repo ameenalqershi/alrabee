@@ -31,6 +31,7 @@ jobs:
           dotnet test tests/backend/AlRabee.PersistenceTests/AlRabee.PersistenceTests.csproj -c Release --logger 'trx;LogFileName=testcontainers.trx' --results-directory test-results/testcontainers
           grep -q 'QA02_TESTCONTAINERS passed' test-results/testcontainers/testcontainers.trx
           grep -q 'QA03_HTTP_DB_JOURNEY passed:' test-results/testcontainers/testcontainers.trx
+          grep -q 'QA04_PROTECTED_KEY_RESTORE passed:' test-results/testcontainers/testcontainers.trx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
