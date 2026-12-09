@@ -70,7 +70,9 @@ for(const node of ['1-15','1-73','1-128','1-159','1-186','1-207','1-233','1-262'
    await bounds(page.getByRole('button',{name:'إنهاء الجلسات الأخرى'}),[40,708,240,48]);
   }else if(node==='14-4983'){
    await bounds(page.locator('main h1'),[345,116,750,41]);
-   const form=await page.locator('main form').boundingBox();expect(form!.width).toBe(690);
+   await bounds(page.locator('main form').locator('..'),[345,222,750,300]);
+   await bounds(page.locator('main h2'),[375,240,690,24]);
+   await bounds(page.locator('#confirmation-token'),[375,306,690,54]);
   }else if(node==='1-207'){
    for(let i=0;i<3;i++)await bounds(page.locator('main article').nth(i),[300,220+i*130,840,110]);
   }else if(node==='1-233'){
