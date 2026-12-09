@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.14" />
     <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
-    <ProjectReference Include="../../../backend/src/AlRabee.Infrastructure/AlRabee.Infrastructure.csproj" />
+    <ProjectReference Include="../../../backend/src/AlRabee.Api/AlRabee.Api.csproj" />
   </ItemGroup>
 </Project>

@@ -160,6 +160,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
             await OrganizationScenarios.VerifyAsync(options);
             await StaffingLifecycleScenarios.VerifyAsync(options);
             await PublicJobSearchScenarios.VerifyAsync(options, candidate, other, output);
+            await HttpRecruitmentScenarios.VerifyAsync(connection!, options, output);
         }
         finally
         {
