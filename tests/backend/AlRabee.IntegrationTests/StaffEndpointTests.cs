@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using AlRabee.Application.Authorization;
+using AlRabee.Application.Identity.Security;
 using AlRabee.Application.Staffing;
 using AlRabee.Application.Jobs;
 using AlRabee.Application.Applications;
@@ -53,6 +54,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
             await File.WriteAllBytesAsync(certPath, cert.Export(X509ContentType.Pfx, passphrase));
             var auth = new AuthenticationStub();
+            var throttle = new StaffThrottleStub();
             var management = new ManagementStub();
             var staffing = new StaffingStub();
             var jobs = new JobStub();
@@ -65,6 +67,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
                 builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["StaffAuthentication:Enabled"] = "true",
+                    ["DistributedCredentialLimits:Enabled"] = "true",
                     ["StaffAuthentication:WebEnabled"] = "true",
                     ["StaffAuthentication:WebOrigin"] = "https://localhost",
                     ["WebSessions:KeyRingDirectory"] = directory,
@@ -76,6 +79,8 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
                     services.RemoveAll<IStaffAuthentication>();
                     services.RemoveAll<IStaffPermissionManagement>();
                     services.AddSingleton<IStaffAuthentication>(auth);
+                    services.RemoveAll<ICredentialThrottle>();
+                    services.AddSingleton<ICredentialThrottle>(throttle);
                     services.AddSingleton<IStaffPermissionManagement>(management);
                     services.RemoveAll<IStaffingRequests>();
                     services.AddSingleton<IStaffingRequests>(staffing);
@@ -101,6 +106,21 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             Assert.Equal(HttpStatusCode.Unauthorized, publicToken.StatusCode);
             Assert.Equal(0, auth.AuthenticationCalls);
             client.DefaultRequestHeaders.Authorization = null;
+            throttle.AllowAccount = false;
+            using (var limited = await client.PostAsJsonAsync(Root + "/sessions/login", new { email = " Staff@Example.Invalid ", password = Password, code = "000000" }))
+            {
+                Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+                Assert.Equal("60", limited.Headers.GetValues("Retry-After").Single());
+                Assert.Equal("staff-login", throttle.Purpose);
+                Assert.Equal("STAFF@EXAMPLE.INVALID", throttle.Account);
+                Assert.Equal(0, auth.LoginCalls);
+            }
+            throttle.Unavailable = true;
+            using (var unavailable = await client.PostAsJsonAsync(Root + "/sessions/login", new { email = "staff@example.invalid", password = Password, code = "000000" }))
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+            Assert.Equal(0, auth.LoginCalls);
+            throttle.Unavailable = false;
+            throttle.AllowAccount = true;
             using var wrong = await client.PostAsJsonAsync(Root + "/sessions/login", new { email = "staff@example.invalid", password = Password, code = "000000" });
             Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
             using var login = await client.PostAsJsonAsync(Root + "/sessions/login", new { email = "staff@example.invalid", password = Password, code = "123456", role = "PlatformAdmin" });
@@ -240,13 +260,13 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
             using var revoked = await client.GetAsync(Root + "/sessions/current");
             Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
-            await VerifyBrowser(host, auth, management, staffing, jobs, applications, candidates, target);
+            await VerifyBrowser(host, auth, management, staffing, jobs, applications, candidates, target, throttle);
         }
         finally { Directory.Delete(directory, true); }
     }
 
     private static async Task VerifyBrowser(WebApplicationFactory<Program> host, AuthenticationStub auth,
-        ManagementStub management, StaffingStub staffing, JobStub jobs, ApplicationLifecycleStub applications, StaffCandidatesStub candidates, Guid target)
+        ManagementStub management, StaffingStub staffing, JobStub jobs, ApplicationLifecycleStub applications, StaffCandidatesStub candidates, Guid target, StaffThrottleStub throttle)
     {
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
         const string web = Root + "/web";
@@ -268,6 +288,21 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
         client.DefaultRequestHeaders.Remove("Origin");
         client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        var before = auth.LoginCalls;
+        throttle.AllowAccount = false;
+        using (var limited = await client.PostAsJsonAsync(web + "/sessions/login", request))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+            Assert.Equal("staff-login", throttle.Purpose);
+            Assert.Equal("STAFF@EXAMPLE.INVALID", throttle.Account);
+            Assert.Equal(before, auth.LoginCalls);
+        }
+        throttle.Unavailable = true;
+        using (var unavailable = await client.PostAsJsonAsync(web + "/sessions/login", request))
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+        Assert.Equal(before, auth.LoginCalls);
+        throttle.Unavailable = false;
+        throttle.AllowAccount = true;
         using var login = await client.PostAsJsonAsync(web + "/sessions/login", request);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         Assert.DoesNotContain("accessToken", await login.Content.ReadAsStringAsync());
@@ -330,6 +365,21 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
     }
 
+    private sealed class StaffThrottleStub : ICredentialThrottle
+    {
+        public bool AllowAccount { get; set; } = true;
+        public bool Unavailable { get; set; }
+        public string? Purpose { get; private set; }
+        public string? Account { get; private set; }
+        public Task<bool> TryAcquireAsync(string scope, string clientKey, CancellationToken ct) => Task.FromResult(true);
+        public Task<bool> TryAcquireAccountAsync(string purpose, string normalizedEmail, CancellationToken ct)
+        {
+            Purpose = purpose;
+            Account = normalizedEmail;
+            return Unavailable ? Task.FromException<bool>(new InvalidOperationException("Synthetic limiter unavailable")) : Task.FromResult(AllowAccount);
+        }
+    }
+
     private sealed class AuthenticationStub : IStaffAuthentication
     {
         public Guid User { get; } = Guid.NewGuid();
@@ -337,10 +387,12 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         public string Token { get; } = "s_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         public IReadOnlyList<StaffPermission> Permissions { get; set; } = [StaffPermission.PublishJob];
         public int AuthenticationCalls { get; private set; }
+        public int LoginCalls { get; private set; }
         private bool _active;
         private StaffIdentity Identity => new(User, Session, DateTimeOffset.UtcNow.AddMinutes(15), Permissions);
         public Task<StaffGrant?> LoginAsync(string? email, string? password, string? code, CancellationToken ct = default)
         {
+            LoginCalls++;
             if (password != Password || code != "123456") return Task.FromResult<StaffGrant?>(null);
             _active = true;
             return Task.FromResult<StaffGrant?>(new StaffGrant(Identity, Token));

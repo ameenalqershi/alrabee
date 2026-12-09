@@ -47,6 +47,17 @@ internal static class CredentialThrottleScenarios
         Assert.All(targetWindows, x => Assert.InRange(x.Count, 1, 5));
         Assert.Equal(targetAttempts.Count(x => x), targetWindows.Sum(x => x.Count));
         if (targetWindows.Length == 1) Assert.Equal(5, targetAttempts.Count(x => x));
+        // Staff and public account buckets remain independent, but all staff clients share one normalized account budget.
+        var staffAttempts = await Task.WhenAll(Enumerable.Range(0, 12).Select(i => Target("staff-login",
+            i % 2 == 0 ? "synthetic@example.invalid" : "SYNTHETIC@EXAMPLE.INVALID")));
+        var staffBucket = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("account:staff-login:SYNTHETIC@EXAMPLE.INVALID")));
+        var staffWindows = await read.CredentialThrottles.AsNoTracking().Where(x => x.Scope == "sessions" && x.Bucket == staffBucket).ToListAsync();
+        Assert.NotEmpty(staffWindows);
+        Assert.All(staffWindows, x => Assert.InRange(x.Count, 1, 5));
+        Assert.Equal(staffAttempts.Count(x => x), staffWindows.Sum(x => x.Count));
+        if (staffWindows.Count == 1) Assert.Equal(5, staffAttempts.Count(x => x));
+        Assert.NotEqual(targetBucket, staffBucket);
+        Assert.True(await Target("staff-login", "another@example.invalid"));
         Assert.True(await Target("public-login", "another@example.invalid"));
         Assert.True(await Target("recovery", "synthetic@example.invalid"));
         Assert.True(await Target("verification", "synthetic@example.invalid"));
