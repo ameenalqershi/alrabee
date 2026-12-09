@@ -1,0 +1,29 @@
+flowchart TD
+ N1["انتقال حالة الطلب يكتب حدث Outbox"]:::process
+ N2["عامل مفعل يلتقط أحداثاً بقفل SKIP LOCKED"]:::process
+ N1 --> N2
+ N3{"إشعار إلزامي أو التفضيل يسمح؟"}:::decision
+ N2 --> N3
+ N4(["تعليم الحدث معالجاً"]):::terminal
+ N3 -->|لا| N4
+ N5["إنشاء إشعار فريد وتعليم الحدث ذرياً"]:::process
+ N3 -->|نعم| N5
+ N6{"نجحت المعاملة؟"}:::decision
+ N5 --> N6
+ N7(["صندوق الحساب"]):::terminal
+ N6 -->|نعم| N7
+ N8["تسجيل محاولة وتأخير إعادة المحاولة"]:::process
+ N6 -->|لا| N8
+ N9{"بلغ حد المحاولات؟"}:::decision
+ N8 --> N9
+ N10(["فشل نهائي وتنبيه"]):::reject
+ N9 -->|نعم| N10
+ N11(["انتظار إعادة المحاولة"]):::terminal
+ N9 -->|لا| N11
+classDef employer fill:#E8F1FC,stroke:#4277AD,color:#163B62,stroke-width:1.5px
+classDef staff fill:#FFF0DB,stroke:#BD771E,color:#703B08,stroke-width:1.5px
+classDef candidate fill:#E0F4ED,stroke:#3D8D75,color:#155747,stroke-width:1.5px
+classDef decision fill:#FFF9E8,stroke:#AB8A32,color:#594410,stroke-width:1.5px
+classDef terminal fill:#F3F4F6,stroke:#7B8794,color:#263445,stroke-width:1.5px
+classDef reject fill:#FCE9E9,stroke:#BB6262,color:#812F2F,stroke-width:1.5px
+classDef process fill:#EBF0F5,stroke:#778CA3,color:#24384E,stroke-width:1.5px

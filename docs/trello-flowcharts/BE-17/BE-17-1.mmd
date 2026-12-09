@@ -1,0 +1,17 @@
+flowchart TD
+ N1["طلب سجل تدقيق"]:::staff
+ N2{"جلسة وإذن ReadAudit؟"}:::decision
+ N1 --> N2
+ N3(["رفض"]):::reject
+ N2 -->|لا| N3
+ N4["استعلام بمؤشر ثابت وتصفية"]:::process
+ N2 -->|نعم| N4
+ N5(["سجل قراءة فقط دون تغيير الأحداث"]):::terminal
+ N4 --> N5
+classDef employer fill:#E8F1FC,stroke:#4277AD,color:#163B62,stroke-width:1.5px
+classDef staff fill:#FFF0DB,stroke:#BD771E,color:#703B08,stroke-width:1.5px
+classDef candidate fill:#E0F4ED,stroke:#3D8D75,color:#155747,stroke-width:1.5px
+classDef decision fill:#FFF9E8,stroke:#AB8A32,color:#594410,stroke-width:1.5px
+classDef terminal fill:#F3F4F6,stroke:#7B8794,color:#263445,stroke-width:1.5px
+classDef reject fill:#FCE9E9,stroke:#BB6262,color:#812F2F,stroke-width:1.5px
+classDef process fill:#EBF0F5,stroke:#778CA3,color:#24384E,stroke-width:1.5px

@@ -1,0 +1,25 @@
+flowchart TD
+ N1["إدارة مخولة تطلب إنشاء إعلان"]:::staff
+ N2{"احتياج معتمد وجهة موثقة ولا إعلان غير نهائي؟"}:::decision
+ N1 --> N2
+ N3(["رفض"]):::reject
+ N2 -->|لا| N3
+ N4["مسودة"]:::process
+ N2 -->|نعم| N4
+ N5["قيد المراجعة"]:::process
+ N4 --> N5
+ N6{"قرار النشر أو الرفض؟"}:::decision
+ N5 --> N6
+ N7(["مرفوض"]):::reject
+ N6 -->|رفض| N7
+ N8["إعادة فحص الإذن والاحتياج والنسخة"]:::process
+ N6 -->|نشر| N8
+ N9(["منشور"]):::terminal
+ N8 --> N9
+classDef employer fill:#E8F1FC,stroke:#4277AD,color:#163B62,stroke-width:1.5px
+classDef staff fill:#FFF0DB,stroke:#BD771E,color:#703B08,stroke-width:1.5px
+classDef candidate fill:#E0F4ED,stroke:#3D8D75,color:#155747,stroke-width:1.5px
+classDef decision fill:#FFF9E8,stroke:#AB8A32,color:#594410,stroke-width:1.5px
+classDef terminal fill:#F3F4F6,stroke:#7B8794,color:#263445,stroke-width:1.5px
+classDef reject fill:#FCE9E9,stroke:#BB6262,color:#812F2F,stroke-width:1.5px
+classDef process fill:#EBF0F5,stroke:#778CA3,color:#24384E,stroke-width:1.5px
