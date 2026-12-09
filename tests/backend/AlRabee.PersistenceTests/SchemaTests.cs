@@ -150,6 +150,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
             await VerifyCentralStaffing(db, options, candidate, other, company, company2, now);
             await AuthorizationScenarios.VerifyAsync(options, candidate, other, company, company2, application.Id, doc);
             await ProtectedKeyRestoreScenarios.VerifyAsync(options, output);
+            await CertificateTransitionScenarios.VerifyAsync(options, output);
             await IdentityMailScenarios.VerifyAsync(options);
             await RegistrationScenarios.VerifyAsync(options);
             await SessionScenarios.VerifyAsync(options);

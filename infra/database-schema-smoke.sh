@@ -31,6 +31,7 @@ cd backend
 dotnet test ../tests/backend/AlRabee.PersistenceTests/AlRabee.PersistenceTests.csproj -c Release --logger 'trx;LogFileName=persistence.trx' --results-directory ../test-results/schema --collect "XPlat Code Coverage"
 grep -q 'QA03_HTTP_DB_JOURNEY passed:' ../test-results/schema/persistence.trx
 grep -q 'QA04_PROTECTED_KEY_RESTORE passed:' ../test-results/schema/persistence.trx
+grep -q 'QA04_CERTIFICATE_DB_TRANSITION passed:' ../test-results/schema/persistence.trx
 
 
 if [[ "${1:-}" == "--backup-drill" ]]; then
