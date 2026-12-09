@@ -30,8 +30,12 @@ public sealed class RuntimeDependencyOptionsTests
     private static RuntimeDependencyOptions Create(string password = "synthetic", int port = 5432, string? root = null, string host = "localhost") =>
         new()
         {
-            Enabled = true, PostgresHost = host, PostgresPort = port,
-            PostgresDatabase = "test", PostgresUsername = "test", PostgresPassword = password,
+            Enabled = true,
+            PostgresHost = host,
+            PostgresPort = port,
+            PostgresDatabase = "test",
+            PostgresUsername = "test",
+            PostgresPassword = password,
             StorageRoot = root ?? Path.GetTempPath()
         };
 }

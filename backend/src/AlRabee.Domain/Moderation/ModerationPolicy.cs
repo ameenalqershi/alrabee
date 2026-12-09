@@ -1,4 +1,5 @@
 namespace AlRabee.Domain.Moderation;
+
 public static class ModerationPolicy
 {
     public static bool ValidReason(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 2000 &&

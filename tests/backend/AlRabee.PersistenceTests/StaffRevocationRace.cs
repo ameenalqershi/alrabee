@@ -13,8 +13,14 @@ internal static class StaffRevocationRace
     {
         var session = Guid.NewGuid();
         await using var observer = new AlRabeeDbContext(options);
-        observer.StaffSessions.Add(new StaffSessionRecord { Id = session, UserId = actor,
-            Digest = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), CreatedAt = now.AddMinutes(-1), ExpiresAt = now.AddMinutes(10) });
+        observer.StaffSessions.Add(new StaffSessionRecord
+        {
+            Id = session,
+            UserId = actor,
+            Digest = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
+            CreatedAt = now.AddMinutes(-1),
+            ExpiresAt = now.AddMinutes(10)
+        });
         await observer.SaveChangesAsync();
         await using var blocker = new AlRabeeDbContext(options);
         await using var reader = new AlRabeeDbContext(options);

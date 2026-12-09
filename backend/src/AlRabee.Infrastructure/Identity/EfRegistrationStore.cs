@@ -17,14 +17,22 @@ public sealed class EfRegistrationStore(AlRabeeDbContext db, IDataProtectionProv
         var id = Guid.NewGuid();
         db.Users.Add(new UserRecord
         {
-            Id = id, NormalizedEmail = details.NormalizedEmail, DisplayName = details.DisplayName,
-            PasswordHash = passwordHash, EmailConfirmed = false, CreatedAt = token.IssuedAt
+            Id = id,
+            NormalizedEmail = details.NormalizedEmail,
+            DisplayName = details.DisplayName,
+            PasswordHash = passwordHash,
+            EmailConfirmed = false,
+            CreatedAt = token.IssuedAt
         });
         db.PublicAccounts.Add(new PublicAccountRecord { UserId = id, Email = details.Email, Kind = details.Kind.ToString() });
         db.EmailVerifications.Add(new EmailVerificationRecord
         {
-            UserId = id, Digest = token.Digest, IssuedAt = token.IssuedAt, ExpiresAt = token.ExpiresAt,
-            PendingMail = IdentityMailProtection.Protect(protection, false, id, token), MailNextAttemptAt = token.IssuedAt
+            UserId = id,
+            Digest = token.Digest,
+            IssuedAt = token.IssuedAt,
+            ExpiresAt = token.ExpiresAt,
+            PendingMail = IdentityMailProtection.Protect(protection, false, id, token),
+            MailNextAttemptAt = token.IssuedAt
         });
         try
         {

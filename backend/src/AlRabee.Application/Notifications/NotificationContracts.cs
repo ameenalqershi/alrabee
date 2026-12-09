@@ -1,4 +1,5 @@
 namespace AlRabee.Application.Notifications;
+
 public sealed record NotificationItem(Guid Id, string Type, string Body, Guid? ApplicationId, DateTimeOffset CreatedAt, DateTimeOffset? ReadAt);
 public sealed record NotificationCursor(DateTimeOffset CreatedAt, Guid Id);
 public sealed record NotificationPage(IReadOnlyList<NotificationItem> Items, NotificationCursor? Next, long UnreadCount);

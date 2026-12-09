@@ -1,4 +1,5 @@
 namespace AlRabee.Infrastructure.Persistence.Records.Privacy;
+
 public sealed class ErasureRequestRecord
 {
     public Guid Id { get; set; }

@@ -113,8 +113,14 @@ internal static class CandidateCvScenarios
             var job = await db.Jobs.AsNoTracking().FirstAsync(x => x.Status == "Published");
             var application = new AlRabee.Infrastructure.Persistence.Records.Applications.ApplicationRecord
             {
-                Id = Guid.NewGuid(), CandidateId = owner, OrganizationId = job.OrganizationId, JobId = job.Id,
-                DocumentId = replacement.Id, Status = "Submitted", CreatedAt = clock.Now, UpdatedAt = clock.Now
+                Id = Guid.NewGuid(),
+                CandidateId = owner,
+                OrganizationId = job.OrganizationId,
+                JobId = job.Id,
+                DocumentId = replacement.Id,
+                Status = "Submitted",
+                CreatedAt = clock.Now,
+                UpdatedAt = clock.Now
             };
             db.Applications.Add(application);
             await db.SaveChangesAsync();

@@ -53,11 +53,11 @@ internal sealed class JobRecordConfiguration : IEntityTypeConfiguration<JobRecor
         builder.Property(x => x.SearchText).HasComputedColumnSql(Normalize("\"Title\" || ' ' || \"Description\""), stored: true);
         builder.Property(x => x.SearchCity).HasComputedColumnSql(Normalize("\"City\""), stored: true);
         builder.HasIndex(x => x.SearchText).HasMethod("gin").HasOperators("gin_trgm_ops").HasFilter(visible);
-        builder.HasIndex(x => new { x.WorkMode, x.PublishedAt, x.Id }).IsDescending(false,true,true).HasFilter(visible);
+        builder.HasIndex(x => new { x.WorkMode, x.PublishedAt, x.Id }).IsDescending(false, true, true).HasFilter(visible);
         builder.HasIndex(x => new { x.PublishedAt, x.Id }).IsDescending(true, true).HasFilter(visible);
         builder.HasIndex(x => new { x.SearchCity, x.EmploymentType, x.PublishedAt, x.Id }).IsDescending(false, false, true, true).HasFilter(visible);
         builder.HasIndex(x => new { x.Status, x.PublishedAt });
-        builder.HasIndex(x=>new{x.ExpiresAt,x.Id}).HasFilter("\"Status\" = 'Published' AND \"CreatedByAdminId\" IS NOT NULL");
+        builder.HasIndex(x => new { x.ExpiresAt, x.Id }).HasFilter("\"Status\" = 'Published' AND \"CreatedByAdminId\" IS NOT NULL");
         builder.HasIndex(x => new { x.OrganizationId, x.Status });
     }
 }

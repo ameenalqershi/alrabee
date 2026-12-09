@@ -4,6 +4,7 @@ using AlRabee.Application.Metrics;
 using AlRabee.Domain.Authorization;
 
 namespace AlRabee.Api.Endpoints;
+
 internal static class DashboardEndpoints
 {
     public static IEndpointRouteBuilder MapDashboards(this IEndpointRouteBuilder endpoints)

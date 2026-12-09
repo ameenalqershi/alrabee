@@ -59,8 +59,16 @@ public sealed class EfStaffJobs(AlRabeeDbContext db, TimeProvider clock) : IStaf
             return new(JobOutcome.Conflict);
         var now = clock.GetUtcNow();
         if (details.ExpiresAt <= now) return new(JobOutcome.Invalid);
-        var job = new JobRecord { Id = Guid.NewGuid(), OrganizationId = origin.Request.OrganizationId,
-            StaffingRequestId = staffingId, CreatedByAdminId = actor, Status = "Draft", Revision = 0, CreatedAt = now };
+        var job = new JobRecord
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = origin.Request.OrganizationId,
+            StaffingRequestId = staffingId,
+            CreatedByAdminId = actor,
+            Status = "Draft",
+            Revision = 0,
+            CreatedAt = now
+        };
         Apply(job, details);
         db.Jobs.Add(job);
         Record(actor, job, "Create", null, reason, now);
@@ -164,9 +172,25 @@ public sealed class EfStaffJobs(AlRabeeDbContext db, TimeProvider clock) : IStaf
     { j.Title = d.Title; j.Description = d.Description; j.City = d.City; j.EmploymentType = d.EmploymentType; j.ExpiresAt = d.ExpiresAt; j.Category = d.Category; j.MinimumExperienceYears = d.MinimumExperienceYears; j.WorkMode = d.WorkMode ?? j.WorkMode; }
     private void Record(Guid actor, JobRecord j, string action, string? from, string reason, DateTimeOffset now)
     {
-        db.Set<JobHistoryRecord>().Add(new JobHistoryRecord { JobId = j.Id, Revision = j.Revision, ActorUserId = actor,
-            Action = action, FromStatus = from, ToStatus = j.Status, Reason = reason.Trim(), OccurredAt = now });
-        db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actor, OrganizationId = j.OrganizationId,
-            TargetId = j.Id, Action = "Job." + action, OccurredAt = now });
+        db.Set<JobHistoryRecord>().Add(new JobHistoryRecord
+        {
+            JobId = j.Id,
+            Revision = j.Revision,
+            ActorUserId = actor,
+            Action = action,
+            FromStatus = from,
+            ToStatus = j.Status,
+            Reason = reason.Trim(),
+            OccurredAt = now
+        });
+        db.AuditEvents.Add(new AuditEventRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actor,
+            OrganizationId = j.OrganizationId,
+            TargetId = j.Id,
+            Action = "Job." + action,
+            OccurredAt = now
+        });
     }
 }

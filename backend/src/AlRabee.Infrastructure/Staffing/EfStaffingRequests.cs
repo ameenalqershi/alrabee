@@ -14,8 +14,10 @@ namespace AlRabee.Infrastructure.Staffing;
 public sealed class EfStaffingRequests(AlRabeeDbContext db, TimeProvider clock) : IStaffingRequests
 {
     private Task<bool> IsEmployer(Guid actor, CancellationToken ct) =>
-        (from p in db.PublicAccounts.AsNoTracking() join u in db.Users.AsNoTracking() on p.UserId equals u.Id
-         where p.UserId == actor && p.Kind == "Employer" && !p.Suspended && u.EmailConfirmed select p).AnyAsync(ct);
+        (from p in db.PublicAccounts.AsNoTracking()
+         join u in db.Users.AsNoTracking() on p.UserId equals u.Id
+         where p.UserId == actor && p.Kind == "Employer" && !p.Suspended && u.EmailConfirmed
+         select p).AnyAsync(ct);
 
     private async Task<bool> IsStaff(Guid actor, Guid session, CancellationToken ct)
     {
@@ -78,12 +80,26 @@ public sealed class EfStaffingRequests(AlRabeeDbContext db, TimeProvider clock) 
         if (await db.StaffingRequests.CountAsync(x => x.OrganizationId == organization && x.Status != "Cancelled" && x.Status != "Rejected", ct) >= 100)
             return new(StaffingOutcome.Quota);
         var now = clock.GetUtcNow();
-        var row = new StaffingRequestRecord { Id = Guid.NewGuid(), OrganizationId = organization, SubmittedByUserId = employer,
-            Status = "Submitted", Revision = 0, CreatedAt = now, UpdatedAt = now };
+        var row = new StaffingRequestRecord
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = organization,
+            SubmittedByUserId = employer,
+            Status = "Submitted",
+            Revision = 0,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
         Apply(row, details);
         db.StaffingRequests.Add(row);
-        db.Set<StaffingSubmissionRecord>().Add(new StaffingSubmissionRecord { ActorUserId = employer, OrganizationId = organization,
-            Key = key, Fingerprint = fingerprint, StaffingRequestId = row.Id });
+        db.Set<StaffingSubmissionRecord>().Add(new StaffingSubmissionRecord
+        {
+            ActorUserId = employer,
+            OrganizationId = organization,
+            Key = key,
+            Fingerprint = fingerprint,
+            StaffingRequestId = row.Id
+        });
         Audit(employer, row, "Staffing.Submitted", now);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -156,11 +172,28 @@ public sealed class EfStaffingRequests(AlRabeeDbContext db, TimeProvider clock) 
         if (now <= row.UpdatedAt) now = row.UpdatedAt.AddTicks(10);
         if (clarification is not null) Apply(row, clarification);
         if (staff)
-            db.StaffingDecisions.Add(new StaffingDecisionRecord { Id = Guid.NewGuid(), StaffingRequestId = id, AdminUserId = actor,
-                FromStatus = row.Status, ToStatus = next, Reason = reason.Trim(), OccurredAt = now });
+            db.StaffingDecisions.Add(new StaffingDecisionRecord
+            {
+                Id = Guid.NewGuid(),
+                StaffingRequestId = id,
+                AdminUserId = actor,
+                FromStatus = row.Status,
+                ToStatus = next,
+                Reason = reason.Trim(),
+                OccurredAt = now
+            });
         else
-            db.Set<StaffingEmployerActionRecord>().Add(new StaffingEmployerActionRecord { Id = Guid.NewGuid(), StaffingRequestId = id, ActorUserId = actor,
-                Revision = revision + 1, FromStatus = row.Status, ToStatus = next, Reason = reason.Trim(), OccurredAt = now });
+            db.Set<StaffingEmployerActionRecord>().Add(new StaffingEmployerActionRecord
+            {
+                Id = Guid.NewGuid(),
+                StaffingRequestId = id,
+                ActorUserId = actor,
+                Revision = revision + 1,
+                FromStatus = row.Status,
+                ToStatus = next,
+                Reason = reason.Trim(),
+                OccurredAt = now
+            });
         row.Status = next;
         row.Revision++;
         row.UpdatedAt = now;
@@ -199,8 +232,15 @@ public sealed class EfStaffingRequests(AlRabeeDbContext db, TimeProvider clock) 
     }
 
     private void Audit(Guid actor, StaffingRequestRecord row, string action, DateTimeOffset now) =>
-        db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actor, OrganizationId = row.OrganizationId,
-            TargetId = row.Id, Action = action, OccurredAt = now });
+        db.AuditEvents.Add(new AuditEventRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actor,
+            OrganizationId = row.OrganizationId,
+            TargetId = row.Id,
+            Action = action,
+            OccurredAt = now
+        });
 
     private static void Apply(StaffingRequestRecord row, StaffingDetails details)
     {

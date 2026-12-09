@@ -87,8 +87,8 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
                     services.AddSingleton<IStaffCandidates>(candidates);
                     services.RemoveAll<IRecruitmentDashboard>();
                     services.AddSingleton<IRecruitmentDashboard>(dashboard);
-                    services.RemoveAll<IOperationsQuery>();services.AddSingleton<IOperationsQuery>(operations);
-                    services.RemoveAll<ICoordination>();services.AddSingleton<ICoordination>(new CoordinationForbiddenStub());
+                    services.RemoveAll<IOperationsQuery>(); services.AddSingleton<IOperationsQuery>(operations);
+                    services.RemoveAll<ICoordination>(); services.AddSingleton<ICoordination>(new CoordinationForbiddenStub());
                 });
             });
             using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
@@ -138,8 +138,20 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             Assert.Equal(auth.Session, staffing.Session);
             Assert.Equal(1, staffing.Changes);
             var jobPath = Root + "/jobs";
-            var jobPayload = new { staffingRequestId = staffing.Id, details = new { title = "Engineer", description = "Synthetic",
-                city = "Aden", employmentType = "FullTime" }, reason = "Prepare", actorId = Guid.NewGuid(), status = "Published" };
+            var jobPayload = new
+            {
+                staffingRequestId = staffing.Id,
+                details = new
+                {
+                    title = "Engineer",
+                    description = "Synthetic",
+                    city = "Aden",
+                    employmentType = "FullTime"
+                },
+                reason = "Prepare",
+                actorId = Guid.NewGuid(),
+                status = "Published"
+            };
             using var noPrepare = await client.PostAsJsonAsync(jobPath, jobPayload);
             Assert.Equal(HttpStatusCode.Forbidden, noPrepare.StatusCode);
             Assert.Equal(0, jobs.Writes);
@@ -164,7 +176,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             var applicationPath = Root + "/applications/" + applications.Id;
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(applicationPath)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(applicationPath + "/decisions", new { revision = 0, command = "BeginReview", reason = "Private" })).StatusCode);
-            auth.Permissions = [..auth.Permissions, StaffPermission.ManageApplications];
+            auth.Permissions = [.. auth.Permissions, StaffPermission.ManageApplications];
             Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(applicationPath + "/decisions", new { command = "BeginReview", reason = "Private" })).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(applicationPath + "/decisions", new { revision = 0, command = "Withdraw", reason = "Private" })).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(applicationPath + "/decisions", new { revision = 0, command = "BeginReview", reason = "Private", actorId = Guid.NewGuid() })).StatusCode);
@@ -183,7 +195,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             var detailPath = candidatesPath + "/" + candidates.Id;
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(detailPath)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(detailPath + "/cv")).StatusCode);
-            auth.Permissions = [..auth.Permissions, StaffPermission.ReadCandidateDocuments, StaffPermission.ManageStaff, StaffPermission.ReviewStaffing, StaffPermission.PublishJob];
+            auth.Permissions = [.. auth.Permissions, StaffPermission.ReadCandidateDocuments, StaffPermission.ManageStaff, StaffPermission.ReviewStaffing, StaffPermission.PublishJob];
             using var file = await client.GetAsync(detailPath + "/cv");
             Assert.Equal(HttpStatusCode.OK, file.StatusCode);
             Assert.Equal("application/pdf", file.Content.Headers.ContentType!.MediaType);
@@ -197,7 +209,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             var grants = auth.Permissions;
             auth.Permissions = [StaffPermission.ReviewStaffing, StaffPermission.PublishJob, StaffPermission.ManageApplications];
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Root + "/dashboard")).StatusCode);
-            auth.Permissions = [..auth.Permissions, StaffPermission.CoordinateInterviews];
+            auth.Permissions = [.. auth.Permissions, StaffPermission.CoordinateInterviews];
             Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(Root + "/dashboard?organization=" + Guid.Empty)).StatusCode);
             var organization = Guid.NewGuid();
             using var stats = await client.GetAsync(Root + "/dashboard?organization=" + organization);
@@ -207,22 +219,22 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             Assert.Equal(organization, dashboard.Organization);
             Assert.Contains("publiclyVisible", await stats.Content.ReadAsStringAsync());
             auth.Permissions = [StaffPermission.ManageUsers];
-            Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(Root+"/operations/audit")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Root + "/operations/audit")).StatusCode);
             auth.Permissions = [StaffPermission.ReadAudit];
-            Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(Root+"/operations/audit?limit=101")).StatusCode);
-            using var audit=await client.GetAsync(Root+"/operations/audit");
-            Assert.Equal(HttpStatusCode.OK,audit.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(Root + "/operations/audit?limit=101")).StatusCode);
+            using var audit = await client.GetAsync(Root + "/operations/audit");
+            Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
             Assert.True(audit.Headers.CacheControl!.NoStore);
-            Assert.Equal(auth.User,operations.Actor);
-            Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(Root+"/operations/accounts/"+Guid.NewGuid()+"/history")).StatusCode);
-            auth.Permissions = [StaffPermission.ReadAudit,StaffPermission.ManageUsers];
-            Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(Root+"/operations/accounts/"+Guid.NewGuid()+"/history")).StatusCode);
-            Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(Root+"/operations/status")).StatusCode);
+            Assert.Equal(auth.User, operations.Actor);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Root + "/operations/accounts/" + Guid.NewGuid() + "/history")).StatusCode);
+            auth.Permissions = [StaffPermission.ReadAudit, StaffPermission.ManageUsers];
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Root + "/operations/accounts/" + Guid.NewGuid() + "/history")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Root + "/operations/status")).StatusCode);
             auth.Permissions = [StaffPermission.ReviewStaffing];
-            Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(Root+"/applications/interview-queue")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Root + "/applications/interview-queue")).StatusCode);
             auth.Permissions = [StaffPermission.CoordinateInterviews];
-            Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(Root+"/staffing-requests/incoming-messages")).StatusCode);
-            Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(Root+"/applications/interview-queue?status=invalid")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Root + "/staffing-requests/incoming-messages")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(Root + "/applications/interview-queue?status=invalid")).StatusCode);
             auth.Permissions = grants;
             using var logout = await client.PostAsync(Root + "/sessions/logout", null);
             Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
@@ -369,26 +381,26 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
             Task.FromResult<IReadOnlyList<StaffingHistoryItem>?>([]);
     }
 
-    private sealed class CoordinationForbiddenStub:ICoordination
+    private sealed class CoordinationForbiddenStub : ICoordination
     {
-        private static Task<T> Unexpected<T>()=>throw new InvalidOperationException("Unauthorized or malformed request reached service.");
-        public Task<MessagePage?> MessagesAsync(Guid actor,Guid session,Guid request,bool staff,Guid? after,int limit,CancellationToken ct)=>Unexpected<MessagePage?>();
-        public Task<CoordinationResult<StaffingMessage>> SendAsync(Guid actor,Guid session,Guid request,bool staff,Guid id,string? body,CancellationToken ct)=>Unexpected<CoordinationResult<StaffingMessage>>();
-        public Task<IReadOnlyList<InterviewItem>?> InterviewsAsync(Guid actor,Guid session,Guid application,bool staff,CancellationToken ct)=>Unexpected<IReadOnlyList<InterviewItem>?>();
-        public Task<CoordinationResult<InterviewItem>> InviteAsync(Guid actor,Guid session,Guid application,InterviewInput input,CancellationToken ct)=>Unexpected<CoordinationResult<InterviewItem>>();
-        public Task<CoordinationResult<InterviewItem>> ChangeAsync(Guid actor,Guid session,Guid application,Guid id,bool staff,long revision,string? command,CancellationToken ct)=>Unexpected<CoordinationResult<InterviewItem>>();
-        public Task<IReadOnlyList<InterviewHistory>?> HistoryAsync(Guid actor,Guid session,Guid application,Guid id,bool staff,CancellationToken ct)=>Unexpected<IReadOnlyList<InterviewHistory>?>();
-        public Task<MessagePage?> IncomingAsync(Guid actor,Guid session,Guid? after,int limit,CancellationToken ct)=>Unexpected<MessagePage?>();
-        public Task<IReadOnlyList<InterviewItem>?> InterviewQueueAsync(Guid actor,Guid session,string? status,Guid? after,CancellationToken ct)=>Unexpected<IReadOnlyList<InterviewItem>?>();
+        private static Task<T> Unexpected<T>() => throw new InvalidOperationException("Unauthorized or malformed request reached service.");
+        public Task<MessagePage?> MessagesAsync(Guid actor, Guid session, Guid request, bool staff, Guid? after, int limit, CancellationToken ct) => Unexpected<MessagePage?>();
+        public Task<CoordinationResult<StaffingMessage>> SendAsync(Guid actor, Guid session, Guid request, bool staff, Guid id, string? body, CancellationToken ct) => Unexpected<CoordinationResult<StaffingMessage>>();
+        public Task<IReadOnlyList<InterviewItem>?> InterviewsAsync(Guid actor, Guid session, Guid application, bool staff, CancellationToken ct) => Unexpected<IReadOnlyList<InterviewItem>?>();
+        public Task<CoordinationResult<InterviewItem>> InviteAsync(Guid actor, Guid session, Guid application, InterviewInput input, CancellationToken ct) => Unexpected<CoordinationResult<InterviewItem>>();
+        public Task<CoordinationResult<InterviewItem>> ChangeAsync(Guid actor, Guid session, Guid application, Guid id, bool staff, long revision, string? command, CancellationToken ct) => Unexpected<CoordinationResult<InterviewItem>>();
+        public Task<IReadOnlyList<InterviewHistory>?> HistoryAsync(Guid actor, Guid session, Guid application, Guid id, bool staff, CancellationToken ct) => Unexpected<IReadOnlyList<InterviewHistory>?>();
+        public Task<MessagePage?> IncomingAsync(Guid actor, Guid session, Guid? after, int limit, CancellationToken ct) => Unexpected<MessagePage?>();
+        public Task<IReadOnlyList<InterviewItem>?> InterviewQueueAsync(Guid actor, Guid session, string? status, Guid? after, CancellationToken ct) => Unexpected<IReadOnlyList<InterviewItem>?>();
     }
 
-    private sealed class OperationsStub:IOperationsQuery
+    private sealed class OperationsStub : IOperationsQuery
     {
-        public Guid Actor{get;private set;}
-        public Task<AuditPage?> AuditAsync(Guid actor,Guid session,Guid? target,string? action,DateTimeOffset? before,Guid? beforeId,int limit,CancellationToken ct)
-        {Actor=actor;return Task.FromResult<AuditPage?>(new([],null));}
-        public Task<IReadOnlyList<AccountDecision>?> AccountHistoryAsync(Guid actor,Guid session,Guid user,CancellationToken ct)=>Task.FromResult<IReadOnlyList<AccountDecision>?>([]);
-        public Task<OperationsStatus?> StatusAsync(Guid actor,Guid session,CancellationToken ct)=>Task.FromResult<OperationsStatus?>(new(0,0,0,[]));
+        public Guid Actor { get; private set; }
+        public Task<AuditPage?> AuditAsync(Guid actor, Guid session, Guid? target, string? action, DateTimeOffset? before, Guid? beforeId, int limit, CancellationToken ct)
+        { Actor = actor; return Task.FromResult<AuditPage?>(new([], null)); }
+        public Task<IReadOnlyList<AccountDecision>?> AccountHistoryAsync(Guid actor, Guid session, Guid user, CancellationToken ct) => Task.FromResult<IReadOnlyList<AccountDecision>?>([]);
+        public Task<OperationsStatus?> StatusAsync(Guid actor, Guid session, CancellationToken ct) => Task.FromResult<OperationsStatus?>(new(0, 0, 0, []));
     }
 
     private sealed class StaffDashboardStub : IRecruitmentDashboard
@@ -397,7 +409,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         public Guid? Organization { get; private set; }
         public Task<EmployerDashboard?> EmployerAsync(Guid actor, Guid session, Guid? organization, CancellationToken ct) => Task.FromResult<EmployerDashboard?>(null);
         public Task<StaffDashboard?> StaffAsync(Guid actor, Guid session, Guid? organization, CancellationToken ct)
-        { Actor = actor; Organization = organization; return Task.FromResult<StaffDashboard?>(new(DateTimeOffset.UnixEpoch, new(0,0,0,0,0,0,0,0), new(0,0,0,0,0,0,0), new(0,0,0,0,0,0,0), new(0,0,0,0,0,0))); }
+        { Actor = actor; Organization = organization; return Task.FromResult<StaffDashboard?>(new(DateTimeOffset.UnixEpoch, new(0, 0, 0, 0, 0, 0, 0, 0), new(0, 0, 0, 0, 0, 0, 0), new(0, 0, 0, 0, 0, 0, 0), new(0, 0, 0, 0, 0, 0))); }
     }
 
     private sealed class StaffCandidatesStub : IStaffCandidates
@@ -426,7 +438,7 @@ public sealed class StaffEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         public Guid Session { get; private set; }
         public int Writes { get; private set; }
         public Task<CandidateApplicationPage?> ListCandidateAsync(Guid actor, Guid session, string? status, DateTimeOffset? beforeCreatedAt, Guid? beforeId, int limit, CancellationToken ct)
-        { Actor=actor; return Task.FromResult<CandidateApplicationPage?>(new([],null)); }
+        { Actor = actor; return Task.FromResult<CandidateApplicationPage?>(new([], null)); }
         public Task<LifecycleResult> ChangeAsync(Guid actor, Guid session, Guid id, long revision, ApplicationCommand command, string? reason, bool candidate, CancellationToken ct)
         { Actor = actor; Session = session; Writes++; return ReadAsync(actor, session, id, candidate, ct); }
         public Task<LifecycleResult> ReadAsync(Guid actor, Guid session, Guid id, bool candidate, CancellationToken ct) =>

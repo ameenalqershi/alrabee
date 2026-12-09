@@ -70,8 +70,16 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(CvWriteOutcome.Unavailable); }
             return new(scan == CvScanOutcome.Infected ? CvWriteOutcome.Invalid : CvWriteOutcome.Unavailable);
         }
-        var document = new DocumentRecord { Id = id, UserId = ownerId, StorageKey = CvStorage.Key(id),
-            OriginalName = name, ContentType = "application/pdf", SizeBytes = content.Length, CreatedAt = now };
+        var document = new DocumentRecord
+        {
+            Id = id,
+            UserId = ownerId,
+            StorageKey = CvStorage.Key(id),
+            OriginalName = name,
+            ContentType = "application/pdf",
+            SizeBytes = content.Length,
+            CreatedAt = now
+        };
         var security = new DocumentSecurityRecord { DocumentId = id, Digest = digest };
         ApplyScan(security, scan, clock.GetUtcNow());
         db.Documents.Add(document);
@@ -128,10 +136,10 @@ public sealed class EfCandidateDocuments(AlRabeeDbContext db, CvStorage storage,
             return null;
         var row = await Entries().AsNoTracking().SingleOrDefaultAsync(x => x.Document.Id == id && x.Security.Status == "Clean", ct);
         if (row is null || !await (from a in db.Applications
-            join snap in db.Set<ApplicationCvSnapshotRecord>() on a.Id equals snap.ApplicationId
-            where a.DocumentId == id && a.CandidateId == row.Document.UserId && snap.ConsentVersion == ApplicationSubmission.ConsentVersion &&
-                snap.Digest == row.Security.Digest && snap.SizeBytes == row.Document.SizeBytes && snap.OriginalName == row.Document.OriginalName
-            select a).AnyAsync(ct)) return null;
+                                   join snap in db.Set<ApplicationCvSnapshotRecord>() on a.Id equals snap.ApplicationId
+                                   where a.DocumentId == id && a.CandidateId == row.Document.UserId && snap.ConsentVersion == ApplicationSubmission.ConsentVersion &&
+                                       snap.Digest == row.Security.Digest && snap.SizeBytes == row.Document.SizeBytes && snap.OriginalName == row.Document.OriginalName
+                                   select a).AnyAsync(ct)) return null;
         var file = await Download(row, ct);
         if (file is null) return null;
         db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actorId, Action = "Staff.CvDownloaded", TargetId = id, OccurredAt = now });

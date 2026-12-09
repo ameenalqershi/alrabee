@@ -46,8 +46,14 @@ public sealed class EfStaffAuthentication(AlRabeeDbContext db, IPasswordCredenti
         locked.LastTotpStep = step;
         if (verified == CredentialVerification.RequiresRehash) locked.PasswordHash = passwords.Hash(password);
         var token = StaffToken.Issue();
-        var session = new StaffSessionRecord { Id = Guid.NewGuid(), UserId = locked.UserId, Digest = StaffToken.Digest(token)!,
-            CreatedAt = now, ExpiresAt = now.Add(StaffSessionPolicy.Lifetime) };
+        var session = new StaffSessionRecord
+        {
+            Id = Guid.NewGuid(),
+            UserId = locked.UserId,
+            Digest = StaffToken.Digest(token)!,
+            CreatedAt = now,
+            ExpiresAt = now.Add(StaffSessionPolicy.Lifetime)
+        };
         db.StaffSessions.Add(session);
         db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = locked.UserId, Action = "Staff.LoginMfa", TargetId = session.Id, OccurredAt = now });
         var grants = await Permissions(locked.UserId, ct);
@@ -81,8 +87,14 @@ public sealed class EfStaffAuthentication(AlRabeeDbContext db, IPasswordCredenti
         var count = await db.StaffSessions.Where(s => s.Id == identity.SessionId && s.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
         if (count != 1) return false;
-        db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = identity.UserId,
-            TargetId = identity.SessionId, Action = "Staff.Logout", OccurredAt = now });
+        db.AuditEvents.Add(new AuditEventRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = identity.UserId,
+            TargetId = identity.SessionId,
+            Action = "Staff.Logout",
+            OccurredAt = now
+        });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;

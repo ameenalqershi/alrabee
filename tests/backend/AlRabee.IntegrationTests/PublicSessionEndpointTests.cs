@@ -268,8 +268,10 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         {
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["VerificationEmail:Enabled"] = "true", ["VerificationEmail:Host"] = "smtp.example.invalid",
-                ["VerificationEmail:Username"] = "synthetic", ["VerificationEmail:Password"] = "synthetic-placeholder",
+                ["VerificationEmail:Enabled"] = "true",
+                ["VerificationEmail:Host"] = "smtp.example.invalid",
+                ["VerificationEmail:Username"] = "synthetic",
+                ["VerificationEmail:Password"] = "synthetic-placeholder",
                 ["VerificationEmail:From"] = "sender@example.invalid"
             }));
             builder.ConfigureTestServices(services =>
@@ -417,7 +419,8 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
             builder.UseEnvironment("Production");
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["PublicSessions:Enabled"] = "true", ["DistributedCredentialLimits:Enabled"] = "false",
+                ["PublicSessions:Enabled"] = "true",
+                ["DistributedCredentialLimits:Enabled"] = "false",
                 ["WebSessions:Enabled"] = "false"
             }));
         });
@@ -819,15 +822,15 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
         const string listPath = "/api/v1/candidate/applications";
         using var list = await client.GetAsync(listPath + "?status=Review&limit=1");
-        Assert.Equal(HttpStatusCode.OK,list.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
         Assert.True(list.Headers.CacheControl!.NoStore);
-        Assert.Equal(owner,lifecycle.Actor);
-        using var listJson=JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        Assert.Equal(owner, lifecycle.Actor);
+        using var listJson = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
         Assert.Empty(listJson.RootElement.GetProperty("items").EnumerateArray());
-        Assert.Equal(JsonValueKind.Null,listJson.RootElement.GetProperty("next").ValueKind);
-        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(listPath+"?limit=51")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(listPath+"?status=Wrong")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(listPath+"?beforeId="+Guid.NewGuid())).StatusCode);
+        Assert.Equal(JsonValueKind.Null, listJson.RootElement.GetProperty("next").ValueKind);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(listPath + "?limit=51")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(listPath + "?status=Wrong")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(listPath + "?beforeId=" + Guid.NewGuid())).StatusCode);
         using var history = await client.GetAsync(path + "/history");
         Assert.Equal(HttpStatusCode.OK, history.StatusCode);
         Assert.True(history.Headers.CacheControl!.NoStore);
@@ -841,7 +844,7 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         lifecycle.Outcome = LifecycleOutcome.Conflict;
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(path + "/withdraw", new { revision = 0 })).StatusCode);
         sessions.Kind = "Employer";
-        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(listPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(listPath)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(path + "/withdraw", new { revision = 0 })).StatusCode);
     }
@@ -976,91 +979,93 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal(actor, reports.Actor);
         Assert.True(created.Headers.CacheControl!.NoStore);
         using var receipt = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
-        Assert.Equal(new[] { "createdAt", "id", "jobId", "status" }, receipt.RootElement.EnumerateObject().Select(x=>x.Name).OrderBy(x=>x,StringComparer.Ordinal));
+        Assert.Equal(new[] { "createdAt", "id", "jobId", "status" }, receipt.RootElement.EnumerateObject().Select(x => x.Name).OrderBy(x => x, StringComparer.Ordinal));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/reports/" + report)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/reports/" + Guid.NewGuid())).StatusCode);
         reports.Outcome = ModerationOutcome.Quota;
         Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync(path, input)).StatusCode);
         sessions.Kind = "Employer";
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/staff/reports")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsJsonAsync("/api/v1/staff/accounts/" + actor + "/moderation", new { revision=0, suspended=true, reason="Synthetic" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsJsonAsync("/api/v1/staff/accounts/" + actor + "/moderation", new { revision = 0, suspended = true, reason = "Synthetic" })).StatusCode);
     }
 
     [Fact]
     public async Task Privacy_export_and_ticket_use_authenticated_owner_and_no_store()
     {
-        var sessions=new Store{AccountExists=true,Confirmed=true,Kind="Candidate"};
-        var privacy=new PrivacyStub();
-        using var host=Enabled(sessions).WithWebHostBuilder(b=>b.ConfigureTestServices(services=>{
-            services.RemoveAll<IPrivacyService>();services.AddSingleton<IPrivacyService>(privacy);
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Candidate" };
+        var privacy = new PrivacyStub();
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPrivacyService>(); services.AddSingleton<IPrivacyService>(privacy);
         }));
-        using var client=host.CreateClient(new WebApplicationFactoryClientOptions{BaseAddress=new Uri("https://localhost")});
-        const string root="/api/v1/privacy";
-        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(root+"/export")).StatusCode);
-        using var login=await client.PostAsJsonAsync(Root+"/login",new{email="user@example.invalid",password=ExamplePassword});
-        using var identity=JsonDocument.Parse(await login.Content.ReadAsStringAsync());
-        var owner=identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
-        client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",identity.RootElement.GetProperty("accessToken").GetString());
-        using var export=await client.GetAsync(root+"/export");
-        Assert.Equal(HttpStatusCode.OK,export.StatusCode);
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        const string root = "/api/v1/privacy";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(root + "/export")).StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var owner = identity.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        using var export = await client.GetAsync(root + "/export");
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
         Assert.True(export.Headers.CacheControl!.NoStore);
-        Assert.Equal("attachment",export.Content.Headers.ContentDisposition!.DispositionType);
-        Assert.Equal(owner,privacy.Actor);
-        var id=Guid.NewGuid();
-        Assert.Equal(HttpStatusCode.Created,(await client.PostAsJsonAsync(root+"/erasure-requests",new{requestId=id,userId=Guid.NewGuid()})).StatusCode);
-        Assert.Equal(owner,privacy.Actor);
-        Assert.Equal(HttpStatusCode.OK,(await client.PostAsync(root+"/cvs/"+Guid.NewGuid()+"/ticket",null)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest,(await client.PostAsJsonAsync(root+"/cvs/redeem",new{ticket=""})).StatusCode);
-        using var pdf=await client.PostAsJsonAsync(root+"/cvs/redeem",new{ticket="synthetic"});
-        Assert.Equal(HttpStatusCode.OK,pdf.StatusCode);
-        Assert.Equal("application/pdf",pdf.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("attachment", export.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.Equal(owner, privacy.Actor);
+        var id = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(root + "/erasure-requests", new { requestId = id, userId = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(owner, privacy.Actor);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync(root + "/cvs/" + Guid.NewGuid() + "/ticket", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(root + "/cvs/redeem", new { ticket = "" })).StatusCode);
+        using var pdf = await client.PostAsJsonAsync(root + "/cvs/redeem", new { ticket = "synthetic" });
+        Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType!.MediaType);
         Assert.True(pdf.Headers.CacheControl!.NoStore);
-        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/staff/privacy/erasure-requests")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/staff/privacy/erasure-requests")).StatusCode);
     }
     [Fact]
     public async Task Coordination_endpoints_reject_cross_role_requests()
     {
-        var sessions=new Store{AccountExists=true,Confirmed=true,Kind="Employer"};
-        using var host=Enabled(sessions).WithWebHostBuilder(b=>b.ConfigureTestServices(services=>{
-            services.RemoveAll<ICoordination>();services.AddSingleton<ICoordination>(new CoordinationForbiddenStub());
+        var sessions = new Store { AccountExists = true, Confirmed = true, Kind = "Employer" };
+        using var host = Enabled(sessions).WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ICoordination>(); services.AddSingleton<ICoordination>(new CoordinationForbiddenStub());
         }));
-        using var client=host.CreateClient(new WebApplicationFactoryClientOptions{BaseAddress=new Uri("https://localhost")});
-        var app=Guid.NewGuid();
-        var candidate="/api/v1/candidate/applications/"+app+"/interviews";
-        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(candidate)).StatusCode);
-        using var login=await client.PostAsJsonAsync(Root+"/login",new{email="user@example.invalid",password=ExamplePassword});
-        using var identity=JsonDocument.Parse(await login.Content.ReadAsStringAsync());
-        client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",identity.RootElement.GetProperty("accessToken").GetString());
-        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(candidate)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized,(await client.PostAsJsonAsync("/api/v1/staff/applications/"+app+"/interviews",new{id=Guid.NewGuid()})).StatusCode);
-        sessions.Kind="Candidate";
-        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync("/api/v1/employer/staffing-requests/"+Guid.NewGuid()+"/messages")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest,(await client.PostAsJsonAsync(candidate+"/"+Guid.NewGuid()+"/response",new{command="Confirm"})).StatusCode);
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var app = Guid.NewGuid();
+        var candidate = "/api/v1/candidate/applications/" + app + "/interviews";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(candidate)).StatusCode);
+        using var login = await client.PostAsJsonAsync(Root + "/login", new { email = "user@example.invalid", password = ExamplePassword });
+        using var identity = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", identity.RootElement.GetProperty("accessToken").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(candidate)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/staff/applications/" + app + "/interviews", new { id = Guid.NewGuid() })).StatusCode);
+        sessions.Kind = "Candidate";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/employer/staffing-requests/" + Guid.NewGuid() + "/messages")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(candidate + "/" + Guid.NewGuid() + "/response", new { command = "Confirm" })).StatusCode);
     }
 
-    private sealed class CoordinationForbiddenStub:ICoordination
+    private sealed class CoordinationForbiddenStub : ICoordination
     {
-        private static Task<T> Unexpected<T>()=>throw new InvalidOperationException("Unauthorized or malformed request reached service.");
-        public Task<MessagePage?> MessagesAsync(Guid actor,Guid session,Guid request,bool staff,Guid? after,int limit,CancellationToken ct)=>Unexpected<MessagePage?>();
-        public Task<CoordinationResult<StaffingMessage>> SendAsync(Guid actor,Guid session,Guid request,bool staff,Guid id,string? body,CancellationToken ct)=>Unexpected<CoordinationResult<StaffingMessage>>();
-        public Task<IReadOnlyList<InterviewItem>?> InterviewsAsync(Guid actor,Guid session,Guid application,bool staff,CancellationToken ct)=>Unexpected<IReadOnlyList<InterviewItem>?>();
-        public Task<CoordinationResult<InterviewItem>> InviteAsync(Guid actor,Guid session,Guid application,InterviewInput input,CancellationToken ct)=>Unexpected<CoordinationResult<InterviewItem>>();
-        public Task<CoordinationResult<InterviewItem>> ChangeAsync(Guid actor,Guid session,Guid application,Guid id,bool staff,long revision,string? command,CancellationToken ct)=>Unexpected<CoordinationResult<InterviewItem>>();
-        public Task<IReadOnlyList<InterviewHistory>?> HistoryAsync(Guid actor,Guid session,Guid application,Guid id,bool staff,CancellationToken ct)=>Unexpected<IReadOnlyList<InterviewHistory>?>();
-        public Task<MessagePage?> IncomingAsync(Guid actor,Guid session,Guid? after,int limit,CancellationToken ct)=>Unexpected<MessagePage?>();
-        public Task<IReadOnlyList<InterviewItem>?> InterviewQueueAsync(Guid actor,Guid session,string? status,Guid? after,CancellationToken ct)=>Unexpected<IReadOnlyList<InterviewItem>?>();
+        private static Task<T> Unexpected<T>() => throw new InvalidOperationException("Unauthorized or malformed request reached service.");
+        public Task<MessagePage?> MessagesAsync(Guid actor, Guid session, Guid request, bool staff, Guid? after, int limit, CancellationToken ct) => Unexpected<MessagePage?>();
+        public Task<CoordinationResult<StaffingMessage>> SendAsync(Guid actor, Guid session, Guid request, bool staff, Guid id, string? body, CancellationToken ct) => Unexpected<CoordinationResult<StaffingMessage>>();
+        public Task<IReadOnlyList<InterviewItem>?> InterviewsAsync(Guid actor, Guid session, Guid application, bool staff, CancellationToken ct) => Unexpected<IReadOnlyList<InterviewItem>?>();
+        public Task<CoordinationResult<InterviewItem>> InviteAsync(Guid actor, Guid session, Guid application, InterviewInput input, CancellationToken ct) => Unexpected<CoordinationResult<InterviewItem>>();
+        public Task<CoordinationResult<InterviewItem>> ChangeAsync(Guid actor, Guid session, Guid application, Guid id, bool staff, long revision, string? command, CancellationToken ct) => Unexpected<CoordinationResult<InterviewItem>>();
+        public Task<IReadOnlyList<InterviewHistory>?> HistoryAsync(Guid actor, Guid session, Guid application, Guid id, bool staff, CancellationToken ct) => Unexpected<IReadOnlyList<InterviewHistory>?>();
+        public Task<MessagePage?> IncomingAsync(Guid actor, Guid session, Guid? after, int limit, CancellationToken ct) => Unexpected<MessagePage?>();
+        public Task<IReadOnlyList<InterviewItem>?> InterviewQueueAsync(Guid actor, Guid session, string? status, Guid? after, CancellationToken ct) => Unexpected<IReadOnlyList<InterviewItem>?>();
     }
 
-    private sealed class PrivacyStub:IPrivacyService
+    private sealed class PrivacyStub : IPrivacyService
     {
-        public Guid Actor{get;private set;}
-        public Task<DataExport?> ExportAsync(Guid actor,Guid session,CancellationToken ct){Actor=actor;return Task.FromResult<DataExport?>(new("{}"u8.ToArray()));}
-        public Task<PrivacyDecisionResult> RequestAsync(Guid actor,Guid session,Guid id,CancellationToken ct){Actor=actor;return Task.FromResult(new PrivacyDecisionResult("Saved",new(id,"Pending",DateTimeOffset.UnixEpoch,0)));}
-        public Task<PrivacyReceipt?> ReadAsync(Guid actor,Guid session,Guid id,CancellationToken ct)=>Task.FromResult<PrivacyReceipt?>(null);
-        public Task<IReadOnlyList<StaffPrivacyReceipt>?> ListAsync(Guid actor,Guid session,CancellationToken ct)=>Task.FromResult<IReadOnlyList<StaffPrivacyReceipt>?>(null);
-        public Task<PrivacyDecisionResult> DecideAsync(Guid actor,Guid session,Guid id,long revision,bool approve,string? reason,CancellationToken ct)=>Task.FromResult(new PrivacyDecisionResult("Forbidden"));
-        public Task<string?> IssueCvTicketAsync(Guid actor,Guid session,Guid document,CancellationToken ct)=>Task.FromResult<string?>("synthetic");
-        public Task<CvDownload?> RedeemCvTicketAsync(Guid actor,Guid session,string ticket,CancellationToken ct)=>Task.FromResult<CvDownload?>(new("synthetic.pdf","%PDF-1.7 synthetic"u8.ToArray()));
+        public Guid Actor { get; private set; }
+        public Task<DataExport?> ExportAsync(Guid actor, Guid session, CancellationToken ct) { Actor = actor; return Task.FromResult<DataExport?>(new("{}"u8.ToArray())); }
+        public Task<PrivacyDecisionResult> RequestAsync(Guid actor, Guid session, Guid id, CancellationToken ct) { Actor = actor; return Task.FromResult(new PrivacyDecisionResult("Saved", new(id, "Pending", DateTimeOffset.UnixEpoch, 0))); }
+        public Task<PrivacyReceipt?> ReadAsync(Guid actor, Guid session, Guid id, CancellationToken ct) => Task.FromResult<PrivacyReceipt?>(null);
+        public Task<IReadOnlyList<StaffPrivacyReceipt>?> ListAsync(Guid actor, Guid session, CancellationToken ct) => Task.FromResult<IReadOnlyList<StaffPrivacyReceipt>?>(null);
+        public Task<PrivacyDecisionResult> DecideAsync(Guid actor, Guid session, Guid id, long revision, bool approve, string? reason, CancellationToken ct) => Task.FromResult(new PrivacyDecisionResult("Forbidden"));
+        public Task<string?> IssueCvTicketAsync(Guid actor, Guid session, Guid document, CancellationToken ct) => Task.FromResult<string?>("synthetic");
+        public Task<CvDownload?> RedeemCvTicketAsync(Guid actor, Guid session, string ticket, CancellationToken ct) => Task.FromResult<CvDownload?>(new("synthetic.pdf", "%PDF-1.7 synthetic"u8.ToArray()));
     }
 
     private sealed class PublicModerationStub : IPlatformModeration
@@ -1069,13 +1074,13 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         private ReportReceipt? receipt;
         public ModerationOutcome Outcome { get; set; } = ModerationOutcome.Saved;
         public Task<ReportResult> SubmitAsync(Guid actor, Guid session, Guid job, Guid report, string? category, string? description, CancellationToken ct)
-        { Actor=actor; receipt=new(report,job,"Submitted",DateTimeOffset.UnixEpoch); return Task.FromResult(new ReportResult(Outcome,receipt)); }
-        public Task<ReportReceipt?> ReadOwnAsync(Guid actor,Guid session,Guid report,CancellationToken ct) => Task.FromResult(receipt?.Id==report && actor==Actor?receipt:null);
-        public Task<ReportPage?> ListReportsAsync(Guid actor,Guid session,string? status,Guid? after,int limit,CancellationToken ct)=>Task.FromResult<ReportPage?>(null);
-        public Task<ReportResult> DecideAsync(Guid actor,Guid session,Guid report,long revision,string? command,string? reason,CancellationToken ct)=>Task.FromResult(new ReportResult(ModerationOutcome.Forbidden));
-        public Task<IReadOnlyList<ModerationDecision>?> ReportHistoryAsync(Guid actor,Guid session,Guid report,CancellationToken ct)=>Task.FromResult<IReadOnlyList<ModerationDecision>?>(null);
-        public Task<AccountState?> ReadAccountAsync(Guid actor,Guid session,Guid user,CancellationToken ct)=>Task.FromResult<AccountState?>(null);
-        public Task<AccountResult> ChangeAccountAsync(Guid actor,Guid session,Guid user,long revision,bool suspended,string? reason,CancellationToken ct)=>Task.FromResult(new AccountResult(ModerationOutcome.Forbidden));
+        { Actor = actor; receipt = new(report, job, "Submitted", DateTimeOffset.UnixEpoch); return Task.FromResult(new ReportResult(Outcome, receipt)); }
+        public Task<ReportReceipt?> ReadOwnAsync(Guid actor, Guid session, Guid report, CancellationToken ct) => Task.FromResult(receipt?.Id == report && actor == Actor ? receipt : null);
+        public Task<ReportPage?> ListReportsAsync(Guid actor, Guid session, string? status, Guid? after, int limit, CancellationToken ct) => Task.FromResult<ReportPage?>(null);
+        public Task<ReportResult> DecideAsync(Guid actor, Guid session, Guid report, long revision, string? command, string? reason, CancellationToken ct) => Task.FromResult(new ReportResult(ModerationOutcome.Forbidden));
+        public Task<IReadOnlyList<ModerationDecision>?> ReportHistoryAsync(Guid actor, Guid session, Guid report, CancellationToken ct) => Task.FromResult<IReadOnlyList<ModerationDecision>?>(null);
+        public Task<AccountState?> ReadAccountAsync(Guid actor, Guid session, Guid user, CancellationToken ct) => Task.FromResult<AccountState?>(null);
+        public Task<AccountResult> ChangeAccountAsync(Guid actor, Guid session, Guid user, long revision, bool suspended, string? reason, CancellationToken ct) => Task.FromResult(new AccountResult(ModerationOutcome.Forbidden));
     }
 
     private sealed class DashboardStub : IRecruitmentDashboard
@@ -1084,7 +1089,7 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         public Guid? Organization { get; private set; }
         public bool Deny { get; set; }
         public Task<EmployerDashboard?> EmployerAsync(Guid actor, Guid session, Guid? organization, CancellationToken ct)
-        { Owner = actor; Organization = organization; return Task.FromResult<EmployerDashboard?>(Deny ? null : new(DateTimeOffset.UnixEpoch, new(1,1,0,0,0,0,0,0))); }
+        { Owner = actor; Organization = organization; return Task.FromResult<EmployerDashboard?>(Deny ? null : new(DateTimeOffset.UnixEpoch, new(1, 1, 0, 0, 0, 0, 0, 0))); }
         public Task<StaffDashboard?> StaffAsync(Guid actor, Guid session, Guid? organization, CancellationToken ct) =>
             Task.FromResult<StaffDashboard?>(null);
     }
@@ -1119,7 +1124,7 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         public ApplicationCommand Command { get; private set; }
         public LifecycleOutcome Outcome { get; set; } = LifecycleOutcome.Saved;
         public Task<CandidateApplicationPage?> ListCandidateAsync(Guid actor, Guid session, string? status, DateTimeOffset? beforeCreatedAt, Guid? beforeId, int limit, CancellationToken ct)
-        { Actor=actor; return Task.FromResult<CandidateApplicationPage?>(new([],null)); }
+        { Actor = actor; return Task.FromResult<CandidateApplicationPage?>(new([], null)); }
         public Task<LifecycleResult> ChangeAsync(Guid actor, Guid session, Guid id, long revision, ApplicationCommand command, string? reason, bool candidate, CancellationToken ct)
         { Actor = actor; Command = command; Writes++; return ReadAsync(actor, session, id, candidate, ct); }
         public Task<LifecycleResult> ReadAsync(Guid actor, Guid session, Guid id, bool candidate, CancellationToken ct) =>
@@ -1244,8 +1249,16 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         using var body = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
         var owner = body.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());
-        var payload = new { name = "شركة اختبار", contactEmail = "office@example.invalid", contactPhone = "+967777123456", city = "عدن",
-            website = "https://example.invalid", status = "Verified", ownerId = Guid.NewGuid() };
+        var payload = new
+        {
+            name = "شركة اختبار",
+            contactEmail = "office@example.invalid",
+            contactPhone = "+967777123456",
+            city = "عدن",
+            website = "https://example.invalid",
+            status = "Verified",
+            ownerId = Guid.NewGuid()
+        };
         using var created = await client.PostAsJsonAsync(endpoint, payload);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         Assert.Equal(owner, organizations.Owner);
@@ -1308,8 +1321,18 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         using var allowed = await client.PostAsJsonAsync(endpoint, payload);
         Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
         const string staffingEndpoint = "/api/v1/web/employer/staffing-requests";
-        var submission = new { organizationId = organizations.Id, details = new { title = "Engineer", headcount = 1, city = "Aden",
-            employmentType = "FullTime", requirements = "Synthetic" } };
+        var submission = new
+        {
+            organizationId = organizations.Id,
+            details = new
+            {
+                title = "Engineer",
+                headcount = 1,
+                city = "Aden",
+                employmentType = "FullTime",
+                requirements = "Synthetic"
+            }
+        };
         client.DefaultRequestHeaders.Add("Idempotency-Key", "web-staffing-test");
         client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
         using var noStaffingCsrf = await client.PostAsJsonAsync(staffingEndpoint, submission);
@@ -1367,8 +1390,13 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         var owner = body.RootElement.GetProperty("session").GetProperty("userId").GetGuid();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());
         var org = Guid.NewGuid();
-        var input = new { organizationId = org, details = new { title = "مطور", headcount = 2, city = "عدن", employmentType = "FullTime", requirements = "Synthetic" },
-            status = "Approved", actorId = Guid.NewGuid() };
+        var input = new
+        {
+            organizationId = org,
+            details = new { title = "مطور", headcount = 2, city = "عدن", employmentType = "FullTime", requirements = "Synthetic" },
+            status = "Approved",
+            actorId = Guid.NewGuid()
+        };
         using var missing = await client.PostAsJsonAsync(endpoint, input);
         Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
         client.DefaultRequestHeaders.Add("Idempotency-Key", "staffing-test-1");

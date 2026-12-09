@@ -58,15 +58,15 @@ internal static class ApplicationLifecycleScenarios
         Assert.DoesNotContain("private reason", System.Text.Json.JsonSerializer.Serialize(publicHistory));
         Assert.DoesNotContain(staff.ToString(), System.Text.Json.JsonSerializer.Serialize(publicHistory));
         Assert.Equal(LifecycleOutcome.Saved, (await Change(staff, staffSession, false, 1, ApplicationCommand.MarkInterview, "invite")).Outcome);
-        var pendingInterview=await CoordinationScenarios.VerifyAsync(options,app,staff,staffSession,owner,session,other,otherSession,employer,employerSession,now);
+        var pendingInterview = await CoordinationScenarios.VerifyAsync(options, app, staff, staffSession, owner, session, other, otherSession, employer, employerSession, now);
         // Mutually exclusive terminal decisions: exactly one succeeds at the same revision.
         var terminal = await Task.WhenAll(Change(staff, staffSession, false, 2, ApplicationCommand.Accept, "accept"), Change(owner, session, true, 2, ApplicationCommand.Withdraw));
         Assert.Single(terminal, x => x.Outcome == LifecycleOutcome.Saved);
         Assert.Single(terminal, x => x.Outcome == LifecycleOutcome.Conflict);
         Assert.Equal(LifecycleOutcome.Conflict, (await Change(owner, session, true, 3, ApplicationCommand.Withdraw)).Outcome);
-        Assert.Equal("Cancelled",await db.Set<AlRabee.Infrastructure.Persistence.Records.Coordination.InterviewRecord>().Where(i=>i.Id==pendingInterview).Select(i=>i.Status).SingleAsync());
+        Assert.Equal("Cancelled", await db.Set<AlRabee.Infrastructure.Persistence.Records.Coordination.InterviewRecord>().Where(i => i.Id == pendingInterview).Select(i => i.Status).SingleAsync());
         // Isolated synthetic test cleanup: following BE-13 tests assert the outbox-only inbox.
-        await db.Notifications.Where(n=>(n.UserId==owner&&n.Type.StartsWith("Interview."))||(n.UserId==employer&&n.Type=="Staffing.Message")).ExecuteDeleteAsync();
+        await db.Notifications.Where(n => (n.UserId == owner && n.Type.StartsWith("Interview.")) || (n.UserId == employer && n.Type == "Staffing.Message")).ExecuteDeleteAsync();
         Assert.Equal(4, await db.StatusHistory.CountAsync(x => x.ApplicationId == app));
         Assert.Equal(4, await db.AuditEvents.CountAsync(x => x.TargetId == app && (x.Action == "Application.Submitted" || x.Action == "Application.BeginReview" || x.Action == "Application.MarkInterview" || x.Action == "Application.Accept" || x.Action == "Application.Withdraw")));
         await db.StaffPermissions.Where(x => x.UserId == staff).ExecuteDeleteAsync();

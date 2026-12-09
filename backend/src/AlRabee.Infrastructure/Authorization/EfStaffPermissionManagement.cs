@@ -47,8 +47,14 @@ public sealed class EfStaffPermissionManagement(AlRabeeDbContext db, TimeProvide
         }
         await db.StaffSessions.Where(s => s.UserId == targetId && s.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, x => x.CreatedAt > now ? x.CreatedAt : now), ct);
-        db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actorId, TargetId = targetId,
-            Action = disable ? "Staff.Disabled" : "Staff.PermissionsReplaced", OccurredAt = now });
+        db.AuditEvents.Add(new AuditEventRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actorId,
+            TargetId = targetId,
+            Action = disable ? "Staff.Disabled" : "Staff.PermissionsReplaced",
+            OccurredAt = now
+        });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;

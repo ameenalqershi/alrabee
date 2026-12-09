@@ -37,7 +37,7 @@ public sealed class StaffingLifecycleTests
             Assert.True(StaffingDetails.Create("Engineer", count, "Aden", "FullTime", "Requirements").IsFailure);
         Assert.True(StaffingDetails.Create("a\0", 1, "Aden", "FullTime", "Requirements").IsFailure);
         Assert.True(StaffingDetails.Create("Engineer", 1, "Aden", "Unknown", "Requirements").IsFailure);
-        Assert.True(StaffingDetails.Create("Engineer", 1, "Aden", "FullTime", new string('a',16001)).IsFailure);
+        Assert.True(StaffingDetails.Create("Engineer", 1, "Aden", "FullTime", new string('a', 16001)).IsFailure);
         Assert.False(StaffingLifecycle.ValidReason(null));
         Assert.False(StaffingLifecycle.ValidReason("a\0"));
         Assert.True(StaffingLifecycle.ValidReason("سبب\nمراجعة"));

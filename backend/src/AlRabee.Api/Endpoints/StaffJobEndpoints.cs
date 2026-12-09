@@ -115,6 +115,9 @@ internal static class StaffJobEndpoints
     private static IResult Response(JobResult result, int code = 200) =>
         result.Outcome == JobOutcome.Saved ? Results.Json(result.Job, statusCode: code) : Results.Problem(statusCode: result.Outcome switch
         {
-            JobOutcome.Invalid => 400, JobOutcome.Forbidden => 403, JobOutcome.NotFound => 404, _ => 409
+            JobOutcome.Invalid => 400,
+            JobOutcome.Forbidden => 403,
+            JobOutcome.NotFound => 404,
+            _ => 409
         });
 }

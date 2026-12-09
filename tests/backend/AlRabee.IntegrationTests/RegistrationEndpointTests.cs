@@ -64,7 +64,10 @@ public sealed class RegistrationEndpointTests(ApiFactory factory) : IClassFixtur
         using var client = host.CreateClient();
         using var response = await client.PostAsJsonAsync("/api/v1/accounts/register", new
         {
-            email = "a@example.invalid", displayName = "Admin", accountKind = "Admin", password = "synthetic long phrase"
+            email = "a@example.invalid",
+            displayName = "Admin",
+            accountKind = "Admin",
+            password = "synthetic long phrase"
         });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

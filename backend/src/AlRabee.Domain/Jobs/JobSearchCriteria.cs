@@ -38,34 +38,34 @@ public sealed record JobSearchCriteria
         Guid? beforeId, int? limit, IReadOnlyList<string?> categories, int? experienceYears, IReadOnlyList<string?> workModes)
     {
         var size = limit ?? 20;
-        if (!Valid(query,100) || experienceYears is < 0 or > 50 || size is < 1 or > 50 ||
+        if (!Valid(query, 100) || experienceYears is < 0 or > 50 || size is < 1 or > 50 ||
             beforePublishedAt.HasValue != beforeId.HasValue || beforeId == Guid.Empty ||
-            !TryValues(cities,120,true,_=>true,out var c) ||
-            !TryValues(categories,120,true,_=>true,out var field) ||
-            !TryValues(employmentTypes,24,false,x=>x is "FullTime" or "PartTime" or "Contract" or "Internship" or "Temporary",out var employment) ||
-            !TryValues(workModes,24,false,WorkMode.IsKnown,out var modes))
+            !TryValues(cities, 120, true, _ => true, out var c) ||
+            !TryValues(categories, 120, true, _ => true, out var field) ||
+            !TryValues(employmentTypes, 24, false, x => x is "FullTime" or "PartTime" or "Contract" or "Internship" or "Temporary", out var employment) ||
+            !TryValues(workModes, 24, false, WorkMode.IsKnown, out var modes))
             return Invalid();
         var q = query is null ? null : Normalize(query.Trim());
         if (q is not null && q.Length < 2) return Invalid();
-        return Result<JobSearchCriteria>.Success(new(q,c,employment,publishedSince?.ToUniversalTime(),
-            beforePublishedAt?.ToUniversalTime(),beforeId,size,field,experienceYears,modes));
+        return Result<JobSearchCriteria>.Success(new(q, c, employment, publishedSince?.ToUniversalTime(),
+            beforePublishedAt?.ToUniversalTime(), beforeId, size, field, experienceYears, modes));
     }
 
     private static string?[] One(string? value) => value is null ? [] : [value];
-    private static bool TryValues(IReadOnlyList<string?> values,int max,bool normalize,Func<string,bool> valid,out string[] result)
+    private static bool TryValues(IReadOnlyList<string?> values, int max, bool normalize, Func<string, bool> valid, out string[] result)
     {
-        result=[];
+        result = [];
         // Bound raw count before deduplicating so repeated values cannot inflate work.
-        if(values.Count>10)return false;
-        var unique=new HashSet<string>(StringComparer.Ordinal);
-        foreach(var value in values)
+        if (values.Count > 10) return false;
+        var unique = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var value in values)
         {
-            if(value is null || !Valid(value,max))return false;
-            var item=normalize?Normalize(value.Trim()):value;
-            if(item.Length==0||!valid(item))return false;
+            if (value is null || !Valid(value, max)) return false;
+            var item = normalize ? Normalize(value.Trim()) : value;
+            if (item.Length == 0 || !valid(item)) return false;
             unique.Add(item);
         }
-        result=unique.Order(StringComparer.Ordinal).ToArray();
+        result = unique.Order(StringComparer.Ordinal).ToArray();
         return true;
     }
 

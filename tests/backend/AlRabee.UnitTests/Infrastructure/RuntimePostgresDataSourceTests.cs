@@ -20,8 +20,12 @@ public sealed class RuntimePostgresDataSourceTests
     {
         using var runtime = new RuntimePostgresDataSource(Options.Create(new RuntimeDependencyOptions
         {
-            Enabled = true, PostgresHost = "127.0.0.1", PostgresPort = 1,
-            PostgresUsername = "synthetic", PostgresDatabase = "test", PostgresPassword = "synthetic;password",
+            Enabled = true,
+            PostgresHost = "127.0.0.1",
+            PostgresPort = 1,
+            PostgresUsername = "synthetic",
+            PostgresDatabase = "test",
+            PostgresPassword = "synthetic;password",
             StorageRoot = Path.GetTempPath()
         }));
         Assert.NotNull(runtime.DataSource);
