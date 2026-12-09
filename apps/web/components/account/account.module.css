@@ -24,3 +24,5 @@
 .confirmForm button{width:100%;}
 @media(max-width:700px){.fields{gap:20px;margin-top:28px}.submit{margin-top:28px}.cv{flex-wrap:wrap}.cv input{width:100%}.confirmHeader{padding:0 16px;gap:20px}.confirmForm{padding:20px}}
 .fields input[dir=ltr]::placeholder{text-align:right;direction:rtl;}
+.registrationKind{display:block;margin-top:8px;width:100%;height:36px;border:1px solid var(--border);border-radius:12px;padding:0 16px;font:inherit;font-size:14px;color:var(--muted);background:white;}
+.registerSubmit{width:100%;margin-top:9px;}

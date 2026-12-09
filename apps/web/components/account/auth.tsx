@@ -23,7 +23,7 @@ export function Auth({mode}:{mode:'login'|'register'}){
   lock.current=true;setPending(true);setError('');
   try{
    if(isLogin){const session=await login(email,password);await client.cancelQueries();client.clear();el.reset();router.replace(session.accountKind==='Candidate'?'/candidate/profile':'/');router.refresh();}
-   else{await register(name,email,password);el.reset();setAck(true);}
+   else{await register(name,email,password,value(f,'accountKind'),value(f,'phone').trim());el.reset();setAck(true);}
   }catch(e){setError(failure(e));const input=el.elements.namedItem('password');if(input instanceof HTMLInputElement)input.value='';}
   finally{lock.current=false;setPending(false);}
  }
@@ -32,9 +32,9 @@ export function Auth({mode}:{mode:'login'|'register'}){
  <div className={styles.fields}>
  {!isLogin&&<Input name="name" aria-label="الاسم الكامل" placeholder="الاسم الكامل" autoComplete="name" required maxLength={160}/>}
  <Input name="email" type="email" dir="ltr" aria-label="البريد الإلكتروني" placeholder="البريد الإلكتروني" autoComplete="email" required maxLength={254}/>
- {!isLogin&&<Input aria-label="رقم الهاتف" placeholder="رقم الهاتف — غير مطلوب حالياً" disabled title="عقد التسجيل الحالي لا يحفظ رقم الهاتف"/>}
+ {!isLogin&&<Input name="phone" type="tel" dir="ltr" aria-label="رقم الهاتف" placeholder="رقم الهاتف (اختياري)" autoComplete="tel" pattern="[+]?[0-9]{7,15}" maxLength={16} title="7 إلى 15 رقماً مع علامة + اختيارية"/>}
  <Input name="password" type="password" aria-label="كلمة المرور" placeholder="كلمة المرور" autoComplete={isLogin?'current-password':'new-password'} minLength={12} maxLength={128} required/>
- </div><Button className={styles.submit} variant="accent" type="submit" disabled={pending}>{pending?'جارٍ المعالجة…':isLogin?'تسجيل الدخول':'إنشاء حساب'}</Button>
+ </div>{!isLogin&&<select name="accountKind" className={styles.registrationKind} aria-label="نوع الحساب" defaultValue="Candidate"><option value="Candidate">باحث عن عمل</option><option value="Employer">صاحب عمل</option></select>}<Button className={isLogin?styles.submit:styles.registerSubmit} variant="accent" type="submit" disabled={pending}>{pending?'جارٍ المعالجة…':isLogin?'تسجيل الدخول':'إنشاء حساب'}</Button>
  {error&&<p className={styles.notice} role="alert">{error}</p>}
  </form>}
  <div className={styles.links}>{isLogin?<><Link href="/register">إنشاء حساب</Link><Link href="/confirm-email">تأكيد الحساب</Link></>:<Link href="/login">تسجيل الدخول</Link>}</div>

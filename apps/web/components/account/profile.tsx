@@ -26,20 +26,22 @@ function ProfileData({identity}:{identity:Identity}){
 }
 function ProfileForm({identity,snapshot,reload}:{identity:Identity;snapshot:ProfileResponse;reload:()=>unknown}){
  const client=useQueryClient(),key=['candidate-profile',identity.userId,identity.sessionId],cvKey=['profile-cvs',identity.userId,identity.sessionId];
+ const [name,setName]=useState(snapshot.displayName??'');
  const [headline,setHeadline]=useState(snapshot.headline??''),[city,setCity]=useState(snapshot.city??''),[skills,setSkills]=useState(snapshot.skills.join('، '));
  const [notice,setNotice]=useState(''),[error,setError]=useState(''),[conflict,setConflict]=useState(false),[file,setFile]=useState<File|null>(null),[progress,setProgress]=useState<UploadProgress|null>(null);
  const fileInput=useRef<HTMLInputElement|null>(null),lock=useRef(false);
  const cvs=useQuery({queryKey:cvKey,queryFn:({signal})=>listCvs(identity.userId,signal,identity.sessionId),gcTime:0,staleTime:0});
- const save=useMutation({mutationFn:()=>saveProfile(identity,snapshot,headline,city,skills===snapshot.skills.join('، ')?snapshot.skills:skills.split(/[،,]/).map(s=>s.trim()).filter(Boolean)),onSuccess:r=>{client.setQueryData(key,r);},onError:e=>{setConflict(httpStatus(e)===409);setError(httpStatus(e)===409?'تم تعديل الملف في جلسة أخرى. أعد تحميل النسخة الحالية قبل الحفظ.':'تعذر حفظ التعديلات، تحقق من الحقول.');},onSettled:()=>{lock.current=false;}});
+ const save=useMutation({mutationFn:()=>saveProfile(identity,snapshot,headline,city,skills===snapshot.skills.join('، ')?snapshot.skills:skills.split(/[،,]/).map(s=>s.trim()).filter(Boolean),snapshot.displayName===undefined?undefined:name),onSuccess:r=>{client.setQueryData(key,r);},onError:e=>{setConflict(httpStatus(e)===409);setError(httpStatus(e)===409?'تم تعديل الملف في جلسة أخرى. أعد تحميل النسخة الحالية قبل الحفظ.':'تعذر حفظ التعديلات، تحقق من الحقول.');},onSettled:()=>{lock.current=false;}});
  const upload=useMutation({mutationFn:()=>uploadCv(identity.userId,file!,identity.sessionId,setProgress),onSuccess:async r=>{setFile(null);if(fileInput.current)fileInput.current.value='';setNotice(r.status==='Clean'?'تم رفع السيرة واجتازت الفحص':r.status==='Quarantined'?'تم رفع السيرة وهي قيد الفحص':'السيرة مرفوضة');await client.invalidateQueries({queryKey:cvKey,exact:true});},onError:()=>setError('تعذر رفع السيرة، تحقق من ملف PDF وحجمه.'),onSettled:()=>{lock.current=false;setProgress(null);}});
  function submit(e:FormEvent){e.preventDefault();if(lock.current||conflict)return;lock.current=true;setError('');save.mutate();}
  return <form onSubmit={submit}><div className={styles.fields}>
- <Input aria-label="الاسم الكامل" placeholder="الاسم الكامل — غير متاح للتعديل هنا" disabled title="عقد الملف الشخصي لا يعيد أو يعدل الاسم"/>
+ <Input aria-label="الاسم الكامل" placeholder="الاسم الكامل" value={name} onChange={e=>setName(e.target.value)} maxLength={160} required={snapshot.displayName!==undefined} disabled={snapshot.displayName===undefined}/>
  <Input aria-label="المسمى الوظيفي" placeholder="المسمى الوظيفي" maxLength={160} value={headline} onChange={e=>setHeadline(e.target.value)}/>
  <Input aria-label="المدينة" placeholder="المدينة" maxLength={120} value={city} onChange={e=>setCity(e.target.value)}/>
  <Input aria-label="المهارات" placeholder="المهارات" value={skills} maxLength={4100} onChange={e=>setSkills(e.target.value)}/>
  <div className={styles.cv}><Input type="file" accept=".pdf,application/pdf" aria-label="السيرة الذاتية" onChange={e=>{fileInput.current=e.currentTarget;setFile(e.target.files?.[0]??null);}} disabled={upload.isPending}/><Button disabled={!file||upload.isPending||save.isPending} onClick={()=>{if(lock.current||!file)return;lock.current=true;setError('');setNotice('');upload.mutate();}}>رفع PDF</Button></div>
  </div><Button variant="accent" type="submit" className={styles.submit} disabled={save.isPending||upload.isPending||conflict}>{save.isPending?'جارٍ الحفظ…':'حفظ التعديلات'}</Button>
+ <p className={styles.notice}><Link href="/account/security">الأمان والجلسات</Link></p>
  {snapshot.version>0&&<p className={styles.notice}>النسخة المحفوظة: {snapshot.version}</p>}
  {error&&<p role="alert" className={styles.notice}>{error}</p>}{conflict&&<Button onClick={()=>reload()}>إعادة تحميل الملف (تجاهل التعديلات المحلية)</Button>}
  {upload.isPending&&<div role="status"><progress className={styles.progress} aria-label="تقدم رفع السيرة" max={progress?.total??undefined} value={progress?.total?Math.min(progress.loaded,progress.total):undefined}/> جارٍ رفع الملف والتحقق…</div>}

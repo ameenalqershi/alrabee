@@ -13,9 +13,9 @@ export async function login(email:string,password:string){
  if(!result.userId||!result.sessionId||confirmed.userId!==result.userId||confirmed.sessionId!==result.sessionId||confirmed.accountKind!==result.accountKind)throw Error('Session not established');
  return confirmed;
 }
-export async function register(displayName:string,email:string,password:string){
- if(!displayName.trim()||displayName.length>160||/\p{Cc}/u.test(displayName)||!validEmail(email)||!validPassword(password))throw Error('Invalid registration fields');
- const response=await publicApi().registerAccountRaw({registerAccountRequest:{displayName:displayName.trim(),email,password,accountKind:'Candidate'}});
+export async function register(displayName:string,email:string,password:string,accountKind:string,phoneNumber:string){
+ if((phoneNumber!==''&&!/^\+?[0-9]{7,15}$/.test(phoneNumber))||!['Candidate','Employer'].includes(accountKind)||!displayName.trim()||displayName.length>160||/\p{Cc}/u.test(displayName)||!validEmail(email)||!validPassword(password))throw Error('Invalid registration fields');
+ const response=await publicApi().registerAccountRaw({registerAccountRequest:{displayName:displayName.trim(),email,password,accountKind:accountKind as 'Candidate'|'Employer',...(phoneNumber?{phoneNumber}:{})}});
  if(response.raw.status!==202)throw Error('Unexpected registration response');
 }
 export async function confirmEmail(token:string,password:string){
@@ -32,12 +32,12 @@ export async function readProfile(identity:Identity,signal?:AbortSignal){
  const profile=await new CandidateProfileApi(same()).readWebCandidateProfile({signal,cache:'no-store'});
  await verifyCandidate(identity,signal);return profile;
 }
-export async function saveProfile(identity:Identity,original:ProfileResponse,headline:string,city:string,skills:string[]){
- if(headline.length>160||city.length>120||skills.length>50||skills.some(s=>!s.trim()||s.length>80||/\p{Cc}/u.test(s))||new Set(skills.map(s=>s.toUpperCase())).size!==skills.length)throw Error('Invalid profile');
- const request:UpdateProfileRequest={version:original.version,headline:headline.trim()||null,city:city.trim()||null,summary:original.summary??null,experience:original.experience.map(x=>({...x,end:x.end??null,description:x.description??null})),education:original.education.map(x=>({...x,end:x.end??null})),skills,preferences:original.preferences};
+export async function saveProfile(identity:Identity,original:ProfileResponse,headline:string,city:string,skills:string[],displayName?:string){
+ if((displayName!==undefined&&(!displayName.trim()||displayName.trim().length>160||/\p{Cc}/u.test(displayName)))||headline.length>160||city.length>120||skills.length>50||skills.some(s=>!s.trim()||s.length>80||/\p{Cc}/u.test(s))||new Set(skills.map(s=>s.toUpperCase())).size!==skills.length)throw Error('Invalid profile');
+ const request:UpdateProfileRequest={version:original.version,...(displayName!==undefined?{displayName:displayName.trim()}:{}),headline:headline.trim()||null,city:city.trim()||null,summary:original.summary??null,experience:original.experience.map(x=>({...x,end:x.end??null,description:x.description??null})),education:original.education.map(x=>({...x,end:x.end??null})),skills,preferences:original.preferences};
  const token=await mutationToken(identity.userId,identity.sessionId);
  const result=await new CandidateProfileApi(same()).updateWebCandidateProfile({xCSRFTOKEN:token,updateProfileRequest:request});
  await verifyCandidate(identity);
- if(!Number.isInteger(result.version)||result.version<=original.version)throw Error('Invalid profile revision');
+ if((displayName!==undefined&&typeof result.displayName!=='string')||!Number.isInteger(result.version)||result.version<=original.version)throw Error('Invalid profile revision');
  return result;
 }

@@ -303,19 +303,20 @@ test('receipt confirmation opens real candidate applications route',async({page}
  await expect(page.getByText('تم استلام الطلب')).toBeVisible();
 });
 
-const profile={version:3,headline:'مطوّر',city:'عدن',summary:'نبذة محفوظة',experience:[{employer:'Synthetic',title:'Developer',start:'2020-01-01',end:null,description:null}],education:[],skills:['C#'],preferences:{desiredTitle:'Developer',desiredCity:'عدن',employmentType:'FullTime',remote:true,workMode:'Remote'}};
+const profile={displayName:'اسم تجريبي',version:3,headline:'مطوّر',city:'عدن',summary:'نبذة محفوظة',experience:[{employer:'Synthetic',title:'Developer',start:'2020-01-01',end:null,description:null}],education:[],skills:['C#'],preferences:{desiredTitle:'Developer',desiredCity:'عدن',employmentType:'FullTime',remote:true,workMode:'Remote'}};
 test('profile preserves other aggregate fields and uses expected version and fresh CSRF',async({page})=>{
  await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
  await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
  await page.route('**/api/v1/web/candidate/cvs',r=>r.fulfill({json:[]}));
  let saved=false;
  await page.route('**/api/v1/web/candidate/profile',r=>{
-  if(r.request().method()==='PUT'){const data=r.request().postDataJSON();expect(data.version).toBe(3);expect(data.summary).toBe(profile.summary);expect(data.experience).toEqual(profile.experience);expect(data.preferences).toEqual(profile.preferences);expect(data.skills).toEqual(['C#','SQL']);expect(data.headline).toBe('مهندس');expect(data).not.toHaveProperty('displayName');expect(r.request().headers()['x-csrf-token']).toBe('synthetic');saved=true;return r.fulfill({json:{...profile,...data,version:4}});}
+  if(r.request().method()==='PUT'){const data=r.request().postDataJSON();expect(data.version).toBe(3);expect(data.summary).toBe(profile.summary);expect(data.experience).toEqual(profile.experience);expect(data.preferences).toEqual(profile.preferences);expect(data.skills).toEqual(['C#','SQL']);expect(data.headline).toBe('مهندس');expect(data.displayName).toBe('اسم جديد');expect(r.request().headers()['x-csrf-token']).toBe('synthetic');saved=true;return r.fulfill({json:{...profile,...data,version:4}});}
   return r.fulfill({json:profile});
  });
  await page.goto('/candidate/profile');
  await expect(page.getByRole('textbox',{name:'المسمى الوظيفي'})).toHaveValue('مطوّر');
- await expect(page.getByRole('textbox',{name:'الاسم الكامل'})).toBeDisabled();
+ await expect(page.getByRole('textbox',{name:'الاسم الكامل'})).toHaveValue('اسم تجريبي');
+ await page.getByRole('textbox',{name:'الاسم الكامل'}).fill('اسم جديد');
  await page.getByRole('textbox',{name:'المسمى الوظيفي'}).fill('مهندس');
  await page.getByRole('textbox',{name:'المهارات'}).fill('C#، SQL');
  await page.getByRole('button',{name:'حفظ التعديلات'}).click();
@@ -359,9 +360,9 @@ test('failed login is generic and no navigation on mismatched session',async({pa
 });
 test('registration uniform acknowledgement and mailbox owner final password confirmation',async({page})=>{
  let registered=false,confirmed=false;
- await page.route('**/api/v1/accounts/register',r=>{expect(r.request().postDataJSON()).toEqual({displayName:'باحث اصطناعي',email:'synthetic@example.invalid',password:'provisional password',accountKind:'Candidate'});registered=true;return r.fulfill({status:202,json:{message:'Acknowledged'}});});
+ await page.route('**/api/v1/accounts/register',r=>{expect(r.request().postDataJSON()).toEqual({displayName:'باحث اصطناعي',email:'synthetic@example.invalid',password:'provisional password',accountKind:'Candidate',phoneNumber:'+12025550100'});registered=true;return r.fulfill({status:202,json:{message:'Acknowledged'}});});
  await page.route('**/api/v1/accounts/confirm-email',r=>{expect(r.request().postDataJSON()).toEqual({token:'synthetic-token',password:'final password chosen'});confirmed=true;return r.fulfill({status:204});});
- await page.goto('/register');await page.getByRole('textbox',{name:'الاسم الكامل'}).fill('باحث اصطناعي');await page.getByRole('textbox',{name:'البريد الإلكتروني'}).fill('synthetic@example.invalid');await expect(page.getByRole('textbox',{name:'رقم الهاتف'})).toBeDisabled();await page.getByLabel('كلمة المرور',{exact:true}).fill('provisional password');await page.getByRole('button',{name:'إنشاء حساب'}).click();
+ await page.goto('/register');await page.getByRole('textbox',{name:'الاسم الكامل'}).fill('باحث اصطناعي');await page.getByRole('textbox',{name:'البريد الإلكتروني'}).fill('synthetic@example.invalid');await page.getByRole('textbox',{name:'رقم الهاتف'}).fill('+12025550100');await page.getByLabel('كلمة المرور',{exact:true}).fill('provisional password');await page.getByRole('button',{name:'إنشاء حساب'}).click();
  await expect(page.getByText('إذا كان البريد مؤهلاً', {exact:false})).toBeVisible();expect(registered).toBe(true);
  await page.getByRole('link',{name:'تأكيد الحساب'}).click();await page.getByLabel('رمز التحقق المرسل إلى البريد').fill('synthetic-token');await page.getByLabel('كلمة المرور النهائية').fill('final password chosen');await page.getByRole('button',{name:'تأكيد الحساب'}).click();await expect(page.getByText('تم تأكيد الحساب.',{exact:false})).toBeVisible();expect(confirmed).toBe(true);
 });
@@ -398,4 +399,56 @@ test('profile rejects employer and discards data after a session switch',async({
  await page.route('**/api/v1/web/candidate/profile',r=>{reads++;changed=true;return r.fulfill({json:profile});});
  await page.goto('/candidate/profile');await expect(page.getByText('الملف الشخصي متاح للباحثين عن عمل فقط.',{exact:false})).toBeVisible();expect(reads).toBe(0);
  employer=false;await page.reload();await expect(page.getByText('تعذر تحميل الملف الشخصي')).toBeVisible();await expect(page.getByRole('textbox',{name:'المسمى الوظيفي'})).toHaveCount(0);expect(reads).toBe(1);
+});
+
+test('employer registration selects only public employer kind',async({page})=>{
+ let posted=false;
+ await page.route('**/api/v1/accounts/register',r=>{
+  expect(r.request().postDataJSON().accountKind).toBe('Employer');
+  posted=true;return r.fulfill({status:202,json:{message:'Acknowledged'}});
+ });
+ await page.goto('/register');
+ await page.getByLabel('الاسم الكامل').fill('جهة اختبار');
+ await page.getByLabel('البريد الإلكتروني').fill('synthetic@example.invalid');
+ await page.getByRole('combobox',{name:'نوع الحساب'}).selectOption('Employer');
+ await page.getByLabel('كلمة المرور',{exact:true}).fill('provisional password');
+ await page.getByRole('button',{name:'إنشاء حساب'}).click();
+ await expect(page.getByText('إذا كان البريد مؤهلاً',{exact:false})).toBeVisible();
+ expect(posted).toBe(true);
+});
+
+test('session management ends only other owned sessions and retains current session',async({page})=>{
+ const otherA={...candidate,sessionId:'88888888-8888-4888-8888-888888888888'},otherB={...candidate,sessionId:'99999999-9999-4999-8999-999999999999'};
+ let sessions=[candidate,otherA,otherB];const ended:string[]=[];
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ await page.route('**/api/v1/web/sessions/',r=>r.fulfill({json:sessions}));
+ for(const item of [otherA,otherB])await page.route('**/api/v1/web/sessions/'+item.sessionId,r=>{
+  expect(r.request().method()).toBe('DELETE');expect(r.request().headers()['x-csrf-token']).toBe('synthetic');
+  ended.push(item.sessionId);sessions=sessions.filter(s=>s.sessionId!==item.sessionId);return r.fulfill({status:204});
+ });
+ await page.goto('/account/security');
+ await expect(page.getByRole('heading',{name:'الجلسة الحالية'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'جلسة أخرى',exact:true})).toHaveCount(2);
+ await page.getByRole('button',{name:'إنهاء الجلسات الأخرى'}).click();
+ await expect(page.getByRole('heading',{name:'جلسة أخرى',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'الجلسة الحالية'})).toBeVisible();
+ expect(ended).toEqual([otherA.sessionId,otherB.sessionId]);
+ await expect(page.getByRole('button',{name:'إنهاء الجلسات الأخرى'})).toBeDisabled();
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+});
+test('sessions reject mismatched account response without exposing other sessions',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/sessions/',r=>r.fulfill({json:[{...candidate,userId:'different'}]}));
+ await page.goto('/account/security');await expect(page.getByText('تعذر تحميل الجلسات')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'الجلسة الحالية'})).toHaveCount(0);
+});
+test('current-session logout clears UI and navigates only after successful API response',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ await page.route('**/api/v1/web/sessions/',r=>r.fulfill({json:[candidate]}));
+ let logout=false;
+ await page.route('**/api/v1/web/sessions/logout',r=>{expect(r.request().method()).toBe('POST');expect(r.request().headers()['x-csrf-token']).toBe('synthetic');logout=true;return r.fulfill({status:204});});
+ await page.goto('/account/security');await expect(page.getByRole('heading',{name:'الجلسة الحالية'})).toBeVisible();
+ await page.getByRole('button',{name:'تسجيل الخروج'}).click();await expect(page).toHaveURL(/\/login$/);expect(logout).toBe(true);
 });

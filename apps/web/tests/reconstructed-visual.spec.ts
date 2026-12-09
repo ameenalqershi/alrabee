@@ -15,7 +15,7 @@ const jobs=[
  {id:'88888888-8888-4888-8888-888888888888',title:'مسؤول تسويق',city:'تعز',workMode:null,employmentType:'FullTime'}
 ].map(x=>({...x,publishedAt:stamp,expiresAt:null,category:null,minimumExperienceYears:null}));
 const detail={...jobs[0],expiresAt:'2026-12-31T00:00:00Z',description:'نبحث عن مطوّر برمجيات شغوف للانضمام إلى فريقنا وبناء منتجات رقمية حديثة.\nالمهام والمسؤوليات\nتطوير وصيانة التطبيقات\nتحسين الأداء وجودة البرمجيات\nالتعاون مع فرق التصميم والمنتج\nالمتطلبات\nخبرة في تطوير البرمجيات وقواعد البيانات\nمهارات حل المشكلات والعمل ضمن فريق\nالقدرة على التعلم والتطوير المستمر\nالمزايا\nبيئة عمل مرنة · فرص نمو مهني · تدريب مستمر',canonicalPath:'/jobs/'+id,structuredData:{}};
-for(const node of ['1-15','1-73','1-128','1-159','1-186','1-207','1-233','1-262','1-289','1-310','14-4983']){
+for(const node of ['1-15','1-73','1-128','1-159','1-186','1-207','1-233','1-262','1-289','1-310','14-4983','14-5076']){
  test('source-derived visual measurement '+node,async({page,browser},info)=>{
   const dir=process.env.FIGMA_SVG_DIR;test.skip(!dir,'Source-derived SVG references required; this is not acceptance');
   const source=path.resolve(dir!,node+'.svg'),bytes=fs.readFileSync(source);
@@ -27,9 +27,11 @@ for(const node of ['1-15','1-73','1-128','1-159','1-186','1-207','1-233','1-262'
   await page.route('**/api/v1/web/candidate/jobs/'+id+'/applications',r=>r.fulfill({status:201,json:{id:'synthetic-receipt',jobId:id,submittedAt:stamp}}));
   await page.route('**/api/v1/web/candidate/applications?*',r=>r.fulfill({json:{items:jobs.slice(0,3).map((j,i)=>({id:j.id,jobId:j.id,jobTitle:j.title,status:['Review','Submitted','Interview'][i],revision:1,createdAt:stamp,updatedAt:stamp,availability:'Available'})),next:null}}));
   await page.route('**/api/v1/web/candidate/saved-jobs?*',r=>r.fulfill({json:{items:jobs.slice(0,3).map(j=>({jobId:j.id,savedAt:stamp,availability:'Available',job:j})),next:null}}));
-  await page.route('**/api/v1/web/candidate/profile',r=>r.fulfill({json:{version:0,headline:null,summary:null,city:null,experience:[],education:[],skills:[],preferences:{remote:false,workMode:null}}}));
-  await page.goto(node==='14-4983'?'/confirm-email':node==='1-262'?'/candidate/profile':node==='1-289'?'/login':node==='1-310'?'/register':node==='1-207'?'/candidate/applications':node==='1-233'?'/candidate/saved-jobs':node==='1-15'?'/':node==='1-73'?'/jobs':node==='1-128'?'/jobs/'+id:'/jobs/'+id+'/apply');
+  await page.route('**/api/v1/web/candidate/profile',r=>r.fulfill({json:{version:0,displayName:'اسم تجريبي',headline:null,summary:null,city:null,experience:[],education:[],skills:[],preferences:{remote:false,workMode:null}}}));
+  await page.route('**/api/v1/web/sessions/',r=>r.fulfill({json:[{sessionId:'synthetic-session',userId:'synthetic-user',accountKind:'Candidate',accessExpiresAt:'2027-01-01T00:00:00Z',expiresAt:'2027-01-01T00:00:00Z'},{sessionId:'synthetic-other',userId:'synthetic-user',accountKind:'Candidate',accessExpiresAt:'2027-01-01T00:00:00Z',expiresAt:'2027-01-01T00:00:00Z'}]}));
+  await page.goto(node==='14-5076'?'/account/security':node==='14-4983'?'/confirm-email':node==='1-262'?'/candidate/profile':node==='1-289'?'/login':node==='1-310'?'/register':node==='1-207'?'/candidate/applications':node==='1-233'?'/candidate/saved-jobs':node==='1-15'?'/':node==='1-73'?'/jobs':node==='1-128'?'/jobs/'+id:'/jobs/'+id+'/apply');
   if(node==='1-159'||node==='1-186'){await expect(page.getByRole('combobox').locator('option').filter({hasText:'synthetic.pdf'})).toBeAttached();if(node==='1-186'){await page.getByRole('combobox').selectOption(cvId);await page.getByRole('checkbox').check();await page.getByRole('button',{name:'إرسال الطلب'}).click();await expect(page.getByRole('heading',{name:'تم إرسال طلبك بنجاح'})).toBeVisible();}}
+  else if(node==='14-5076')await expect(page.getByRole('heading',{name:'الجلسة الحالية'})).toBeVisible();
   else if(node==='1-262')await expect(page.getByRole('button',{name:'حفظ التعديلات'})).toBeVisible();
   else if(node==='1-289'||node==='1-310'||node==='14-4983')await expect(page.getByLabel(node==='14-4983'?'كلمة المرور النهائية':'كلمة المرور',{exact:true})).toBeVisible();
   else await expect(page.getByRole('heading',{name:'مطوّر برمجيات',exact:true})).toBeVisible();
@@ -62,6 +64,10 @@ for(const node of ['1-15','1-73','1-128','1-159','1-186','1-207','1-233','1-262'
    await bounds(page.locator('[data-figma-node="'+panel+'"]'),[370,126,700,760]);
    await bounds(page.getByRole('button',{name:button}),[410,y,620,48]);
    for(let i=0;i<fields;i++)await bounds(page.locator('main input').nth(i),[410,271+i*82,620,54]);
+  }else if(node==='14-5076'){
+   await bounds(page.locator('aside'),[1192,88,248,936]);
+   for(let i=0;i<3;i++)await bounds(page.locator('main article').nth(i),[40,282+i*136,1100,120]);
+   await bounds(page.getByRole('button',{name:'إنهاء الجلسات الأخرى'}),[40,708,240,48]);
   }else if(node==='14-4983'){
    await bounds(page.locator('main h1'),[345,116,750,41]);
    const form=await page.locator('main form').boundingBox();expect(form!.width).toBe(690);
