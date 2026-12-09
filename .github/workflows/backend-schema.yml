@@ -25,13 +25,14 @@ jobs:
         run: |
           set -o pipefail
           docker run --rm --entrypoint bash -v "$PWD/infra/production:/qa:ro" postgres:17 -ec '
-            if ! command -v gpg >/dev/null || ! command -v gpgconf >/dev/null; then
-              apt-get update -qq && apt-get install -y --no-install-recommends gnupg >/dev/null
+            if ! command -v gpg >/dev/null || ! command -v gpgconf >/dev/null || ! command -v python3 >/dev/null; then
+              apt-get update -qq && apt-get install -y --no-install-recommends gnupg python3 >/dev/null
             fi
             exec gosu postgres bash /qa/encrypted-wal-pitr-smoke.sh
           ' | tee /tmp/encrypted-wal-pitr.log
           grep -q 'QA06_ENCRYPTED_WAL_PITR passed:' /tmp/encrypted-wal-pitr.log
           grep -q 'QA06_ENCRYPTED_PHYSICAL_BASE passed:' /tmp/encrypted-wal-pitr.log
+          grep -q 'QA06_SIGNED_PHYSICAL_SET passed:' /tmp/encrypted-wal-pitr.log
       - run: bash infra/production/backup-crypto-smoke.sh
       - run: bash infra/production/backup-set-smoke.sh
       - run: bash infra/database-schema-smoke.sh --backup-drill
