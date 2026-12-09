@@ -1,4 +1,5 @@
 namespace AlRabee.Application.Privacy;
+
 public sealed record PrivacyReceipt(Guid Id, string Status, DateTimeOffset CreatedAt, long Revision);
 public sealed record StaffPrivacyReceipt(Guid UserId, PrivacyReceipt Request);
 public sealed record CvTicket(string Ticket, int ExpiresInSeconds);

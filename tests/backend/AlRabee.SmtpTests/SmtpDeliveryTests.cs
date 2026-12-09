@@ -42,7 +42,11 @@ public sealed class SmtpDeliveryTests
 
     private static SmtpVerificationEmailSender Sender(int port) => new(Options.Create(new VerificationEmailOptions
     {
-        Enabled = true, Host = "localhost", Port = port, From = "sender@example.invalid",
-        Username = "synthetic-user", Password = "synthetic-placeholder"
+        Enabled = true,
+        Host = "localhost",
+        Port = port,
+        From = "sender@example.invalid",
+        Username = "synthetic-user",
+        Password = "synthetic-placeholder"
     }), NullLogger<SmtpVerificationEmailSender>.Instance);
 }

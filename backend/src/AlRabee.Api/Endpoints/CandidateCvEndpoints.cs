@@ -148,7 +148,10 @@ internal static class CandidateCvEndpoints
 
     private static IResult Failure(CvWriteOutcome outcome) => Results.Problem(statusCode: outcome switch
     {
-        CvWriteOutcome.Invalid => 400, CvWriteOutcome.Forbidden => 403, CvWriteOutcome.NotFound => 404,
-        CvWriteOutcome.Quota or CvWriteOutcome.InUse => 409, _ => 503
+        CvWriteOutcome.Invalid => 400,
+        CvWriteOutcome.Forbidden => 403,
+        CvWriteOutcome.NotFound => 404,
+        CvWriteOutcome.Quota or CvWriteOutcome.InUse => 409,
+        _ => 503
     });
 }

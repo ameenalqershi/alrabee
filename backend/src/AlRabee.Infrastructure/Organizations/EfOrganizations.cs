@@ -11,8 +11,10 @@ namespace AlRabee.Infrastructure.Organizations;
 public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : IOrganizations
 {
     private Task<bool> Employer(Guid owner, CancellationToken ct) =>
-        (from p in db.PublicAccounts.AsNoTracking() join u in db.Users.AsNoTracking() on p.UserId equals u.Id
-         where p.UserId == owner && p.Kind == "Employer" && !p.Suspended && u.EmailConfirmed select p).AnyAsync(ct);
+        (from p in db.PublicAccounts.AsNoTracking()
+         join u in db.Users.AsNoTracking() on p.UserId equals u.Id
+         where p.UserId == owner && p.Kind == "Employer" && !p.Suspended && u.EmailConfirmed
+         select p).AnyAsync(ct);
 
     private async Task LockUser(Guid id, CancellationToken ct) =>
         _ = await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {id} FOR UPDATE").AsNoTracking().ToListAsync(ct);
@@ -120,12 +122,27 @@ public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : I
     }
 
     private void Decision(Guid actor, OrganizationRecord row, string next, string reason) =>
-        db.Set<OrganizationReviewRecord>().Add(new OrganizationReviewRecord { Id = Guid.NewGuid(), ActorUserId = actor,
-            OrganizationId = row.Id, FromStatus = row.Status, ToStatus = next, Reason = reason, OccurredAt = clock.GetUtcNow() });
+        db.Set<OrganizationReviewRecord>().Add(new OrganizationReviewRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actor,
+            OrganizationId = row.Id,
+            FromStatus = row.Status,
+            ToStatus = next,
+            Reason = reason,
+            OccurredAt = clock.GetUtcNow()
+        });
 
     private void Audit(Guid actor, Guid id, string action) =>
-        db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = actor, OrganizationId = id,
-            TargetId = id, Action = action, OccurredAt = clock.GetUtcNow() });
+        db.AuditEvents.Add(new AuditEventRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actor,
+            OrganizationId = id,
+            TargetId = id,
+            Action = action,
+            OccurredAt = clock.GetUtcNow()
+        });
 
     private static void Apply(OrganizationRecord row, OrganizationDetails details)
     {

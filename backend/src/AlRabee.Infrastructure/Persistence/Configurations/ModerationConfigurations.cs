@@ -4,6 +4,7 @@ using AlRabee.Infrastructure.Persistence.Records.Jobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace AlRabee.Infrastructure.Persistence.Configurations;
+
 internal sealed class JobReportConfiguration : IEntityTypeConfiguration<JobReportRecord>
 {
     public void Configure(EntityTypeBuilder<JobReportRecord> b)

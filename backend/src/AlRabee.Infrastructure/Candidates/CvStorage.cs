@@ -42,31 +42,33 @@ public sealed class CvStorage(IOptions<RuntimeDependencyOptions> options)
 
     internal IEnumerable<string> EnumerateEntries()
     {
-        var root=Path.GetDirectoryName(PathFor(Guid.Empty))!;
+        var root = Path.GetDirectoryName(PathFor(Guid.Empty))!;
         return Directory.EnumerateFileSystemEntries(root, "*", new EnumerationOptions
         {
-            RecurseSubdirectories=false, AttributesToSkip=0, IgnoreInaccessible=false
+            RecurseSubdirectories = false,
+            AttributesToSkip = 0,
+            IgnoreInaccessible = false
         });
     }
 
-    internal static bool TryCanonicalId(string path,out Guid id)
+    internal static bool TryCanonicalId(string path, out Guid id)
     {
-        var name=Path.GetFileName(path);
-        id=default;
-        return name.Length==39 && Guid.TryParseExact(name.AsSpan(3,32),"N",out id) && name==Key(id);
+        var name = Path.GetFileName(path);
+        id = default;
+        return name.Length == 39 && Guid.TryParseExact(name.AsSpan(3, 32), "N", out id) && name == Key(id);
     }
 
-    internal bool IsOldCanonicalFile(Guid id,DateTimeOffset cutoff)
+    internal bool IsOldCanonicalFile(Guid id, DateTimeOffset cutoff)
     {
-        var path=PathFor(id);
+        var path = PathFor(id);
         try
         {
-            var info=new FileInfo(path);
-            return info.Exists && (info.Attributes&(FileAttributes.ReparsePoint|FileAttributes.Directory))==0
-                && info.LastWriteTimeUtc<=cutoff.UtcDateTime;
+            var info = new FileInfo(path);
+            return info.Exists && (info.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) == 0
+                && info.LastWriteTimeUtc <= cutoff.UtcDateTime;
         }
-        catch(FileNotFoundException){return false;}
-        catch(DirectoryNotFoundException){return false;}
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
     }
 
     public void Delete(Guid id) => File.Delete(PathFor(id));

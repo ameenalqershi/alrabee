@@ -61,16 +61,38 @@ public sealed class EfCandidateApplications(AlRabeeDbContext db, CvStorage stora
         now = clock.GetUtcNow();
         if (auth.AccessExpiresAt <= now || auth.ExpiresAt <= now) return new(SubmissionOutcome.Forbidden);
         if (!await PublicJobVisibility.At(db, now).AnyAsync(j => j.Id == jobId, ct)) return new(SubmissionOutcome.NotFound);
-        var app = new ApplicationRecord { Id = Guid.NewGuid(), CandidateId = candidate, JobId = jobId,
-            OrganizationId = origin.OrganizationId, DocumentId = input.DocumentId, CoverLetter = input.CoverLetter,
-            Status = "Submitted", CreatedAt = now, UpdatedAt = now };
+        var app = new ApplicationRecord
+        {
+            Id = Guid.NewGuid(),
+            CandidateId = candidate,
+            JobId = jobId,
+            OrganizationId = origin.OrganizationId,
+            DocumentId = input.DocumentId,
+            CoverLetter = input.CoverLetter,
+            Status = "Submitted",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
         db.Applications.Add(app);
-        db.Set<ApplicationCvSnapshotRecord>().Add(new() { ApplicationId = app.Id, Digest = document.Security.Digest,
-            OriginalName = document.Document.OriginalName, SizeBytes = document.Document.SizeBytes,
-            ConsentVersion = ApplicationSubmission.ConsentVersion, ConsentedAt = now });
+        db.Set<ApplicationCvSnapshotRecord>().Add(new()
+        {
+            ApplicationId = app.Id,
+            Digest = document.Security.Digest,
+            OriginalName = document.Document.OriginalName,
+            SizeBytes = document.Document.SizeBytes,
+            ConsentVersion = ApplicationSubmission.ConsentVersion,
+            ConsentedAt = now
+        });
         db.StatusHistory.Add(new() { Id = Guid.NewGuid(), ApplicationId = app.Id, ActorUserId = candidate, ToStatus = "Submitted", OccurredAt = now, Revision = 0 });
-        db.AuditEvents.Add(new AuditEventRecord { Id = Guid.NewGuid(), ActorUserId = candidate, OrganizationId = origin.OrganizationId,
-            Action = "Application.Submitted", TargetId = app.Id, OccurredAt = now });
+        db.AuditEvents.Add(new AuditEventRecord
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = candidate,
+            OrganizationId = origin.OrganizationId,
+            Action = "Application.Submitted",
+            TargetId = app.Id,
+            OccurredAt = now
+        });
         db.Set<ApplicationOutboxRecord>().Add(new() { Id = Guid.NewGuid(), ApplicationId = app.Id, EventType = "Application.Submitted", OccurredAt = now });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

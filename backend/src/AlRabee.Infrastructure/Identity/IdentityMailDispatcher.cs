@@ -47,9 +47,9 @@ public sealed class IdentityMailDispatcher(AlRabeeDbContext db, IDataProtectionP
     {
         if (clock.GetUtcNow() >= expires) return (null, 0);
         var recipient = await (from a in db.PublicAccounts.AsNoTracking()
-            join u in db.Users.AsNoTracking() on a.UserId equals u.Id
-            where a.UserId == userId && !a.Suspended && u.EmailConfirmed == recovery
-            select a.Email).SingleOrDefaultAsync(ct);
+                               join u in db.Users.AsNoTracking() on a.UserId equals u.Id
+                               where a.UserId == userId && !a.Suspended && u.EmailConfirmed == recovery
+                               select a.Email).SingleOrDefaultAsync(ct);
         if (recipient is null) return (null, 0);
         try
         {

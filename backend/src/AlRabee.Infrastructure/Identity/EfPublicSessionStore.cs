@@ -33,8 +33,12 @@ public sealed class EfPublicSessionStore(AlRabeeDbContext db) : ISessionStore
         var expiry = now.Add(SessionPolicy.AbsoluteLifetime);
         var session = new PublicSessionRecord
         {
-            Id = Guid.NewGuid(), UserId = userId, AccessDigest = accessDigest, CreatedAt = now,
-            ExpiresAt = expiry, AccessExpiresAt = SessionPolicy.AccessExpiresAt(now, expiry)
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            AccessDigest = accessDigest,
+            CreatedAt = now,
+            ExpiresAt = expiry,
+            AccessExpiresAt = SessionPolicy.AccessExpiresAt(now, expiry)
         };
         db.PublicSessions.Add(session);
         db.RefreshGrants.Add(new RefreshGrantRecord { Digest = refreshDigest, SessionId = session.Id, IssuedAt = now });

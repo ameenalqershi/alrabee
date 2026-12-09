@@ -138,7 +138,10 @@ internal static class StaffingEndpoints
         StaffingOutcome.Replayed => Results.Ok(result.Request),
         _ => Results.Problem(statusCode: result.Outcome switch
         {
-            StaffingOutcome.Invalid => 400, StaffingOutcome.Forbidden => 403, StaffingOutcome.NotFound => 404, _ => 409
+            StaffingOutcome.Invalid => 400,
+            StaffingOutcome.Forbidden => 403,
+            StaffingOutcome.NotFound => 404,
+            _ => 409
         })
     };
 }

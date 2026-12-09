@@ -149,7 +149,12 @@ internal static class WebSessionEndpoints
 
     private static CookieOptions Cookie(DateTimeOffset? expiry = null) => new()
     {
-        HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/", Expires = expiry, IsEssential = true
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.Strict,
+        Path = "/",
+        Expires = expiry,
+        IsEssential = true
     };
 
     private static void WriteCookies(HttpContext context, SessionGrant grant)

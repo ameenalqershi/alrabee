@@ -1,4 +1,5 @@
 namespace AlRabee.Application.Moderation;
+
 public enum ModerationOutcome { Saved, Replayed, Forbidden, NotFound, Conflict, Invalid, Quota }
 public sealed record ReportReceipt(Guid Id, Guid JobId, string Status, DateTimeOffset CreatedAt);
 public sealed record StaffReport(Guid Id, Guid JobId, Guid ReporterId, string Category, string Description, string Status, long Revision, DateTimeOffset CreatedAt);

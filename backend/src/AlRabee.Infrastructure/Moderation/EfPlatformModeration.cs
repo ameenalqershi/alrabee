@@ -7,6 +7,7 @@ using AlRabee.Infrastructure.Persistence.Records.Moderation;
 using AlRabee.Infrastructure.Persistence.Records.Identity;
 using Microsoft.EntityFrameworkCore;
 namespace AlRabee.Infrastructure.Moderation;
+
 public sealed class EfPlatformModeration(AlRabeeDbContext db, TimeProvider clock) : IPlatformModeration
 {
     private async Task<bool> Public(Guid actor, Guid session, CancellationToken ct)
@@ -63,8 +64,8 @@ public sealed class EfPlatformModeration(AlRabeeDbContext db, TimeProvider clock
         var q = db.Set<JobReportRecord>().AsNoTracking();
         if (status != null) q = q.Where(r => r.Status == status);
         if (after is { } id) q = q.Where(r => r.Id.CompareTo(id) > 0);
-        var rows = await q.OrderBy(r => r.Id).Take(limit+1).Select(r => new StaffReport(r.Id,r.JobId,r.ReporterId,r.Category,r.Description,r.Status,r.Revision,r.CreatedAt)).ToListAsync(ct);
-        var more = rows.Count > limit; if (more) rows.RemoveAt(rows.Count-1);
+        var rows = await q.OrderBy(r => r.Id).Take(limit + 1).Select(r => new StaffReport(r.Id, r.JobId, r.ReporterId, r.Category, r.Description, r.Status, r.Revision, r.CreatedAt)).ToListAsync(ct);
+        var more = rows.Count > limit; if (more) rows.RemoveAt(rows.Count - 1);
         await tx.CommitAsync(ct); return new(rows, more ? rows[^1].Id : null);
     }
     public async Task<ReportResult> DecideAsync(Guid actor, Guid session, Guid report, long revision, string? command, string? reason, CancellationToken ct)
@@ -85,40 +86,40 @@ public sealed class EfPlatformModeration(AlRabeeDbContext db, TimeProvider clock
     public async Task<IReadOnlyList<ModerationDecision>?> ReportHistoryAsync(Guid actor, Guid session, Guid report, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (!await Staff(actor, session, StaffPermission.ReviewReports, ct) || !await db.Set<JobReportRecord>().AnyAsync(r=>r.Id==report,ct)) return null;
-        var rows = await db.Set<ModerationDecisionRecord>().Where(d=>d.ReportId==report).OrderBy(d=>d.Revision)
-            .Select(d=>new ModerationDecision(d.ActorId,d.Action,d.Reason,d.Revision,d.OccurredAt)).ToListAsync(ct);
+        if (!await Staff(actor, session, StaffPermission.ReviewReports, ct) || !await db.Set<JobReportRecord>().AnyAsync(r => r.Id == report, ct)) return null;
+        var rows = await db.Set<ModerationDecisionRecord>().Where(d => d.ReportId == report).OrderBy(d => d.Revision)
+            .Select(d => new ModerationDecision(d.ActorId, d.Action, d.Reason, d.Revision, d.OccurredAt)).ToListAsync(ct);
         await tx.CommitAsync(ct); return rows;
     }
     public async Task<AccountState?> ReadAccountAsync(Guid actor, Guid session, Guid user, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (!await Staff(actor,session,StaffPermission.ManageUsers,ct)) return null;
-        var row = await db.PublicAccounts.AsNoTracking().SingleOrDefaultAsync(a=>a.UserId==user,ct);
+        if (!await Staff(actor, session, StaffPermission.ManageUsers, ct)) return null;
+        var row = await db.PublicAccounts.AsNoTracking().SingleOrDefaultAsync(a => a.UserId == user, ct);
         await tx.CommitAsync(ct); return row is null ? null : State(row);
     }
     public async Task<AccountResult> ChangeAccountAsync(Guid actor, Guid session, Guid user, long revision, bool suspended, string? reason, CancellationToken ct)
     {
         if (revision < 0 || revision == long.MaxValue || actor == user || !ModerationPolicy.ValidReason(reason)) return new(ModerationOutcome.Invalid);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (!await Staff(actor,session,StaffPermission.ManageUsers,ct)) return new(ModerationOutcome.Forbidden);
+        if (!await Staff(actor, session, StaffPermission.ManageUsers, ct)) return new(ModerationOutcome.Forbidden);
         await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\" = {user} FOR UPDATE").AsNoTracking().ToListAsync(ct);
-        var row = await db.PublicAccounts.SingleOrDefaultAsync(a=>a.UserId==user,ct);
-        if (row is null || await db.StaffAccounts.AnyAsync(a=>a.UserId==user,ct)) return new(ModerationOutcome.NotFound);
+        var row = await db.PublicAccounts.SingleOrDefaultAsync(a => a.UserId == user, ct);
+        if (row is null || await db.StaffAccounts.AnyAsync(a => a.UserId == user, ct)) return new(ModerationOutcome.NotFound);
         if (row.Erased || row.ModerationRevision != revision || row.Suspended == suspended) return new(ModerationOutcome.Conflict);
         var now = clock.GetUtcNow();
         row.Suspended = suspended; row.ModerationRevision++;
         // Both suspension and reinstatement revoke every old family; reinstatement requires new login.
-        await db.PublicSessions.Where(s=>s.UserId==user && s.RevokedAt==null).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.RevokedAt,x=>x.CreatedAt>now?x.CreatedAt:now),ct);
-        Decision(actor,null,user,suspended?"Suspend":"Reinstate",reason!,row.ModerationRevision,now);
-        await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return new(ModerationOutcome.Saved,State(row));
+        await db.PublicSessions.Where(s => s.UserId == user && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, x => x.CreatedAt > now ? x.CreatedAt : now), ct);
+        Decision(actor, null, user, suspended ? "Suspend" : "Reinstate", reason!, row.ModerationRevision, now);
+        await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return new(ModerationOutcome.Saved, State(row));
     }
     private void Decision(Guid actor, Guid? report, Guid? user, string action, string reason, long revision, DateTimeOffset now)
     {
-        db.Add(new ModerationDecisionRecord { Id=Guid.NewGuid(),ReportId=report,AccountUserId=user,ActorId=actor,Action=action,Reason=reason.Trim(),Revision=revision,OccurredAt=now });
-        Audit(actor,report??user!.Value,(report.HasValue?"Report.":"Account.")+action,now);
+        db.Add(new ModerationDecisionRecord { Id = Guid.NewGuid(), ReportId = report, AccountUserId = user, ActorId = actor, Action = action, Reason = reason.Trim(), Revision = revision, OccurredAt = now });
+        Audit(actor, report ?? user!.Value, (report.HasValue ? "Report." : "Account.") + action, now);
     }
-    private void Audit(Guid actor, Guid target, string action, DateTimeOffset now) => db.AuditEvents.Add(new() { Id=Guid.NewGuid(),ActorUserId=actor,TargetId=target,Action=action,OccurredAt=now });
-    private static ReportReceipt Receipt(JobReportRecord r)=>new(r.Id,r.JobId,r.Status,r.CreatedAt);
-    private static AccountState State(PublicAccountRecord a)=>new(a.UserId,a.Kind,a.Suspended,a.ModerationRevision);
+    private void Audit(Guid actor, Guid target, string action, DateTimeOffset now) => db.AuditEvents.Add(new() { Id = Guid.NewGuid(), ActorUserId = actor, TargetId = target, Action = action, OccurredAt = now });
+    private static ReportReceipt Receipt(JobReportRecord r) => new(r.Id, r.JobId, r.Status, r.CreatedAt);
+    private static AccountState State(PublicAccountRecord a) => new(a.UserId, a.Kind, a.Suspended, a.ModerationRevision);
 }

@@ -135,108 +135,113 @@ internal static class SubmissionLoadScenarios
             Assert.Equal(users.Length, samples.Count(s => s.Kind == "Read"));
             double P(double[] values, double p) => values[(int)Math.Ceiling(p * values.Length) - 1];
             var all = samples.Select(s => s.Milliseconds).Order().ToArray();
-            output.WriteLine($"SUBMISSION_LOAD rounds={rounds} candidates={users.Length} concurrency={concurrency} requests={samples.Count} unexpected=0 elapsedMs={wall.Elapsed.TotalMilliseconds:F2} rps={samples.Count / wall.Elapsed.TotalSeconds:F2} p50Ms={P(all,.50):F2} p95Ms={P(all,.95):F2} p99Ms={P(all,.99):F2} maxMs={all[^1]:F2}");
+            output.WriteLine($"SUBMISSION_LOAD rounds={rounds} candidates={users.Length} concurrency={concurrency} requests={samples.Count} unexpected=0 elapsedMs={wall.Elapsed.TotalMilliseconds:F2} rps={samples.Count / wall.Elapsed.TotalSeconds:F2} p50Ms={P(all, .50):F2} p95Ms={P(all, .95):F2} p99Ms={P(all, .99):F2} maxMs={all[^1]:F2}");
             foreach (var group in samples.GroupBy(s => s.Kind).OrderBy(g => g.Key))
             {
                 var values = group.Select(s => s.Milliseconds).Order().ToArray();
-                output.WriteLine($"SUBMISSION_LOAD_KIND kind={group.Key} count={values.Length} p50Ms={P(values,.50):F2} p95Ms={P(values,.95):F2} p99Ms={P(values,.99):F2}");
+                output.WriteLine($"SUBMISSION_LOAD_KIND kind={group.Key} count={values.Length} p50Ms={P(values, .50):F2} p95Ms={P(values, .95):F2} p99Ms={P(values, .99):F2}");
             }
-            Assert.True(P(all,.95) < 5000, "Synthetic mixed-write p95 exceeded the proposed 5s regression threshold.");
+            Assert.True(P(all, .95) < 5000, "Synthetic mixed-write p95 exceeded the proposed 5s regression threshold.");
             if (Environment.GetEnvironmentVariable("ALRABEE_SYNTHETIC_SOAK_SECONDS") is { } requested)
             {
                 if (!int.TryParse(requested, out var seconds) || seconds is not (60 or 900 or 3600))
                     throw new InvalidOperationException("Synthetic soak duration must be 60, 900 or 3600 seconds.");
-                await SoakAsync(options, clock, storage, fixtures, rows.ToDictionary(a=>a.CandidateId,a=>a.Id),
+                await SoakAsync(options, clock, storage, fixtures, rows.ToDictionary(a => a.CandidateId, a => a.Id),
                     job, hidden, seconds, output);
             }
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
     private static async Task SoakAsync(DbContextOptions<AlRabeeDbContext> options, TimeProvider clock, CvStorage storage,
-        IReadOnlyList<Fixture> fixtures, IReadOnlyDictionary<Guid,Guid> receipts, Guid job, Guid hidden, int seconds,
+        IReadOnlyList<Fixture> fixtures, IReadOnlyDictionary<Guid, Guid> receipts, Guid job, Guid hidden, int seconds,
         Xunit.Abstractions.ITestOutputHelper output)
     {
-        const int concurrency=16, operationsPerActor=8;
-        using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(seconds+60));
-        var ct=deadline.Token;
-        var broad=JobSearchCriteria.Create(null,"عدن",null,null,null,null,20,null,null).Value;
-        var wall=Stopwatch.StartNew();
-        var wave=0;
-        long requests=0;
-        double worstP95=0, max=0;
+        const int concurrency = 16, operationsPerActor = 8;
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(seconds + 60));
+        var ct = deadline.Token;
+        var broad = JobSearchCriteria.Create(null, "عدن", null, null, null, null, 20, null, null).Value;
+        var wall = Stopwatch.StartNew();
+        var wave = 0;
+        long requests = 0;
+        double worstP95 = 0, max = 0;
         // Bounded histogram: 1ms buckets with a single >=30s overflow bucket.
-        var histogram=new long[30001];
-        while(wall.Elapsed.TotalSeconds<seconds)
+        var histogram = new long[30001];
+        while (wall.Elapsed.TotalSeconds < seconds)
         {
-            var start=Stopwatch.GetTimestamp();
-            var samples=new ConcurrentBag<double>();
-            var offset=wave*concurrency%fixtures.Count;
+            var start = Stopwatch.GetTimestamp();
+            var samples = new ConcurrentBag<double>();
+            var offset = wave * concurrency % fixtures.Count;
             await Parallel.ForEachAsync(fixtures.Skip(offset).Take(concurrency),
-                new ParallelOptions{MaxDegreeOfParallelism=concurrency,CancellationToken=ct},async(f,token)=>
+                new ParallelOptions { MaxDegreeOfParallelism = concurrency, CancellationToken = ct }, async (f, token) =>
             {
-                async Task Measure(Func<AlRabeeDbContext,Task> action)
+                async Task Measure(Func<AlRabeeDbContext, Task> action)
                 {
-                    await using var db=new AlRabeeDbContext(options);
-                    var at=Stopwatch.GetTimestamp();
+                    await using var db = new AlRabeeDbContext(options);
+                    var at = Stopwatch.GetTimestamp();
                     await action(db);
                     samples.Add(Stopwatch.GetElapsedTime(at).TotalMilliseconds);
                 }
-                await Measure(async db=>{
-                    var page=await new EfPublicJobSearch(db,clock).SearchAsync(broad,token);
-                    Assert.Equal(20,page.Items.Count);Assert.NotNull(page.Next);
-                    Assert.Equal(20,page.Items.Select(x=>x.Id).Distinct().Count());
+                await Measure(async db =>
+                {
+                    var page = await new EfPublicJobSearch(db, clock).SearchAsync(broad, token);
+                    Assert.Equal(20, page.Items.Count); Assert.NotNull(page.Next);
+                    Assert.Equal(20, page.Items.Select(x => x.Id).Distinct().Count());
                 });
-                await Measure(async db=>Assert.Null(await new EfPublicJobDetail(db,clock).ReadAsync(hidden,token)));
-                await Measure(async db=>{
-                    var result=await new EfCandidateApplications(db,storage,clock).SubmitAsync(f.User,f.Session,job,
-                        ApplicationSubmission.Create(f.Document,"Synthetic",ApplicationSubmission.ConsentVersion).Value,token);
-                    Assert.Equal(SubmissionOutcome.Replayed,result.Outcome);Assert.Equal(receipts[f.User],result.Receipt!.Id);
+                await Measure(async db => Assert.Null(await new EfPublicJobDetail(db, clock).ReadAsync(hidden, token)));
+                await Measure(async db =>
+                {
+                    var result = await new EfCandidateApplications(db, storage, clock).SubmitAsync(f.User, f.Session, job,
+                        ApplicationSubmission.Create(f.Document, "Synthetic", ApplicationSubmission.ConsentVersion).Value, token);
+                    Assert.Equal(SubmissionOutcome.Replayed, result.Outcome); Assert.Equal(receipts[f.User], result.Receipt!.Id);
                 });
-                await Measure(async db=>{
-                    var result=await new EfCandidateApplications(db,storage,clock).SubmitAsync(f.User,f.Session,job,
-                        ApplicationSubmission.Create(f.Document,"Changed synthetic",ApplicationSubmission.ConsentVersion).Value,token);
-                    Assert.Equal(SubmissionOutcome.Conflict,result.Outcome);Assert.Null(result.Receipt);
+                await Measure(async db =>
+                {
+                    var result = await new EfCandidateApplications(db, storage, clock).SubmitAsync(f.User, f.Session, job,
+                        ApplicationSubmission.Create(f.Document, "Changed synthetic", ApplicationSubmission.ConsentVersion).Value, token);
+                    Assert.Equal(SubmissionOutcome.Conflict, result.Outcome); Assert.Null(result.Receipt);
                 });
-                await Measure(async db=>Assert.Equal(SavedJobOutcome.Success,await new EfSavedJobs(db,clock).SaveAsync(f.User,job,token)));
-                await Measure(async db=>{
-                    var page=await new EfSavedJobs(db,clock).ListAsync(f.User,null,null,20,token);
-                    Assert.Equal(job,Assert.Single(page!.Items).JobId);
+                await Measure(async db => Assert.Equal(SavedJobOutcome.Success, await new EfSavedJobs(db, clock).SaveAsync(f.User, job, token)));
+                await Measure(async db =>
+                {
+                    var page = await new EfSavedJobs(db, clock).ListAsync(f.User, null, null, 20, token);
+                    Assert.Equal(job, Assert.Single(page!.Items).JobId);
                 });
-                await Measure(async db=>Assert.Equal(SavedJobOutcome.Success,await new EfSavedJobs(db,clock).RemoveAsync(f.User,job,token)));
-                await Measure(async db=>{
-                    var page=await new EfApplicationLifecycle(db,clock).ListCandidateAsync(f.User,f.Session,null,null,null,20,token);
-                    Assert.Equal(receipts[f.User],Assert.Single(page!.Items).Id);
+                await Measure(async db => Assert.Equal(SavedJobOutcome.Success, await new EfSavedJobs(db, clock).RemoveAsync(f.User, job, token)));
+                await Measure(async db =>
+                {
+                    var page = await new EfApplicationLifecycle(db, clock).ListCandidateAsync(f.User, f.Session, null, null, null, 20, token);
+                    Assert.Equal(receipts[f.User], Assert.Single(page!.Items).Id);
                 });
             });
-            var values=samples.Order().ToArray();
-            Assert.Equal(concurrency*operationsPerActor,values.Length);
-            var p95=values[(int)Math.Ceiling(values.Length*.95)-1];
-            Assert.True(p95<5000,"Sustained mixed workload wave exceeded the 5s proposed regression threshold.");
-            worstP95=Math.Max(worstP95,p95);max=Math.Max(max,values[^1]);
-            foreach(var ms in values) histogram[(int)Math.Min(30000,Math.Ceiling(ms))]++;
-            requests+=values.Length;wave++;
+            var values = samples.Order().ToArray();
+            Assert.Equal(concurrency * operationsPerActor, values.Length);
+            var p95 = values[(int)Math.Ceiling(values.Length * .95) - 1];
+            Assert.True(p95 < 5000, "Sustained mixed workload wave exceeded the 5s proposed regression threshold.");
+            worstP95 = Math.Max(worstP95, p95); max = Math.Max(max, values[^1]);
+            foreach (var ms in values) histogram[(int)Math.Min(30000, Math.Ceiling(ms))]++;
+            requests += values.Length; wave++;
             // Pace waves to avoid an unbounded throughput benchmark or fixture growth.
-            var remaining=TimeSpan.FromSeconds(1)-Stopwatch.GetElapsedTime(start);
-            if(remaining>TimeSpan.Zero)await Task.Delay(remaining,ct);
+            var remaining = TimeSpan.FromSeconds(1) - Stopwatch.GetElapsedTime(start);
+            if (remaining > TimeSpan.Zero) await Task.Delay(remaining, ct);
         }
         wall.Stop();
-        await using var verify=new AlRabeeDbContext(options);
-        var users=fixtures.Select(f=>f.User).ToArray();var ids=receipts.Values.ToArray();
-        Assert.Equal(users.Length,await verify.Applications.CountAsync(a=>users.Contains(a.CandidateId),ct));
-        Assert.Equal(users.Length,await verify.StatusHistory.CountAsync(h=>ids.Contains(h.ApplicationId),ct));
-        Assert.Equal(users.Length,await verify.Set<ApplicationCvSnapshotRecord>().CountAsync(h=>ids.Contains(h.ApplicationId),ct));
-        Assert.Equal(users.Length,await verify.Set<ApplicationOutboxRecord>().CountAsync(h=>ids.Contains(h.ApplicationId),ct));
-        Assert.Equal(users.Length,await verify.AuditEvents.CountAsync(a=>a.TargetId!=null&&ids.Contains(a.TargetId.Value)&&a.Action=="Application.Submitted",ct));
-        Assert.Equal(0,await verify.SavedJobs.CountAsync(s=>users.Contains(s.UserId),ct));
-        Assert.True(wall.Elapsed.TotalSeconds>=seconds);
+        await using var verify = new AlRabeeDbContext(options);
+        var users = fixtures.Select(f => f.User).ToArray(); var ids = receipts.Values.ToArray();
+        Assert.Equal(users.Length, await verify.Applications.CountAsync(a => users.Contains(a.CandidateId), ct));
+        Assert.Equal(users.Length, await verify.StatusHistory.CountAsync(h => ids.Contains(h.ApplicationId), ct));
+        Assert.Equal(users.Length, await verify.Set<ApplicationCvSnapshotRecord>().CountAsync(h => ids.Contains(h.ApplicationId), ct));
+        Assert.Equal(users.Length, await verify.Set<ApplicationOutboxRecord>().CountAsync(h => ids.Contains(h.ApplicationId), ct));
+        Assert.Equal(users.Length, await verify.AuditEvents.CountAsync(a => a.TargetId != null && ids.Contains(a.TargetId.Value) && a.Action == "Application.Submitted", ct));
+        Assert.Equal(0, await verify.SavedJobs.CountAsync(s => users.Contains(s.UserId), ct));
+        Assert.True(wall.Elapsed.TotalSeconds >= seconds);
         int Percentile(double p)
         {
-            long cumulative=0;var rank=(long)Math.Ceiling(requests*p);
-            for(var i=0;i<histogram.Length;i++){cumulative+=histogram[i];if(cumulative>=rank)return i;}
+            long cumulative = 0; var rank = (long)Math.Ceiling(requests * p);
+            for (var i = 0; i < histogram.Length; i++) { cumulative += histogram[i]; if (cumulative >= rank) return i; }
             throw new InvalidOperationException("Histogram count mismatch.");
         }
-        Assert.Equal(requests,histogram.Sum());
-        output.WriteLine($"QA05_SOAK durationSeconds={wall.Elapsed.TotalSeconds:F2} waves={wave} concurrency={concurrency} requests={requests} unexpected=0 rps={requests/wall.Elapsed.TotalSeconds:F2} p50UpperMs={Percentile(.50)} p95UpperMs={Percentile(.95)} p99UpperMs={Percentile(.99)} worstWaveP95Ms={worstP95:F2} maxMs={max:F2} bookmarkRows=0 duplicateApplications=0");
+        Assert.Equal(requests, histogram.Sum());
+        output.WriteLine($"QA05_SOAK durationSeconds={wall.Elapsed.TotalSeconds:F2} waves={wave} concurrency={concurrency} requests={requests} unexpected=0 rps={requests / wall.Elapsed.TotalSeconds:F2} p50UpperMs={Percentile(.50)} p95UpperMs={Percentile(.95)} p99UpperMs={Percentile(.99)} worstWaveP95Ms={worstP95:F2} maxMs={max:F2} bookmarkRows=0 duplicateApplications=0");
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
