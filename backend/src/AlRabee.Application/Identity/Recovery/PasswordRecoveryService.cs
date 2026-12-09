@@ -1,16 +1,15 @@
 namespace AlRabee.Application.Identity.Recovery;
 
 public sealed class PasswordRecoveryService(IPasswordRecoveryStore store, IEmailVerificationTokens tokens,
-    IPasswordCredentialService passwords, IPasswordRecoverySender sender, TimeProvider clock)
+    IPasswordCredentialService passwords, TimeProvider clock)
 {
-    public async Task RequestAsync(string? email, CancellationToken cancellationToken = default)
+    public async Task<VerificationDelivery?> RequestAsync(string? email, CancellationToken cancellationToken = default)
     {
         var address = PublicEmail.NormalizeInput(email);
-        if (address is null) return;
+        if (address is null) return null;
         var token = tokens.Issue();
         var recipient = await store.IssueAsync(address.ToUpperInvariant(), token, cancellationToken);
-        if (recipient is not null)
-            await sender.TrySendRecoveryAsync(recipient, token, cancellationToken);
+        return recipient is null ? null : new VerificationDelivery(recipient, token);
     }
 
     public async Task<bool> CompleteAsync(string? secret, string? password, CancellationToken cancellationToken = default)

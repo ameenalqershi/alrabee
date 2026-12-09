@@ -615,10 +615,23 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("IssuedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("MailAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("MailNextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PendingMail")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
                     b.HasKey("UserId");
 
                     b.HasIndex("Digest")
                         .IsUnique();
+
+                    b.HasIndex("MailNextAttemptAt", "UserId")
+                        .HasFilter("\"PendingMail\" IS NOT NULL");
 
                     b.ToTable("EmailVerifications", "recruitment", t =>
                         {
@@ -627,6 +640,8 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_EmailVerifications_digest", "\"Digest\" ~ '^[0-9A-F]{64}$'");
 
                             t.HasCheckConstraint("CK_EmailVerifications_expiry", "\"ExpiresAt\" > \"IssuedAt\"");
+
+                            t.HasCheckConstraint("CK_EmailVerifications_mail", "(\"PendingMail\" IS NULL AND \"MailNextAttemptAt\" IS NULL AND \"MailAttempts\" = 0) OR (\"PendingMail\" IS NOT NULL AND \"MailNextAttemptAt\" IS NOT NULL AND \"MailAttempts\" BETWEEN 0 AND 100 AND \"ConsumedAt\" IS NULL)");
                         });
                 });
 
@@ -649,16 +664,31 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("IssuedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("MailAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("MailNextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PendingMail")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
                     b.HasKey("UserId");
 
                     b.HasIndex("Digest")
                         .IsUnique();
+
+                    b.HasIndex("MailNextAttemptAt", "UserId")
+                        .HasFilter("\"PendingMail\" IS NOT NULL");
 
                     b.ToTable("PasswordRecoveries", "recruitment", t =>
                         {
                             t.HasCheckConstraint("CK_PasswordRecoveries_dates", "\"ExpiresAt\" > \"IssuedAt\" AND (\"ConsumedAt\" IS NULL OR (\"ConsumedAt\" >= \"IssuedAt\" AND \"ConsumedAt\" < \"ExpiresAt\"))");
 
                             t.HasCheckConstraint("CK_PasswordRecoveries_digest", "\"Digest\" ~ '^[0-9A-F]{64}$'");
+
+                            t.HasCheckConstraint("CK_PasswordRecoveries_mail", "(\"PendingMail\" IS NULL AND \"MailNextAttemptAt\" IS NULL AND \"MailAttempts\" = 0) OR (\"PendingMail\" IS NOT NULL AND \"MailNextAttemptAt\" IS NOT NULL AND \"MailAttempts\" BETWEEN 0 AND 100 AND \"ConsumedAt\" IS NULL)");
                         });
                 });
 

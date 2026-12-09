@@ -21,7 +21,7 @@ internal static class RegistrationScenarios
         async Task<RegistrationOutcome> Register(string email, string kind)
         {
             await using var db = new AlRabeeDbContext(options);
-            var service = new RegistrationService(new EfRegistrationStore(db), passwords, tokens);
+            var service = new RegistrationService(new EfRegistrationStore(db, IdentityMailTestKeys.Provider, clock), passwords, tokens);
             var result = await service.RegisterAsync(email, "أحمد", kind, password);
             Assert.True(result.IsSuccess);
             return result.Value;
@@ -30,7 +30,7 @@ internal static class RegistrationScenarios
         async Task<bool> Confirm(string? secret)
         {
             await using var db = new AlRabeeDbContext(options);
-            return await new ConfirmEmailService(new EfRegistrationStore(db), tokens, passwords, clock).ConfirmAsync(secret, finalPassword);
+            return await new ConfirmEmailService(new EfRegistrationStore(db, IdentityMailTestKeys.Provider, clock), tokens, passwords, clock).ConfirmAsync(secret, finalPassword);
         }
 
         var results = await Task.WhenAll(Register(address, "Candidate"), Register(address.ToUpperInvariant(), "Employer"));
@@ -63,7 +63,7 @@ internal static class RegistrationScenarios
         async Task<VerificationDelivery?> Resend(string? email)
         {
             await using var db = new AlRabeeDbContext(options);
-            return await new ResendVerificationService(new EfRegistrationStore(db), tokens).ResendAsync(email);
+            return await new ResendVerificationService(new EfRegistrationStore(db, IdentityMailTestKeys.Provider, clock), tokens).ResendAsync(email);
         }
 
         Assert.Null(await Resend(address));
@@ -98,7 +98,7 @@ internal static class RegistrationScenarios
         clock.Now = expiring.ExpiresAt;
         Assert.False(await Confirm(expiring.Secret));
         Assert.False((await read.Users.AsNoTracking().SingleAsync(x => x.NormalizedEmail == "EXPIRY@EXAMPLE.INVALID")).EmailConfirmed);
-        var invalid = await new RegistrationService(new EfRegistrationStore(read), passwords, tokens)
+        var invalid = await new RegistrationService(new EfRegistrationStore(read, IdentityMailTestKeys.Provider, clock), passwords, tokens)
             .RegisterAsync("admin@example.invalid", "Admin", "PlatformAdmin", password);
         Assert.True(invalid.IsFailure);
         Assert.False(await read.Users.AnyAsync(x => x.NormalizedEmail == "ADMIN@EXAMPLE.INVALID"));

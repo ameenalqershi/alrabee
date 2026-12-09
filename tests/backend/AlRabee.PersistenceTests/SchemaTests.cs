@@ -52,7 +52,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         await VerifyUpgradePreservesLegacyJob(db, migrator);
-        Assert.Equal(24, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(25, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Equal(38, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema = 'recruitment' AND table_type = 'BASE TABLE'").SingleAsync());
@@ -143,6 +143,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
             Assert.Equal(1, await db.StatusHistory.CountAsync());
             await VerifyCentralStaffing(db, options, candidate, other, company, company2, now);
             await AuthorizationScenarios.VerifyAsync(options, candidate, other, company, company2, application.Id, doc);
+            await IdentityMailScenarios.VerifyAsync(options);
             await RegistrationScenarios.VerifyAsync(options);
             await SessionScenarios.VerifyAsync(options);
             await RecoveryScenarios.VerifyAsync(options);
@@ -173,7 +174,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"Users\"') IS NOT NULL AS \"Value\"").SingleAsync());
         await migrator.MigrateAsync();
-        Assert.Equal(24, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(25, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(0, await db.Users.CountAsync());
         Assert.Equal(0, await db.StaffingRequests.CountAsync());
         if(Environment.GetEnvironmentVariable("ALRABEE_SYNTHETIC_BACKUP_DRILL")=="1")

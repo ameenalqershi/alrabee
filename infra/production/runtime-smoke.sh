@@ -139,7 +139,7 @@ if curl -fsS --max-time 5 "http://localhost:$ALRABEE_HTTPS_PORT/api/v1/service" 
 "${compose[@]}" exec -T api sh -ec 'test "$(id -u)" = 1654; test -w /var/lib/alrabee/storage; test -w /var/lib/alrabee/keys; test ! -w /app; test ! -w /run/alrabee/secrets; test -r /run/alrabee/secrets/RuntimeDependencies__PostgresPassword'
 test "$(docker exec "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -Atc "SELECT EXISTS(SELECT 1 FROM pg_stat_activity a JOIN pg_stat_ssl s USING(pid) WHERE a.usename='alrabee_api' AND s.ssl)")" = t
 # Verify effective LOGIN rights (not just SET ROLE as database owner).
-docker exec -e PGPASSWORD="$runtime" "$pg" psql -h localhost -U alrabee_api -d "$ALRABEE_DB_NAME" -At -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM public."__EFMigrationsHistory"' | grep -qx 24
+docker exec -e PGPASSWORD="$runtime" "$pg" psql -h localhost -U alrabee_api -d "$ALRABEE_DB_NAME" -At -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM public."__EFMigrationsHistory"' | grep -qx 25
 if docker exec -e PGPASSWORD="$runtime" "$pg" psql -h localhost -U alrabee_api -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 -c 'TRUNCATE recruitment."AuditEvents"' >/dev/null 2>&1; then exit 1; fi
 # Same server and CA, wrong DNS name: VerifyFull must fail, process still live.
 ALRABEE_DB_HOST=postgres-wrong "${compose[@]}" up -d --force-recreate
