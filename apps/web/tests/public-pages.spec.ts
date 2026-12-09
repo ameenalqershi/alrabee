@@ -232,3 +232,73 @@ test('quarantined CV can be rescanned through authenticated endpoint before sele
  await expect(page.getByRole('checkbox')).not.toBeChecked();
  await expect(page.getByRole('button',{name:'إرسال الطلب'})).toBeDisabled();
 });
+
+const appId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const applicationItem={id:appId,jobId:job.id,status:'Review',revision:1,createdAt:stamp,updatedAt:stamp,availability:'Available',jobTitle:job.title,companyName:'PRIVATE_ORG'};
+test('my applications uses real statuses, redacts unavailable titles and preserves exact cursor',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ const requests:URL[]=[];
+ await page.route('**/api/v1/web/candidate/applications?*',r=>{
+  const url=new URL(r.request().url());requests.push(url);
+  return r.fulfill({json:url.searchParams.has('beforeId')?{items:[{...applicationItem,id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',jobTitle:'PRIVATE_TITLE',availability:'Unavailable',status:'Interview'}],next:null}:{items:[applicationItem],next:{id:appId,createdAt:stamp}}});
+ });
+ await page.goto('/candidate/applications');
+ await expect(page.getByRole('heading',{name:job.title})).toBeVisible();
+ await expect(page.getByText('قيد المراجعة')).toBeVisible();
+ const b=await page.locator('main article').first().boundingBox();expect(b).not.toBeNull();expect([b!.x,b!.y,b!.width,b!.height]).toEqual([300,220,840,110]);
+ await page.getByRole('button',{name:'عرض المزيد'}).click();
+ await expect(page.getByText('دعوة للمقابلة')).toBeVisible();
+ await expect(page.getByText('إعلان غير متاح')).toBeVisible();
+ await expect(page.getByText('PRIVATE_TITLE')).toHaveCount(0);await expect(page.getByText('PRIVATE_ORG')).toHaveCount(0);
+ expect(requests[1].searchParams.get('beforeCreatedAt')).toBe(stamp);expect(requests[1].searchParams.get('beforeId')).toBe(appId);
+});
+test('saved jobs redact closed data, preserve cursor and remove with CSRF before refetch',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ const item={jobId:job.id,savedAt:stamp,availability:'Available',job};
+ const closed={jobId:second.id,savedAt:stamp,availability:'Unavailable',job:{...second,title:'PRIVATE_CLOSED_TITLE'}};
+ let removed=false;const requests:URL[]=[];
+ await page.route('**/api/v1/web/candidate/saved-jobs?*',r=>{const u=new URL(r.request().url());requests.push(u);return r.fulfill({json:removed?{items:[item],next:null}:u.searchParams.has('beforeJobId')?{items:[closed],next:null}:{items:[item],next:{jobId:job.id,savedAt:stamp}}});});
+ await page.route('**/api/v1/web/candidate/saved-jobs/'+second.id,r=>{expect(r.request().method()).toBe('DELETE');expect(r.request().headers()['x-csrf-token']).toBe('synthetic');removed=true;return r.fulfill({status:204});});
+ await page.goto('/candidate/saved-jobs');await expect(page.getByRole('heading',{name:job.title})).toBeVisible();
+ const b=await page.locator('main article').first().boundingBox();expect(b).not.toBeNull();expect([b!.x,b!.y,b!.width,b!.height]).toEqual([64,230,428,148]);
+ await page.getByRole('button',{name:'عرض المزيد'}).click();
+ await expect(page.getByText('إعلان غير متاح',{exact:true})).toBeVisible();await expect(page.getByText('PRIVATE_CLOSED_TITLE')).toHaveCount(0);
+ expect(requests[1].searchParams.get('beforeSavedAt')).toBe(stamp);expect(requests[1].searchParams.get('beforeJobId')).toBe(job.id);
+ await page.getByRole('button',{name:'إزالة من المحفوظات: إعلان غير متاح'}).click();
+ await expect(page.getByText('إعلان غير متاح',{exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{name:job.title})).toBeVisible();expect(removed).toBe(true);
+});
+test('candidate collections block employer and discard response after session changes',async({page})=>{
+ let changed=false,requests=0,employer=true;
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:employer?{...candidate,accountKind:'Employer'}:changed?{...candidate,userId:'other',sessionId:'other-session'}:candidate}));
+ await page.route('**/api/v1/web/candidate/applications?*',r=>{requests++;changed=true;return r.fulfill({json:{items:[applicationItem],next:null}});});
+ await page.goto('/candidate/applications');await expect(page.getByText('هذه الصفحة للباحثين عن عمل فقط.')).toBeVisible();expect(requests).toBe(0);
+ employer=false;await page.reload();
+ await expect(page.getByText('تعذر تحميل الطلبات')).toBeVisible();await expect(page.getByRole('heading',{name:job.title})).toHaveCount(0);expect(requests).toBe(1);
+});
+test('candidate collections are responsive and distinguish empty from request failure',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/candidate/applications?*',r=>r.fulfill({json:{items:[applicationItem],next:null}}));
+ await page.route('**/api/v1/web/candidate/saved-jobs?*',r=>r.fulfill({json:{items:[{jobId:job.id,savedAt:stamp,availability:'Available',job}],next:null}}));
+ for(const route of ['/candidate/applications','/candidate/saved-jobs'])for(const width of [320,390,768,1440]){
+  await page.setViewportSize({width,height:1024});await page.goto(route);
+  await expect(page.getByRole('heading',{name:job.title})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await page.unroute('**/api/v1/web/candidate/saved-jobs?*');await page.route('**/api/v1/web/candidate/saved-jobs?*',r=>r.fulfill({status:503,json:{}}));await page.reload();await expect(page.getByText('تعذر تحميل المحفوظات')).toBeVisible();
+});
+
+test('receipt confirmation opens real candidate applications route',async({page})=>{
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:detail}));
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/candidate/cvs',r=>r.fulfill({json:[cv]}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ await page.route('**/api/v1/web/candidate/jobs/'+job.id+'/applications',r=>r.fulfill({status:201,json:receipt}));
+ await page.route('**/api/v1/web/candidate/applications?*',r=>r.fulfill({json:{items:[{...applicationItem,status:'Submitted'}],next:null}}));
+ await page.goto('/jobs/'+job.id+'/apply');
+ await page.getByRole('combobox').selectOption(cvId);
+ await page.getByRole('checkbox').check();
+ await page.getByRole('button',{name:'إرسال الطلب'}).click();
+ await page.getByRole('link',{name:'متابعة طلباتي'}).click();
+ await expect(page).toHaveURL(/\/candidate\/applications$/);
+ await expect(page.getByText('تم استلام الطلب')).toBeVisible();
+});

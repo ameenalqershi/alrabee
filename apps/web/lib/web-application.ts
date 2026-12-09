@@ -10,7 +10,7 @@ export async function listCvs(userId:string,signal?:AbortSignal,sessionId?:strin
  const s=await currentSession(signal);if(s.accountKind!=='Candidate'||s.userId!==userId||(sessionId&&s.sessionId!==sessionId))throw new Error('Session changed');
  return new CandidateCvsApi(config()).listWebCandidateCvs({signal,cache:'no-store'});
 }
-async function mutationToken(userId:string,sessionId?:string){
+export async function mutationToken(userId:string,sessionId?:string){
  const s=await currentSession();if(s.accountKind!=='Candidate'||s.userId!==userId||(sessionId&&s.sessionId!==sessionId))throw new Error('Session changed');
  const token=(await new WebSessionsApi(config()).getWebSessionCsrf({cache:'no-store'})).requestToken;
  const fresh=await currentSession();if(fresh.userId!==s.userId||fresh.sessionId!==s.sessionId||fresh.accountKind!=='Candidate')throw new Error('Session changed');

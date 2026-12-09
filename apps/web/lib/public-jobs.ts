@@ -13,7 +13,7 @@ export function jobMeta(job:PublicJobSummary):string {
  return [...parts,employment[job.employmentType]??job.employmentType].filter(Boolean).join(' · ');
 }
 // Preserve sub-millisecond PostgreSQL cursor precision lost by ordinary JS Date serialization.
-class ExactCursorDate extends Date {
+export class ExactCursorDate extends Date {
  constructor(private readonly wire:string){super(wire);if(!Number.isFinite(this.getTime()))throw new Error('Invalid job cursor');}
  override toISOString(){return this.wire;}
 }

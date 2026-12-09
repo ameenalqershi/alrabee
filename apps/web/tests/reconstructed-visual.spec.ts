@@ -15,7 +15,7 @@ const jobs=[
  {id:'88888888-8888-4888-8888-888888888888',title:'مسؤول تسويق',city:'تعز',workMode:null,employmentType:'FullTime'}
 ].map(x=>({...x,publishedAt:stamp,expiresAt:null,category:null,minimumExperienceYears:null}));
 const detail={...jobs[0],expiresAt:'2026-12-31T00:00:00Z',description:'نبحث عن مطوّر برمجيات شغوف للانضمام إلى فريقنا وبناء منتجات رقمية حديثة.\nالمهام والمسؤوليات\nتطوير وصيانة التطبيقات\nتحسين الأداء وجودة البرمجيات\nالتعاون مع فرق التصميم والمنتج\nالمتطلبات\nخبرة في تطوير البرمجيات وقواعد البيانات\nمهارات حل المشكلات والعمل ضمن فريق\nالقدرة على التعلم والتطوير المستمر\nالمزايا\nبيئة عمل مرنة · فرص نمو مهني · تدريب مستمر',canonicalPath:'/jobs/'+id,structuredData:{}};
-for(const node of ['1-15','1-73','1-128','1-159','1-186']){
+for(const node of ['1-15','1-73','1-128','1-159','1-186','1-207','1-233']){
  test('source-derived visual measurement '+node,async({page,browser},info)=>{
   const dir=process.env.FIGMA_SVG_DIR;test.skip(!dir,'Source-derived SVG references required; this is not acceptance');
   const source=path.resolve(dir!,node+'.svg'),bytes=fs.readFileSync(source);
@@ -25,7 +25,9 @@ for(const node of ['1-15','1-73','1-128','1-159','1-186']){
   await page.route('**/api/v1/web/candidate/cvs',r=>r.fulfill({json:[{id:cvId,name:'synthetic.pdf',sizeBytes:100,status:'Clean',createdAt:stamp}]}));
   await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
   await page.route('**/api/v1/web/candidate/jobs/'+id+'/applications',r=>r.fulfill({status:201,json:{id:'synthetic-receipt',jobId:id,submittedAt:stamp}}));
-  await page.goto(node==='1-15'?'/':node==='1-73'?'/jobs':node==='1-128'?'/jobs/'+id:'/jobs/'+id+'/apply');
+  await page.route('**/api/v1/web/candidate/applications?*',r=>r.fulfill({json:{items:jobs.slice(0,3).map((j,i)=>({id:j.id,jobId:j.id,jobTitle:j.title,status:['Review','Submitted','Interview'][i],revision:1,createdAt:stamp,updatedAt:stamp,availability:'Available'})),next:null}}));
+  await page.route('**/api/v1/web/candidate/saved-jobs?*',r=>r.fulfill({json:{items:jobs.slice(0,3).map(j=>({jobId:j.id,savedAt:stamp,availability:'Available',job:j})),next:null}}));
+  await page.goto(node==='1-207'?'/candidate/applications':node==='1-233'?'/candidate/saved-jobs':node==='1-15'?'/':node==='1-73'?'/jobs':node==='1-128'?'/jobs/'+id:'/jobs/'+id+'/apply');
   if(node==='1-159'||node==='1-186'){await expect(page.getByRole('combobox').locator('option').filter({hasText:'synthetic.pdf'})).toBeAttached();if(node==='1-186'){await page.getByRole('combobox').selectOption(cvId);await page.getByRole('checkbox').check();await page.getByRole('button',{name:'إرسال الطلب'}).click();await expect(page.getByRole('heading',{name:'تم إرسال طلبك بنجاح'})).toBeVisible();}}
   else await expect(page.getByRole('heading',{name:'مطوّر برمجيات',exact:true})).toBeVisible();
   await page.evaluate(()=>document.fonts.ready);await page.locator('img[src="/assets/brand.svg"]').evaluate(e=>(e as HTMLImageElement).decode());
@@ -52,6 +54,10 @@ for(const node of ['1-15','1-73','1-128','1-159','1-186']){
    await bounds(page.getByRole('combobox'),[410,517,620,54]);
    await bounds(page.getByRole('textbox',{name:'رسالة تعريفية (اختياري)'}),[410,599,620,54]);
    await bounds(page.getByRole('button',{name:'إرسال الطلب'}),[410,706,620,48]);
+  }else if(node==='1-207'){
+   for(let i=0;i<3;i++)await bounds(page.locator('main article').nth(i),[300,220+i*130,840,110]);
+  }else if(node==='1-233'){
+   for(let i=0;i<3;i++)await bounds(page.locator('main article').nth(i),[64+i*442,230,428,148]);
   }else{
    await bounds(page.locator('[data-figma-node="1:198"]'),[370,180,700,480]);
    await bounds(page.getByRole('link',{name:'متابعة طلباتي'}),[530,484,380,48]);
