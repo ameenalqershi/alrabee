@@ -131,6 +131,8 @@ test "$(request /api/v1/jobs)" = 200
 # Bounded real HTTPS public read workload, with synthetic ads in this disposable DB.
 docker exec -i "$pg" psql -U postgres -d "$ALRABEE_DB_NAME" -v ON_ERROR_STOP=1 < infra/production/public-load-fixture.sql >/dev/null
 python3 infra/production/public-https-load.py "$ALRABEE_HTTPS_PORT" "$root/ca.pem"
+# Actual TLS boundary for every protected operation; disposable fixture, no credentials.
+python3 infra/production/https-authorization-smoke.py "$ALRABEE_HTTPS_PORT" "$root/ca.pem"
 # Actual TLS, no bypass flags, verify hostname and HSTS.
 curl --cacert "$root/ca.pem" -fsS -D "$root/headers" -o /dev/null "$url/api/v1/service"
 grep -iq '^strict-transport-security: max-age=31536000' "$root/headers"
