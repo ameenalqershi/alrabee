@@ -24,7 +24,7 @@ public sealed class EfRegistrationStore(AlRabeeDbContext db, IDataProtectionProv
             EmailConfirmed = false,
             CreatedAt = token.IssuedAt
         });
-        db.PublicAccounts.Add(new PublicAccountRecord { UserId = id, Email = details.Email, Kind = details.Kind.ToString() });
+        db.PublicAccounts.Add(new PublicAccountRecord { UserId = id, Email = details.Email, PhoneNumber = details.PhoneNumber, Kind = details.Kind.ToString() });
         db.EmailVerifications.Add(new EmailVerificationRecord
         {
             UserId = id,

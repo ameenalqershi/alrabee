@@ -529,11 +529,15 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         using var invalid = await client.PutAsJsonAsync(path, new { version = 0, skills = new[] { "SQL", "sql" } });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Equal(0, profiles.Writes);
-        using var saved = await client.PutAsJsonAsync(path, new { userId = Guid.NewGuid(), version = 0, headline = "مطور", skills = new[] { "SQL" } });
+        using var invalidName = await client.PutAsJsonAsync(path, new { version = 0, displayName = " " });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidName.StatusCode);
+        Assert.Equal(0, profiles.Writes);
+        using var saved = await client.PutAsJsonAsync(path, new { userId = Guid.NewGuid(), version = 0, displayName = "اسم تجريبي", headline = "مطور", skills = new[] { "SQL" } });
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         using var response = JsonDocument.Parse(await saved.Content.ReadAsStringAsync());
         Assert.Equal(1L, response.RootElement.GetProperty("version").GetInt64());
         Assert.Equal("مطور", response.RootElement.GetProperty("headline").GetString());
+        Assert.Equal("اسم تجريبي", response.RootElement.GetProperty("displayName").GetString());
         Assert.Equal(owner, profiles.Owner);
         using var stale = await client.PutAsJsonAsync(path, new { version = 0 });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
@@ -1174,18 +1178,20 @@ public sealed class PublicSessionEndpointTests(ApiFactory factory) : IClassFixtu
         public Guid Owner { get; private set; }
         public int Writes { get; private set; }
         private long _version;
+        private string _name = "Synthetic";
         private CandidateProfile _profile = CandidateProfile.Create(null, null, null, null, null, null, null, new DateOnly(2026, 1, 1)).Value;
         public Task<CandidateProfileSnapshot?> ReadAsync(Guid userId, CancellationToken ct)
         {
             Owner = userId;
-            return Task.FromResult<CandidateProfileSnapshot?>(new(_version, _profile));
+            return Task.FromResult<CandidateProfileSnapshot?>(new(_version, _profile, _name));
         }
-        public Task<ProfileWriteOutcome> SaveAsync(Guid userId, long expectedVersion, CandidateProfile profile, CancellationToken ct)
+        public Task<ProfileWriteOutcome> SaveAsync(Guid userId, long expectedVersion, CandidateProfile profile, CancellationToken ct, string? displayName = null)
         {
             Owner = userId;
             Writes++;
             if (expectedVersion != _version) return Task.FromResult(ProfileWriteOutcome.Conflict);
             _profile = profile;
+            if (displayName is not null) _name = displayName.Trim();
             _version++;
             return Task.FromResult(ProfileWriteOutcome.Saved);
         }

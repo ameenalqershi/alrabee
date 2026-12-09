@@ -15298,6 +15298,13 @@
             "nullable": true,
             "format": "password",
             "writeOnly": true
+          },
+          "phoneNumber": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 16,
+            "pattern": "^[+]?[0-9]{7,15}$",
+            "description": "Optional unverified contact number; not used for authentication."
           }
         }
       },
@@ -15716,6 +15723,12 @@
           },
           "preferences": {
             "$ref": "#/components/schemas/CandidatePreferences"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160,
+            "description": "Own account display name; omitted or null preserves the current name."
           }
         }
       },
@@ -15773,6 +15786,11 @@
           },
           "preferences": {
             "$ref": "#/components/schemas/CandidatePreferences"
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Own account display name; never exposed to employers or public job routes."
           }
         }
       },

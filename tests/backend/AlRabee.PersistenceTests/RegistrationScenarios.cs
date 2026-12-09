@@ -22,7 +22,7 @@ internal static class RegistrationScenarios
         {
             await using var db = new AlRabeeDbContext(options);
             var service = new RegistrationService(new EfRegistrationStore(db, IdentityMailTestKeys.Provider, clock), passwords, tokens);
-            var result = await service.RegisterAsync(email, "أحمد", kind, password);
+            var result = await service.RegisterAsync(email, "أحمد", kind, password, phoneNumber: "+12025550100");
             Assert.True(result.IsSuccess);
             return result.Value;
         }
@@ -43,6 +43,7 @@ internal static class RegistrationScenarios
         Assert.NotEqual(password, user.PasswordHash);
         var account = await read.PublicAccounts.AsNoTracking().SingleAsync(x => x.UserId == user.Id);
         Assert.Contains(account.Kind, new[] { "Candidate", "Employer" });
+        Assert.Equal("+12025550100", account.PhoneNumber);
         var verification = await read.EmailVerifications.AsNoTracking().SingleAsync(x => x.UserId == user.Id);
         Assert.Equal(issued.Digest, verification.Digest);
         Assert.NotEqual(issued.Secret, verification.Digest);

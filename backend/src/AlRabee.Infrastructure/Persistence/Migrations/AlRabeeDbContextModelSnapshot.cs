@@ -714,6 +714,10 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<bool>("Suspended")
                         .HasColumnType("boolean");
 
@@ -728,6 +732,8 @@ namespace AlRabee.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_PublicAccounts_kind", "\"Kind\" IN ('Candidate','Employer')");
 
                             t.HasCheckConstraint("CK_PublicAccounts_moderation", "\"ModerationRevision\" >= 0");
+
+                            t.HasCheckConstraint("CK_PublicAccounts_phone", "\"PhoneNumber\" IS NULL OR \"PhoneNumber\" ~ '^[+]?[0-9]{7,15}$'");
                         });
                 });
 

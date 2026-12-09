@@ -53,7 +53,7 @@ public sealed class EfPrivacyService(AlRabeeDbContext db, ICandidateDocuments do
             // The Npgsql EF execution strategy wraps transient serialization failures.
             return null;
         }
-        var account = await (from u in db.Users join a in db.PublicAccounts on u.Id equals a.UserId where u.Id == actor select new { u.Id, u.DisplayName, a.Email, a.Kind, u.CreatedAt }).SingleAsync(ct);
+        var account = await (from u in db.Users join a in db.PublicAccounts on u.Id equals a.UserId where u.Id == actor select new { u.Id, u.DisplayName, a.Email, a.PhoneNumber, a.Kind, u.CreatedAt }).SingleAsync(ct);
         var profile = await db.Profiles.Where(p => p.UserId == actor).Select(p => new { p.Headline, p.Summary, p.City, p.DetailsJson, p.CreatedAt }).SingleOrDefaultAsync(ct);
         var files = await (from d in db.Documents join s in db.Set<DocumentSecurityRecord>() on d.Id equals s.DocumentId where d.UserId == actor && s.Status != "Deleted" select new { d.Id, d.OriginalName, d.SizeBytes, d.CreatedAt, s.Status }).Take(5001).ToListAsync(ct);
         var applications = await db.Applications.Where(a => a.CandidateId == actor).Select(a => new { a.Id, a.JobId, a.Status, a.CreatedAt, a.UpdatedAt, a.CoverLetter }).Take(5001).ToListAsync(ct);
@@ -121,7 +121,7 @@ public sealed class EfPrivacyService(AlRabeeDbContext db, ICandidateDocuments do
             // Reserve a unique synthetic identity; cannot authenticate or recover a password.
             var alias = "erased-" + user.ToString("N") + "@example.invalid";
             await db.Users.Where(u => u.Id == user).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisplayName, "Erased account").SetProperty(u => u.NormalizedEmail, alias.ToUpperInvariant()).SetProperty(u => u.PasswordHash, (string?)null).SetProperty(u => u.EmailConfirmed, false), ct);
-            account.Email = alias; account.Suspended = true; account.Erased = true; account.ModerationRevision++;
+            account.Email = alias; account.PhoneNumber = null; account.Suspended = true; account.Erased = true; account.ModerationRevision++;
         }
         row.Status = approve ? "RestrictedErasure" : "Rejected"; row.Revision++; row.DecidedBy = actor; row.Reason = reason!.Trim(); row.DecidedAt = clock.GetUtcNow();
         Audit(actor, id, approve ? "Privacy.RestrictedErasure" : "Privacy.ErasureRejected");

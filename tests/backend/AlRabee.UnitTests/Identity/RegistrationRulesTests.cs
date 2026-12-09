@@ -7,6 +7,27 @@ public sealed class RegistrationRulesTests
     private const string ExamplePassword = "synthetic phrase 123";
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("2025550100")]
+    [InlineData("+12025550100")]
+    public void Contact_phone_is_optional_and_not_inferred(string? phone)
+    {
+        var result = RegistrationRules.Validate("a@example.invalid", "اسم تجريبي", "Candidate", ExamplePassword, phone);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(phone, result.Value.PhoneNumber);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("123456")]
+    [InlineData("1234567890123456")]
+    [InlineData("+123 456789")]
+    [InlineData("++123456789")]
+    [InlineData("123456789x")]
+    public void Invalid_contact_phone_is_rejected(string phone) =>
+        Assert.Equal("registration.invalid_phone", RegistrationRules.Validate("a@example.invalid", "اسم", "Employer", ExamplePassword, phone).Error.Code);
+
+    [Theory]
     [InlineData("Candidate", PublicAccountKind.Candidate)]
     [InlineData("Employer", PublicAccountKind.Employer)]
     public void Public_registration_normalizes_email_and_preserves_Arabic_name(string kind, PublicAccountKind expected)
