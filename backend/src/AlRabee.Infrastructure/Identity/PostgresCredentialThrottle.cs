@@ -31,6 +31,7 @@ public sealed class PostgresCredentialThrottle(AlRabeeDbContext db) : ICredentia
         var (scope, limit) = purpose switch
         {
             "public-login" => ("sessions", 5),
+            "staff-login" => ("sessions", 5),
             "recovery" => ("sessions", 3),
             "verification" => ("registration", 3),
             _ => throw new ArgumentOutOfRangeException(nameof(purpose))
