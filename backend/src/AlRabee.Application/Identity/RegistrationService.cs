@@ -6,9 +6,9 @@ namespace AlRabee.Application.Identity;
 public sealed class RegistrationService(IRegistrationStore store, IPasswordCredentialService passwords, IEmailVerificationTokens tokens)
 {
     public async Task<Result<RegistrationOutcome>> RegisterAsync(string? email, string? name, string? kind,
-        string? password, CancellationToken cancellationToken = default)
+        string? password, CancellationToken cancellationToken = default, string? phoneNumber = null)
     {
-        var details = RegistrationRules.Validate(email, name, kind, password);
+        var details = RegistrationRules.Validate(email, name, kind, password, phoneNumber);
         if (details.IsFailure)
             return Result<RegistrationOutcome>.Failure(details.Error);
         var hash = passwords.Hash(password!);

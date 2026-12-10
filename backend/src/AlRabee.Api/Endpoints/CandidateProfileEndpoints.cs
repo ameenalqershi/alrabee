@@ -2,6 +2,7 @@ using System.Security.Claims;
 using AlRabee.Api.Authentication;
 using AlRabee.Api.Configuration;
 using AlRabee.Application.Candidates;
+using AlRabee.Application.Identity;
 using AlRabee.Domain.Candidates;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.Extensions.Options;
@@ -11,13 +12,13 @@ namespace AlRabee.Api.Endpoints;
 internal static class CandidateProfileEndpoints
 {
     public sealed record UpdateProfileRequest(long Version, string? Headline, string? Summary, string? City,
-        ExperienceEntry?[]? Experience, EducationEntry?[]? Education, string?[]? Skills, CandidatePreferences? Preferences);
+        ExperienceEntry?[]? Experience, EducationEntry?[]? Education, string?[]? Skills, CandidatePreferences? Preferences, string? DisplayName = null);
     public sealed record ProfileResponse(long Version, string? Headline, string? Summary, string? City,
         IReadOnlyList<ExperienceEntry> Experience, IReadOnlyList<EducationEntry> Education,
-        IReadOnlyList<string> Skills, CandidatePreferences Preferences)
+        IReadOnlyList<string> Skills, CandidatePreferences Preferences, string DisplayName)
     {
-        public static ProfileResponse From(long version, CandidateProfile profile) => new(version, profile.Headline,
-            profile.Summary, profile.City, profile.Experience, profile.Education, profile.Skills, profile.Preferences);
+        public static ProfileResponse From(CandidateProfileSnapshot snapshot) => new(snapshot.Version, snapshot.Profile.Headline,
+            snapshot.Profile.Summary, snapshot.Profile.City, snapshot.Profile.Experience, snapshot.Profile.Education, snapshot.Profile.Skills, snapshot.Profile.Preferences, snapshot.DisplayName);
     }
 
     public static IEndpointRouteBuilder MapCandidateProfileEndpoints(this IEndpointRouteBuilder endpoints)
@@ -45,7 +46,7 @@ internal static class CandidateProfileEndpoints
         var owner = Owner(context);
         if (!context.Request.IsHttps) return Results.Problem(statusCode: 403);
         var profile = await profiles.ReadAsync(owner, ct);
-        return profile is null ? Results.Problem(statusCode: 403) : Results.Ok(ProfileResponse.From(profile.Version, profile.Profile));
+        return profile is null ? Results.Problem(statusCode: 403) : Results.Ok(ProfileResponse.From(profile));
     }
 
     private static async Task<IResult> Update(UpdateProfileRequest request, HttpContext context, ICandidateProfiles profiles, TimeProvider clock, CancellationToken ct)
@@ -54,12 +55,14 @@ internal static class CandidateProfileEndpoints
         if (!context.Request.IsHttps) return Results.Problem(statusCode: 403);
         var validated = CandidateProfile.Create(request.Headline, request.Summary, request.City, request.Experience,
             request.Education, request.Skills, request.Preferences, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
-        if (validated.IsFailure || request.Version < 0 || request.Version == long.MaxValue)
+        if (validated.IsFailure || request.Version < 0 || request.Version == long.MaxValue ||
+            (request.DisplayName is not null && !RegistrationRules.ValidDisplayName(request.DisplayName)))
             return Results.Problem(statusCode: 400, title: "Invalid candidate profile.");
-        var outcome = await profiles.SaveAsync(owner, request.Version, validated.Value, ct);
+        var outcome = await profiles.SaveAsync(owner, request.Version, validated.Value, ct, request.DisplayName);
+        var saved = outcome == ProfileWriteOutcome.Saved ? await profiles.ReadAsync(owner, ct) : null;
         return outcome switch
         {
-            ProfileWriteOutcome.Saved => Results.Ok(ProfileResponse.From(request.Version + 1, validated.Value)),
+            ProfileWriteOutcome.Saved when saved is not null => Results.Ok(ProfileResponse.From(saved)),
             ProfileWriteOutcome.Conflict => Results.Problem(statusCode: 409, title: "Profile version changed. Reload before saving."),
             _ => Results.Problem(statusCode: 403)
         };

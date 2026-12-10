@@ -18,7 +18,7 @@ internal static class RuntimeGrantScenarios
         await db.Database.ExecuteSqlRawAsync("CREATE ROLE alrabee_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS");
         await db.Database.ExecuteSqlRawAsync(sql);
         await db.Database.ExecuteSqlRawAsync("SET LOCAL ROLE alrabee_runtime");
-        Assert.Equal(25, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM public.\"__EFMigrationsHistory\"").SingleAsync());
+        Assert.Equal(26, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM public.\"__EFMigrationsHistory\"").SingleAsync());
         Assert.Equal(38, await db.Database.SqlQueryRaw<int>("SELECT count(*)::integer AS \"Value\" FROM information_schema.tables WHERE table_schema='recruitment' AND table_type='BASE TABLE'").SingleAsync());
         Assert.Single(await db.Users.FromSqlInterpolated($"SELECT * FROM recruitment.\"Users\" WHERE \"Id\"={user} FOR UPDATE").AsNoTracking().ToListAsync());
         Assert.Equal(1, await db.Users.Where(u => u.Id == user).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisplayName, "Synthetic runtime grant test")));

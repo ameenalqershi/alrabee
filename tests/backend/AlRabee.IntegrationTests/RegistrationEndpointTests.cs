@@ -33,7 +33,7 @@ public sealed class RegistrationEndpointTests(ApiFactory factory) : IClassFixtur
         var sender = new Sender();
         using var host = Enabled(store, sender);
         using var client = host.CreateClient();
-        var payload = new { email = "User@example.invalid", displayName = "أحمد", accountKind = "Candidate", password = "synthetic long phrase" };
+        var payload = new { email = "User@example.invalid", displayName = "أحمد", accountKind = "Candidate", password = "synthetic long phrase", phoneNumber = "+12025550100" };
         using var first = await client.PostAsJsonAsync("/api/v1/accounts/register", payload);
         Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
         var body = await first.Content.ReadAsStringAsync();
@@ -42,6 +42,7 @@ public sealed class RegistrationEndpointTests(ApiFactory factory) : IClassFixtur
         Assert.DoesNotContain(store.QueuedToken!.Secret, body);
         Assert.DoesNotContain(store.QueuedToken.Digest, body);
         Assert.DoesNotContain(payload.password, body);
+        Assert.DoesNotContain(payload.phoneNumber, body);
         store.Created = false;
         using var duplicate = await client.PostAsJsonAsync("/api/v1/accounts/register", payload);
         Assert.Equal(HttpStatusCode.Accepted, duplicate.StatusCode);

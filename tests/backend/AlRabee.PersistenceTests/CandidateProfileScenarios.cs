@@ -31,6 +31,7 @@ internal static class CandidateProfileScenarios
         await using var read = new AlRabeeDbContext(options);
         var profiles = new EfCandidateProfiles(read, clock);
         Assert.Equal(0L, (await profiles.ReadAsync(owner, default))!.Version);
+        Assert.Equal("Synthetic", (await profiles.ReadAsync(owner, default))!.DisplayName);
         Assert.Null(await profiles.ReadAsync(employer, default));
         Assert.Null(await profiles.ReadAsync(Guid.NewGuid(), default));
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
@@ -41,7 +42,7 @@ internal static class CandidateProfileScenarios
         async Task<ProfileWriteOutcome> Write(Guid id, long version)
         {
             await using var db = new AlRabeeDbContext(options);
-            return await new EfCandidateProfiles(db, clock).SaveAsync(id, version, profile, default);
+            return await new EfCandidateProfiles(db, clock).SaveAsync(id, version, profile, default, "اسم تجريبي");
         }
         Assert.Equal(ProfileWriteOutcome.Forbidden, await Write(employer, 0));
         var race = await Task.WhenAll(Write(owner, 0), Write(owner, 0));
@@ -49,6 +50,8 @@ internal static class CandidateProfileScenarios
         Assert.Single(race, x => x == ProfileWriteOutcome.Conflict);
         var saved = (await profiles.ReadAsync(owner, default))!;
         Assert.Equal(1L, saved.Version);
+        Assert.Equal("اسم تجريبي", saved.DisplayName);
+        Assert.Equal("Synthetic", (await profiles.ReadAsync(other, default))!.DisplayName);
         Assert.Equal("مطور برمجيات", saved.Profile.Headline);
         Assert.Equal("Engineer", Assert.Single(saved.Profile.Experience).Title);
         Assert.Equal("Degree", Assert.Single(saved.Profile.Education).Qualification);
@@ -63,5 +66,6 @@ internal static class CandidateProfileScenarios
         await using (var context = new AlRabeeDbContext(options))
             Assert.Equal(ProfileWriteOutcome.Saved, await new EfCandidateProfiles(context, clock).SaveAsync(owner, 2, updated, default));
         Assert.Equal("Hybrid", (await profiles.ReadAsync(owner, default))!.Profile.Preferences.WorkMode);
+        Assert.Equal("اسم تجريبي", (await profiles.ReadAsync(owner, default))!.DisplayName);
     }
 }

@@ -8,7 +8,7 @@ BEGIN
      OR EXISTS (SELECT 1 FROM pg_namespace n JOIN pg_roles r ON r.oid=n.nspowner WHERE n.nspname IN ('public','recruitment') AND r.rolname='alrabee_runtime')
      OR EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE r.rolname='alrabee_runtime')
   THEN RAISE EXCEPTION 'Runtime group missing, privileged, inherited, or owner'; END IF;
-  IF (SELECT count(*) FROM public."__EFMigrationsHistory") <> 25
+  IF (SELECT count(*) FROM public."__EFMigrationsHistory") <> 26
      OR (SELECT count(*) FROM information_schema.tables WHERE table_schema='recruitment' AND table_type='BASE TABLE') <> 38
   THEN RAISE EXCEPTION 'Review grants for new schema before applying'; END IF;
 END $$;
@@ -19,6 +19,8 @@ REVOKE ALL ON ALL TABLES IN SCHEMA recruitment FROM PUBLIC, alrabee_runtime;
 REVOKE ALL ON TABLE public."__EFMigrationsHistory" FROM PUBLIC, alrabee_runtime;
 GRANT SELECT ON public."__EFMigrationsHistory" TO alrabee_runtime;
 -- All current recruitment tables explicitly classified. Future tables receive no implicit grant.
+-- PublicAccountContact adds only nullable PhoneNumber to PublicAccounts, already classified
+-- SELECT/INSERT/UPDATE for own-account registration and privacy; no grant expansion.
 GRANT SELECT, INSERT, UPDATE ON
  recruitment."Users", recruitment."PublicAccounts", recruitment."EmailVerifications",
  recruitment."PublicSessions", recruitment."RefreshGrants", recruitment."PasswordRecoveries",

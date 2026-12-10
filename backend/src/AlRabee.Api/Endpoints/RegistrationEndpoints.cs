@@ -33,7 +33,7 @@ internal static class RegistrationEndpoints
         if (await AccountCredentialLimit.CheckAsync(context, "verification", request.Email, cancellationToken) is { } limited) return limited;
         var service = context.RequestServices.GetRequiredService<RegistrationService>();
         var result = await service.RegisterAsync(request.Email, request.DisplayName, request.AccountKind,
-            request.Password, cancellationToken);
+            request.Password, cancellationToken, request.PhoneNumber);
         if (result.IsFailure)
             return Results.Problem(statusCode: 400, title: result.Error.Message,
                 extensions: new Dictionary<string, object?> { ["code"] = result.Error.Code });

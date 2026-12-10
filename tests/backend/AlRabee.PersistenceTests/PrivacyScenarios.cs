@@ -27,10 +27,12 @@ internal static class PrivacyScenarios
         var clock = new MutableClock(now); var protector = new EphemeralDataProtectionProvider();
         async Task<T> Run<T>(Func<EfPrivacyService, Task<T>> work)
         { await using var context = new AlRabeeDbContext(options); return await work(new EfPrivacyService(context, new EfCandidateDocuments(context, storage, new CleanScanner(), clock), protector, clock)); }
+        await db.PublicAccounts.Where(a => a.UserId == owner).ExecuteUpdateAsync(q => q.SetProperty(a => a.PhoneNumber, "+12025550100"));
         var export = await Run(s => s.ExportAsync(owner, session, default));
         Assert.NotNull(export);
         using var json = JsonDocument.Parse(export.Content);
         Assert.Equal(owner, json.RootElement.GetProperty("account").GetProperty("Id").GetGuid());
+        Assert.Equal("+12025550100", json.RootElement.GetProperty("account").GetProperty("PhoneNumber").GetString());
         Assert.Contains(app.ToString(), System.Text.Encoding.UTF8.GetString(export.Content));
         Assert.DoesNotContain(other.ToString(), System.Text.Encoding.UTF8.GetString(export.Content));
         Assert.DoesNotContain("PasswordHash", System.Text.Encoding.UTF8.GetString(export.Content));
@@ -96,6 +98,7 @@ internal static class PrivacyScenarios
         Assert.Equal(downloads, await db.AuditEvents.CountAsync(a => a.ActorUserId == staff && a.Action == "Staff.CvDownloaded"));
         var access = await db.PublicSessions.Where(s => s.Id == session).Select(s => s.AccessDigest).SingleAsync();
         Assert.Equal("Saved", (await Run(s => s.DecideAsync(staff, staffSession, id, 0, true, "reviewed", default))).Outcome);
+        Assert.Null(await db.PublicAccounts.Where(a => a.UserId == owner).Select(a => a.PhoneNumber).SingleAsync());
         Assert.Null(await new EfPublicSessionStore(db).AuthenticateAsync(access, now, default));
         Assert.Null(await Run(s => s.RedeemCvTicketAsync(owner, session, ticket, default)));
         var erased = await db.PublicAccounts.AsNoTracking().SingleAsync(a => a.UserId == owner);
