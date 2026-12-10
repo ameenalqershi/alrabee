@@ -18,8 +18,8 @@ public sealed class EfStaffAuthentication(AlRabeeDbContext db, IPasswordCredenti
 
     public async Task<StaffGrant?> LoginAsync(string? email, string? password, string? code, CancellationToken ct = default)
     {
-        var address = email?.Trim();
-        if (string.IsNullOrEmpty(address) || address.Length > 254 || password is null || password.Length is < 12 or > 128) return null;
+        var address = PublicEmail.NormalizeInput(email);
+        if (address is null || password is null || password.Length is < 12 or > 128) return null;
         var normalized = address.ToUpperInvariant();
         var found = await (from u in db.Users.AsNoTracking()
                            join s in db.StaffAccounts.AsNoTracking() on u.Id equals s.UserId

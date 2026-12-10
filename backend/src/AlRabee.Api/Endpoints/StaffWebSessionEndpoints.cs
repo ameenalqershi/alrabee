@@ -31,6 +31,7 @@ internal static class StaffWebSessionEndpoints
     {
         if (!StaffWebBoundary.Available(context)) return Results.Problem(statusCode: 503);
         if (!await StaffWebBoundary.ValidateMutation(context, antiforgery)) return Results.Problem(statusCode: 400);
+        if (await AccountCredentialLimit.CheckAsync(context, "staff-login", request.Email, ct) is { } limited) return limited;
         var service = context.RequestServices.GetRequiredService<IStaffAuthentication>();
         var grant = await service.LoginAsync(request.Email, request.Password, request.Code, ct);
         if (grant is null) return Results.Problem(statusCode: 401, title: "Invalid staff credentials or session.");
