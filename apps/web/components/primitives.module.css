@@ -1,0 +1,33 @@
+.button { display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:var(--radius-control); min-height:48px; padding:0 12px; font-size:15px; font-weight:700; cursor:pointer; }
+.primary { background:var(--ink); color:var(--paper); }
+.accent { background:var(--accent); color:var(--ink); }
+.button:disabled { opacity:.55; cursor:not-allowed; }
+.input { background:var(--paper); border:1px solid var(--border); border-radius:var(--radius-control); height:54px; padding:0 16px; font-size:14px; width:100%; color:var(--ink); text-align:right; min-width:0; }
+.input::placeholder { color:var(--muted); opacity:1; }
+.card { background:var(--paper); border:1px solid var(--border); border-radius:var(--radius-card); min-height:148px; padding:14px 16px; display:flex; flex-direction:column; align-items:flex-start; gap:7px; text-align:right; }
+.card p,.card h3 { margin:0; line-height:normal; }
+.title { font-size:17px; font-weight:700; }
+.company { font-size:14px; color:var(--muted); }
+.meta { font-size:13px; color:var(--muted); }
+.action { font-size:13px; font-weight:700; text-decoration:none; }
+.brand { display:flex; gap:6px; align-items:flex-start; width:150px; height:46px; text-align:right; }
+.brand img { width:44px; height:44px; flex:none; }
+.brandText { width:100px; display:flex; flex-direction:column; }
+.brandArabic { font-size:24px; font-weight:700; line-height:29px; }
+.brandEnglish { font-size:10px; font-weight:700; line-height:12px; color:var(--muted); }
+
+.recordCard,.recordRow { border:1px solid var(--border); background:var(--paper); text-align:right; min-width:0; direction:rtl; overflow-wrap:anywhere; }
+.recordCard h3,.recordCard p,.recordRow h3,.recordRow p { margin:0; line-height:normal; min-width:0; }
+.recordCard { width:342px; max-width:100%; min-height:108px; border-radius:14px; padding:10px 14px; display:grid; grid-template-rows:minmax(28px,auto) minmax(28px,auto) auto; align-content:start; }
+.recordCard h3 {font-size:18px;font-weight:700;}
+.recordCard p {font-size:13px;color:var(--muted);}
+.recordCard p:last-child {font-weight:700;color:var(--success);}
+.recordRow { width:1060px;max-width:100%;min-height:68px;border-radius:8px;padding:20px 22px 16px 18px;display:grid;grid-template-columns:minmax(0,338fr) minmax(0,380fr) minmax(0,260fr);gap:20px;align-items:start; }
+.recordRow h3 {font-size:17px;font-weight:700;}
+.recordRow p {font-size:14px;color:var(--muted);padding-top:2px;}
+.recordRow p:last-child {font-weight:700;color:var(--success);}
+@media(max-width:1100px) { .recordRow {grid-template-columns:minmax(0,1fr);gap:8px;padding:14px 16px;} .recordRow p {padding-top:0;} }
+@media(max-width:1100px) {
+ .recordCard {width:min(342px,calc(100vw - 32px));}
+ .recordRow {width:min(1060px,calc(100vw - 32px));}
+}
