@@ -48,7 +48,10 @@ internal static class StaffIdentityScenarios
         Assert.Null(await Login(email, password, "invalid"));
         Assert.Null(await Login("unknown-staff@example.invalid", password, Code(seed)));
 
-        var parallel = await Task.WhenAll(Login(email, password, Code(seed)), Login(email, password, Code(seed)));
+        // Enrollment, account budgets and authentication use the same accepted email syntax.
+        Assert.Null(await Login("\t" + email, password, Code(seed)));
+        Assert.Null(await Login("invalid address", password, Code(seed)));
+        var parallel = await Task.WhenAll(Login(" " + email.ToUpperInvariant() + " ", password, Code(seed)), Login(email, password, Code(seed)));
         var grant = Assert.Single(parallel, x => x is not null)!;
         Assert.Equal(owner, grant.Identity.UserId);
         Assert.Contains(StaffPermission.ManageStaff, grant.Identity.Permissions);

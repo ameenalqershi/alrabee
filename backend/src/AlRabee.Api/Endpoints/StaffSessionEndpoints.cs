@@ -24,7 +24,7 @@ internal static class StaffSessionEndpoints
     {
         context.Response.Headers.CacheControl = "no-store";
         if (!options.Value.Enabled || !context.Request.IsHttps) return Results.Problem(statusCode: 503);
-        if (await AccountCredentialLimit.CheckAsync(context, "staff-login", request.Email?.Trim(), ct) is { } limited) return limited;
+        if (await AccountCredentialLimit.CheckAsync(context, "staff-login", request.Email, ct) is { } limited) return limited;
         var grant = await context.RequestServices.GetRequiredService<IStaffAuthentication>().LoginAsync(request.Email, request.Password, request.Code, ct);
         return grant is null ? Invalid() : Results.Ok(new StaffTokenResponse(grant.AccessToken, StaffSessionResponse.From(grant.Identity)));
     }
