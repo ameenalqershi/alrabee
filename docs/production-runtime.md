@@ -27,8 +27,14 @@ intentionally conservative rather than a general topology validator.
 
 It checks mount paths and file metadata only: canonical absolute directories, no
 overlap or symlinks, private owner-only permissions, UID 1654, writable storage/key
-directories and required nonempty regular secret/certificate files. For this
-profile, the secret directory may contain only the three documented password
+directories and required nonempty regular secret/certificate files with a single
+hard link. Mount ancestors must be directories owned by root or runtime UID 1654,
+without group/other write permission unless the sticky bit is set (for example,
+a root-owned /tmp). Provision a dedicated trusted parent rather than using a
+shared writable project directory. This rejects unsafe path metadata at check
+time; it is not an atomic bind-mount operation or a guarantee against later
+changes by a trusted administrator. Recheck immediately before deployment.
+For this profile, the secret directory may contain only the three documented password
 files plus VerificationEmail__Password when email is enabled. Other settings
 must be reviewed explicitly instead of silently overriding security configuration
 through KeyPerFile. No contents, file paths, host values or secret values are

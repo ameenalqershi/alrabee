@@ -64,6 +64,40 @@ class PreflightTests(unittest.TestCase):
         self.env["ALRABEE_KEYS_PATH"] = str(link)
         self.assertTrue(any("noncanonical" in e for e in self.check()))
 
+    def test_hardlinked_secrets_and_certificates_are_rejected(self):
+        for directory, filename in (("SECRETS", SECRET_FILES[0]), ("TLS", CERT_FILES[0])):
+            with self.subTest(directory=directory):
+                path = Path(self.env[f"ALRABEE_{directory}_PATH"]) / filename
+                alias = Path(self.temp.name) / (directory + "-alias")
+                os.link(path, alias)
+                self.assertTrue(any(filename in e for e in self.check()))
+                alias.unlink()
+                self.assertEqual([], self.check())
+
+    def test_writable_ancestor_is_rejected(self):
+        parent = Path(self.temp.name)
+        for mode in (0o770, 0o707):
+            with self.subTest(mode=mode):
+                parent.chmod(mode)
+                self.assertTrue(any("ancestor" in e for e in self.check()))
+        parent.chmod(0o700)
+        self.assertEqual([], self.check())
+
+    def test_trusted_sticky_ancestor_is_allowed(self):
+        parent = Path(self.temp.name)
+        parent.chmod(0o1777)
+        self.assertEqual([], self.check())
+
+    def test_untrusted_ancestor_owner_is_rejected(self):
+        if os.getuid() != 0:
+            self.skipTest("requires root to create a foreign-owned directory")
+        parent = Path(self.temp.name)
+        try:
+            os.chown(parent, 65534, -1)
+            self.assertTrue(any("ancestor" in e for e in self.check()))
+        finally:
+            os.chown(parent, 0, -1)
+
     def test_auth_dependencies_and_origin(self):
         self.env.update(ALRABEE_WEB_SESSIONS="true", ALRABEE_WEB_ORIGIN="http://staging.example.invalid")
         errors = self.check()
