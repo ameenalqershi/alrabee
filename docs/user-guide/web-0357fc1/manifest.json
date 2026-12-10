@@ -1,0 +1,94 @@
+{
+  "webCommit": "0357fc1b27124087b346ce2685386ece4a8d052b",
+  "captureDateUtc": "2026-12-10",
+  "browser": "Chromium/Playwright",
+  "source": "Running Next.js web draft; original synthetic HTTP fixtures; no live API or Figma acceptance",
+  "captureTestsPassed": 12,
+  "captureTestsTotal": 12,
+  "files": [
+    {
+      "file": "1-128.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "bd5f005ea099467bb19924afb2e1836f6bba89b0eb8990c1fa35d082d8ac0efd",
+      "bytes": 75354
+    },
+    {
+      "file": "1-15.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "ed8ad3b9d1524a903eb3def3e9aa79926cd713dbb2e3ce6e738d2cdfecaddaf6",
+      "bytes": 82555
+    },
+    {
+      "file": "1-159.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "b9a2c2fbdbe7377d535daab1a118dc2f038f7772ad9c739ab842e8eead7e23ea",
+      "bytes": 58037
+    },
+    {
+      "file": "1-186.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "701233b978647ab935f90501e16c0a14e7d5b6b48e61139fed89f367539df3e4",
+      "bytes": 35865
+    },
+    {
+      "file": "1-207.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "d2d7f17e0f236bc12b95a4777d09275c85287cd94d167c812107982b87de6bf1",
+      "bytes": 40993
+    },
+    {
+      "file": "1-233.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "3d114f047449f4b4ad13b53bea4185c1d0e55685820cb25bae20f77024bb6a06",
+      "bytes": 40023
+    },
+    {
+      "file": "1-262.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "07e48634c10845f7c21724a57776e320c3e2ca1be0cee4f1228db99ca442ff3d",
+      "bytes": 45709
+    },
+    {
+      "file": "1-289.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "6852be16fe5af935443a039d2e616af16163a61aa5d35c11766a50bb232b6abc",
+      "bytes": 33488
+    },
+    {
+      "file": "1-310.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "7a2248dad43e0496a24ae47839fd9635692180de37cca22a5f6c21007ba15aa9",
+      "bytes": 39412
+    },
+    {
+      "file": "1-73.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "6f2013b37044825fc14d172f5da06f4a254f17a3a509945c6d45eca9cd29d1d5",
+      "bytes": 66994
+    },
+    {
+      "file": "14-4983.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "5e062260339cbbf6bf7ef964b4a284ba0641c05df43523d4a9ef41d4bc773521",
+      "bytes": 35188
+    },
+    {
+      "file": "14-5076.png",
+      "width": 1440,
+      "height": 1024,
+      "sha256": "7ed602124493557bae480bf294912ac8a7312885ce0fca4a261f7438758a6333",
+      "bytes": 58035
+    }
+  ]
+}
