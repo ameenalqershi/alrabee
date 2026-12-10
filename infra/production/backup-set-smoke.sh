@@ -89,3 +89,58 @@ cmp "$root/database" "$root/database.restored"
 bash open-backup.sh "$root/recovery" "$verified/database.gpg" "$root/verified-again"
 cmp "$root/database" "$root/verified-again"
 echo 'QA06_BACKUP_MANIFEST passed: signed encrypted set, pinned signer, expected identity/schema, tampering/substitution/missing/symlink/extra denial, independent verified copy, no overwrite.'
+
+# The physical profile is explicitly single-timeline. Real ciphertexts and
+# signatures are used here; this is not a PostgreSQL replay/continuity test.
+physical="$root/physical"
+mkdir -m 700 "$physical"
+cp "$root/set/storage.gpg" "$physical/base.tar.gpg"
+wal1=000000010000000000000001.gpg
+wal2=000000010000000000000002.gpg
+mixed=000000020000000000000002.gpg
+zero=000000000000000000000002.gpg
+cp "$root/set/storage.gpg" "$physical/$wal1"
+cp "$root/set/storage.gpg" "$physical/$wal2"
+physical_verify() {
+  python3 backup-set.py verify "$1" "$root/signer.pub" "$signer" "$setid" 123456 "$root/staging" --physical
+}
+physical_sign() {
+  python3 backup-set.py sign "$1" "$root/signer" "$signer" "$setid" 123456 --physical
+}
+physical_sign "$physical"
+physical_verify "$physical" >/dev/null
+for scenario in mixed zero; do
+  invalid="$root/physical-$scenario"
+  cp -a "$physical" "$invalid"
+  replacement=$mixed
+  if [[ "$scenario" == zero ]]; then replacement=$zero; fi
+  mv "$invalid/$wal2" "$invalid/$replacement"
+  if [[ "$scenario" == zero ]]; then
+    mv "$invalid/$wal1" "$invalid/000000000000000000000001.gpg"
+  fi
+  # Independently construct and sign malformed inventory to test verification.
+  python3 - "$invalid" "$wal1" "$wal2" "$replacement" "$scenario" <<'PYTIMELINE'
+import json, sys
+from pathlib import Path
+folder, first, second, replacement, scenario = sys.argv[1:]
+path = Path(folder) / "manifest.json"
+manifest = json.loads(path.read_text())
+manifest["objects"][replacement] = manifest["objects"].pop(second)
+if scenario == "zero":
+    manifest["objects"]["000000000000000000000001.gpg"] = manifest["objects"].pop(first)
+path.write_text(json.dumps(manifest))
+PYTIMELINE
+  rm "$invalid/manifest.sig"
+  gpg --no-options --homedir "$root/signer" --batch --local-user "$signer!" --output "$invalid/manifest.sig" --detach-sign "$invalid/manifest.json"
+  before=$(find "$root/staging" -mindepth 1 -maxdepth 1 -type d | wc -l)
+  if physical_verify "$invalid" >/dev/null 2>&1; then
+    echo "Unexpected physical timeline acceptance: $scenario" >&2; exit 1
+  fi
+  [[ "$before" = "$(find "$root/staging" -mindepth 1 -maxdepth 1 -type d | wc -l)" ]]
+  rm "$invalid/manifest.json" "$invalid/manifest.sig"
+  if physical_sign "$invalid" >/dev/null 2>&1; then
+    echo "Unexpected physical timeline signing: $scenario" >&2; exit 1
+  fi
+  [[ ! -e "$invalid/manifest.json" && ! -e "$invalid/manifest.sig" ]]
+done
+echo 'QA06_PHYSICAL_TIMELINE passed: single nonzero timeline, mixed/zero signed inventories denied, no verified copy or signature on rejection.'
