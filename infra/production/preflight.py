@@ -91,10 +91,27 @@ def validate(env, uid=1654):
                     raise ValueError()
             elif info.st_size == 0 or not info.st_mode & 0o400:
                 raise ValueError()
+            elif info.st_nlink != 1:
+                errors.append(f"{label}: hard-linked file is not permitted")
+                return False
             return True
         except (OSError, RuntimeError, ValueError):
             errors.append(f"{label}: missing, noncanonical, nonprivate or wrong owner/type")
             return False
+
+    def trusted_ancestors(path, label):
+        # A private leaf is insufficient if an untrusted account can rename
+        # a parent and replace the path before Compose opens the bind mount.
+        for parent in path.parents:
+            try:
+                info = parent.lstat()
+                if (not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, uid)
+                        or (info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX)):
+                    raise ValueError()
+            except (OSError, ValueError):
+                errors.append(f"{label}: untrusted or writable nonsticky ancestor")
+                return False
+        return True
 
     mounts = {}
     for name in MOUNTS:
@@ -102,6 +119,8 @@ def validate(env, uid=1654):
         path = Path(require(key))
         if not path.is_absolute() or path == Path("/") or not private_path(path, key, True):
             errors.append(f"{key}: existing dedicated absolute directory required")
+            continue
+        if not trusted_ancestors(path, key):
             continue
         mounts[name] = path
         if name in ("STORAGE", "KEYS") and not path.stat().st_mode & 0o200:
