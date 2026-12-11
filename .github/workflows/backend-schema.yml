@@ -40,7 +40,48 @@ jobs:
           bash infra/production/backup-set-smoke.sh | tee /tmp/backup-set-smoke.log
           grep -q 'QA06_BACKUP_MANIFEST passed:' /tmp/backup-set-smoke.log
           grep -q 'QA06_PHYSICAL_TIMELINE passed:' /tmp/backup-set-smoke.log
-      - run: bash infra/database-schema-smoke.sh --backup-drill
+      - name: Create synthetic encrypted backup and dispose source
+        run: |
+          set -euo pipefail
+          state=$(mktemp -d "$RUNNER_TEMP/alrabee-offsite-XXXXXX")
+          chmod 700 "$state"
+          echo "ALRABEE_BACKUP_DRILL_STATE=$state" >> "$GITHUB_ENV"
+          ALRABEE_BACKUP_DRILL_STATE="$state" bash infra/database-schema-smoke.sh --backup-export
+      - name: Upload only encrypted signed synthetic backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa06-synthetic-encrypted-backup
+          path: |
+            ${{ env.ALRABEE_BACKUP_DRILL_STATE }}/upload/database.gpg
+            ${{ env.ALRABEE_BACKUP_DRILL_STATE }}/upload/storage.gpg
+            ${{ env.ALRABEE_BACKUP_DRILL_STATE }}/upload/manifest.json
+            ${{ env.ALRABEE_BACKUP_DRILL_STATE }}/upload/manifest.sig
+          retention-days: 1
+          if-no-files-found: error
+      - name: Remove original local ciphertexts before retrieval
+        run: |
+          set -euo pipefail
+          [[ "$ALRABEE_BACKUP_DRILL_STATE" == "$RUNNER_TEMP"/alrabee-offsite-* ]]
+          rm -rf -- "$ALRABEE_BACKUP_DRILL_STATE/upload"
+      - name: Retrieve encrypted synthetic backup from artifact storage
+        uses: actions/download-artifact@v4
+        with:
+          name: qa06-synthetic-encrypted-backup
+          path: ${{ env.ALRABEE_BACKUP_DRILL_STATE }}/download
+      - name: Restore downloaded backup into a fresh PostgreSQL container
+        run: |
+          set -o pipefail
+          bash infra/database-schema-smoke.sh --backup-import | tee /tmp/offsite-restore.log
+          grep -q 'QA06_OFFSITE_RESTORE passed:' /tmp/offsite-restore.log
+      - name: Dispose synthetic key material even after failure
+        if: always()
+        run: |
+          if [[ "${ALRABEE_BACKUP_DRILL_STATE:-}" == "$RUNNER_TEMP"/alrabee-offsite-* ]]; then
+            for h in recovery signer; do
+              gpgconf --homedir "$ALRABEE_BACKUP_DRILL_STATE/$h" --kill all >/dev/null 2>&1 || true
+            done
+            rm -rf -- "$ALRABEE_BACKUP_DRILL_STATE"
+          fi
       - name: Full persistence suite using Testcontainers
         env:
           ALRABEE_TESTCONTAINERS: '1'
