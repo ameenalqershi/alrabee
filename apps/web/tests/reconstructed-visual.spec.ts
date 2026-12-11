@@ -135,3 +135,45 @@ for(const node of ['21-871','21-961']){
   fs.writeFileSync(info.outputPath('diff.png'),PNG.sync.write(diff));fs.writeFileSync(info.outputPath('report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));console.log(JSON.stringify(geometry));
  });
 }
+
+for(const node of ['21-917','21-1003','21-1041','21-1073']){
+ test('WEB-12 source-derived visual measurement '+node,async({page,browser},info)=>{
+  const dir=process.env.FIGMA_SVG_DIR;test.skip(!dir,'Source-derived SVG required');
+  const source=path.resolve(dir!,node+'.svg'),bytes=fs.readFileSync(source);
+  const root='/employer/staffing-requests',api='**/api/v1/web/employer/staffing-requests';
+  const item={id:'12345678-1234-4234-8234-123456789abc',organizationId:'12345678-1234-4234-8234-123456789abd',title:'مطوّر برمجيات',headcount:2,city:'صنعاء',employmentType:'FullTime',requirements:'متطلبات اختبار',status:'NeedsInformation',revision:2,createdAt:stamp,updatedAt:stamp,clarificationMessage:'ملاحظات الإدارة: يرجى توضيح الخبرة',workMode:null};
+  await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{sessionId:'synthetic-session',userId:'synthetic-user',accountKind:'Employer',accessExpiresAt:'2027-01-01T00:00:00Z',expiresAt:'2027-01-01T00:00:00Z'}}));
+  await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+  await page.route('**/api/v1/web/employer/organizations',r=>r.fulfill({json:[{id:item.organizationId,name:'جهة عمل اختبارية',status:'Verified',version:1,createdAt:stamp}]}));
+  await page.route(api+'/'+item.id,r=>r.fulfill({json:item}));
+  await page.route(api,r=>r.fulfill({status:201,json:{...item,status:'Submitted',revision:0}}));
+  await page.goto(node==='21-1003'?root+'/'+item.id+'/clarify':node==='21-1073'?root+'/'+item.id+'/cancel':root+'/new');
+  if(node==='21-1041'){
+   await page.getByLabel('المسمى المطلوب',{exact:true}).fill('مطوّر برمجيات');await page.getByLabel('العدد المطلوب').fill('2');await page.getByLabel('المدينة',{exact:true}).fill('صنعاء');await page.getByLabel('نوع الدوام',{exact:true}).selectOption('FullTime');await page.getByLabel('المتطلبات والملاحظات').fill('متطلبات اختبار');await page.getByRole('button',{name:'إرسال طلب الاحتياج'}).click();await expect(page.getByRole('heading',{name:'تم استلام طلب الاحتياج'})).toBeVisible();
+  }else await expect(page.getByRole('heading',{name:'البيانات المطلوبة'})).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);await page.locator('img[src="/assets/brand.svg"]').evaluate(e=>(e as HTMLImageElement).decode());
+  const geometry=await page.locator('header,aside,main h1,main h2,main form,main input,main select,main textarea,main button,main section,main section a').evaluateAll(nodes=>nodes.map(e=>{const b=e.getBoundingClientRect();return {tag:e.tagName,node:e.getAttribute('data-figma-node'),text:(e.textContent??'').trim().slice(0,80),bounds:[b.x,b.y,b.width,b.height]}}));
+  fs.writeFileSync(info.outputPath('geometry.json'),JSON.stringify(geometry,null,2));
+  const bounds=async(locator:ReturnType<typeof page.locator>,expected:number[])=>{const b=await locator.boundingBox();expect(b).not.toBeNull();for(const [i,v] of [b!.x,b!.y,b!.width,b!.height].entries())expect(Math.abs(v-expected[i]),JSON.stringify({actual:b,expected})).toBeLessThanOrEqual(1);};
+  await bounds(page.locator('header'),[0,0,1440,88]);await bounds(page.locator('aside'),[1192,88,248,936]);await bounds(page.locator('main h1'),[40,116,1100,41]);
+  if(node==='21-1041'){
+   await bounds(page.locator('[data-figma-node="21:1066"]'),[240,240,710,440]);
+   await bounds(page.getByRole('link',{name:'متابعة طلباتي'}),[395,560,400,48]);
+  }else{
+   const height=node==='21-917'?618:node==='21-1003'?430:336;
+   const button=node==='21-917'?'إرسال طلب الاحتياج':node==='21-1003'?'إرسال الاستكمال':'إرسال طلب الإلغاء';
+   await bounds(page.locator('main form'),[220,225,750,height]);
+   await bounds(page.locator('main form h2'),[250,243,690,24]);
+   const fields=node==='21-917'?['اسم جهة العمل','المسمى المطلوب','العدد المطلوب','المتطلبات والملاحظات']:node==='21-1003'?['ملاحظات الإدارة','التوضيح المطلوب','مرفق اختياري']:['سبب طلب الإلغاء','ملاحظات إضافية (اختياري)'];
+   for(let i=0;i<fields.length;i++)await bounds(page.getByLabel(fields[i],{exact:true}),[250,309+94*(node==='21-917'&&i===3?4:i),690,54]);
+
+   await bounds(page.getByRole('button',{name:button}),[250,225+height-76,690,48]);
+  }
+  const actual=PNG.sync.read(await page.screenshot({path:info.outputPath('actual.png'),animations:'disabled'}));
+  const ref=await browser.newPage({viewport:{width:1440,height:1024},deviceScaleFactor:1});
+  let expected:PNG;try{await ref.goto(pathToFileURL(source).href);expected=PNG.sync.read(await ref.screenshot({path:info.outputPath('reconstructed.png')}));}finally{await ref.close();}
+  const diff=new PNG({width:1440,height:1024});const differing=pixelmatch(expected.data,actual.data,diff.data,1440,1024,{threshold:0,includeAA:true});
+  const report={node,reference:'source-derived SVG, not native Figma export',sha256:createHash('sha256').update(bytes).digest('hex'),differing,total:1474560,matchingPercent:100*(1-differing/1474560),acceptance:'NOT_APPROVED'};
+  fs.writeFileSync(info.outputPath('diff.png'),PNG.sync.write(diff));fs.writeFileSync(info.outputPath('report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
+ });
+}

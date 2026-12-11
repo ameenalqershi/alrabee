@@ -510,3 +510,115 @@ test('WEB-11 paginates with last UUID and retries an unavailable list',async({pa
  await expect(page.getByText('عرض 51 من 51 سجل محمّل')).toBeVisible();
  await expect(page.getByRole('button',{name:'عرض المزيد'})).toHaveCount(0);
 });
+
+const org={id:employerRequest.organizationId,name:'جهة عمل اختبارية',status:'Verified',version:1,createdAt:stamp};
+const orgApi='**/api/v1/web/employer/organizations';
+async function fillStaffing(page:import('@playwright/test').Page){
+ await page.getByLabel('المسمى المطلوب',{exact:true}).fill('مطوّر برمجيات');
+ await page.getByLabel('العدد المطلوب',{exact:true}).fill('2');
+ await page.getByLabel('نوع الدوام',{exact:true}).selectOption('FullTime');
+ await page.getByLabel('نمط العمل',{exact:true}).selectOption('Remote');
+ await page.getByLabel('المتطلبات والملاحظات',{exact:true}).fill('متطلبات اختبار');
+}
+test('WEB-12 creates only an employer request and retries ambiguous response with identical key and body',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic-csrf'}}));
+ await page.route(orgApi,r=>r.fulfill({json:[org,{...org,id:'12345678-1234-4234-8234-123456789abe',name:'جهة موقوفة',status:'Suspended'}]}));
+ const requests:{key:string;body:unknown}[]=[];
+ await page.route(employerApi,r=>{
+  expect(r.request().method()).toBe('POST');
+  expect(r.request().headers()['x-csrf-token']).toBe('synthetic-csrf');
+  requests.push({key:r.request().headers()['idempotency-key'],body:r.request().postDataJSON()});
+  if(requests.length===1)return r.fulfill({status:503,json:{}});
+  return r.fulfill({status:200,json:{...employerRequest,status:'Submitted',revision:0}});
+ });
+ await page.goto(employerRoot+'/new');
+ await expect(page.getByLabel('اسم جهة العمل').locator('option')).toHaveCount(2);
+ await fillStaffing(page);
+ await page.getByRole('button',{name:'إرسال طلب الاحتياج'}).click();
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('تعذر تأكيد الاستلام');
+ await expect(page.getByLabel('المسمى المطلوب')).toBeDisabled();
+ await expect(page.getByRole('heading',{name:'تم استلام طلب الاحتياج'})).toHaveCount(0);
+ await page.getByRole('button',{name:'إعادة محاولة الطلب نفسه'}).click();
+ await expect(page.getByRole('heading',{name:'تم استلام طلب الاحتياج'})).toBeVisible();
+ expect(requests).toHaveLength(2);expect(requests[0]).toEqual(requests[1]);
+ expect(requests[0].body).toEqual({organizationId:org.id,details:{title:'مطوّر برمجيات',headcount:2,city:'',employmentType:'FullTime',workMode:'Remote',requirements:'متطلبات اختبار'}});
+ await expect(page.getByText('لن يُنشر إعلان تلقائيًا.',{exact:false})).toBeVisible();
+});
+test('WEB-12 clarification preserves contract details; cancellation uses revision and no details',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic-csrf'}}));
+ let snapshot={...employerRequest};const bodies:unknown[]=[];
+ await page.route(employerApi+'/'+snapshot.id,r=>r.fulfill({json:snapshot}));
+ await page.route(employerApi+'/'+snapshot.id+'/actions',r=>{
+  const body=r.request().postDataJSON();bodies.push(body);expect(body.revision).toBe(snapshot.revision);
+  snapshot={...snapshot,revision:snapshot.revision+1,status:body.command==='Clarify'?'Submitted':'CancellationRequested'};
+  return r.fulfill({json:snapshot});
+ });
+ await page.goto(employerRoot+'/'+snapshot.id+'/clarify');
+ await expect(page.getByLabel('ملاحظات الإدارة')).toHaveValue(employerRequest.clarificationMessage);
+ await expect(page.getByLabel('مرفق اختياري')).toBeDisabled();
+ await page.getByLabel('التوضيح المطلوب').fill('الخبرة المطلوبة سنتان');
+ await page.getByRole('button',{name:'إرسال الاستكمال'}).click();
+ await expect(page.getByRole('heading',{name:'تم إرسال الاستكمال',exact:true})).toBeVisible();
+ expect(bodies[0]).toEqual({revision:2,command:'Clarify',reason:'الخبرة المطلوبة سنتان',details:{title:employerRequest.title,headcount:2,city:'صنعاء',employmentType:'FullTime',requirements:'خبرة تطوير',workMode:'Hybrid'}});
+ await page.goto(employerRoot+'/'+snapshot.id+'/cancel');
+ await page.getByLabel('سبب طلب الإلغاء').fill('تغير الاحتياج');
+ await page.getByLabel('ملاحظات إضافية (اختياري)').fill('تجريبي');
+ await page.getByRole('button',{name:'إرسال طلب الإلغاء'}).click();
+ await expect(page.getByRole('heading',{name:'تم إرسال طلب الإلغاء',exact:true})).toBeVisible();
+ expect(bodies[1]).toEqual({revision:3,command:'RequestCancellation',reason:'تغير الاحتياج\nتجريبي'});
+ await expect(page.getByText('لم يتم إلغاء الاحتياج تلقائيًا.',{exact:false})).toBeVisible();
+ await page.goto(employerRoot+'/'+snapshot.id+'/cancel');
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('لا يمكن تنفيذ هذا الإجراء');
+});
+test('WEB-12 stale revision requires explicit reload and no success',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic-csrf'}}));
+ let snapshot={...employerRequest};let writes=0;
+ await page.route(employerApi+'/'+snapshot.id,r=>r.fulfill({json:snapshot}));
+ await page.route(employerApi+'/'+snapshot.id+'/actions',r=>{writes++;snapshot={...snapshot,status:'Cancelled',revision:3};return r.fulfill({status:409,json:{}});});
+ await page.goto(employerRoot+'/'+snapshot.id+'/cancel');
+ await page.getByLabel('سبب طلب الإلغاء').fill('تجريبي');
+ await page.getByRole('button',{name:'إرسال طلب الإلغاء'}).click();
+ await expect(page.getByRole('button',{name:'إرسال طلب الإلغاء'})).toBeDisabled();
+ await page.getByRole('button',{name:'تحديث حالة الطلب'}).click();
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('لا يمكن تنفيذ هذا الإجراء');
+ expect(writes).toBe(1);
+});
+test('WEB-12 candidate blocked, suspended-only organization blocked, mobile containment',async({page})=>{
+ let kind='Candidate',eligible=false,reads=0;
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:kind}}));
+ await page.route(orgApi,r=>{reads++;return r.fulfill({json:[{...org,status:eligible?'Verified':'Suspended'}]});});
+ await page.goto(employerRoot+'/new');
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('هذه الصفحة لأصحاب العمل فقط');expect(reads).toBe(0);
+ kind='Employer';await page.reload();
+ await expect(page.getByText('لا توجد جهة عمل مؤهلة',{exact:false})).toBeVisible();
+ eligible=true;await page.reload();await expect(page.getByLabel('المسمى المطلوب')).toBeVisible();
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+});
+test('WEB-12 validates headcount bounds and rejects session change before POST',async({page})=>{
+ let changed=false,writes=0;
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer',...(changed?{sessionId:'other-session',userId:'other-user'}:{})}}));
+ await page.route(orgApi,r=>r.fulfill({json:[org]}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>{changed=true;return r.fulfill({json:{requestToken:'synthetic-csrf'}});});
+ await page.route(employerApi,r=>{writes++;return r.fulfill({status:201,json:{...employerRequest,status:'Submitted'}});});
+ await page.goto(employerRoot+'/new');await fillStaffing(page);
+ await page.getByLabel('العدد المطلوب',{exact:true}).fill('1001');
+ await page.getByRole('button',{name:'إرسال طلب الاحتياج'}).click();
+ expect(await page.getByLabel('العدد المطلوب',{exact:true}).evaluate((e:HTMLInputElement)=>e.validity.rangeOverflow)).toBe(true);expect(writes).toBe(0);
+ await page.getByLabel('العدد المطلوب',{exact:true}).fill('2');
+ await page.getByRole('button',{name:'إرسال طلب الاحتياج'}).click();
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('تعذر تأكيد الاستلام');expect(writes).toBe(0);
+ await expect(page.getByRole('heading',{name:'تم استلام طلب الاحتياج'})).toHaveCount(0);
+});
+test('WEB-12 malformed receipt never confirms a different organization',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.route(orgApi,r=>r.fulfill({json:[org]}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic-csrf'}}));
+ await page.route(employerApi,r=>r.fulfill({status:201,json:{...employerRequest,organizationId:'12345678-1234-4234-8234-123456789abe',status:'Submitted'}}));
+ await page.goto(employerRoot+'/new');await fillStaffing(page);
+ await page.getByRole('button',{name:'إرسال طلب الاحتياج'}).click();
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('تعذر تأكيد الاستلام');
+ await expect(page.getByRole('heading',{name:'تم استلام طلب الاحتياج'})).toHaveCount(0);
+});
