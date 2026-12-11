@@ -1,0 +1,8 @@
+.message{width:100%;height:26px;min-height:26px;font:inherit;font-size:16px;line-height:19px;color:var(--ink);background:transparent;border:1px solid var(--border);border-radius:6px;margin-top:7px;padding:2px 4px;resize:vertical}
+.message::placeholder{color:var(--muted)}
+.send{display:flex;align-items:center;flex-wrap:wrap;gap:20px;justify-content:space-between;margin-top:40px;flex-direction:row-reverse}.send button{width:240px;max-width:100%}
+.orgTools{margin:20px auto;max-width:750px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}.orgTools select{max-width:100%;font:inherit}
+.noticeRow{background:white;color:var(--ink);font:inherit;text-align:right;cursor:pointer;width:100%}.noticeRow[aria-pressed=true]{outline:2px solid var(--accent)}
+@media(max-width:900px){.send{flex-direction:row}}
+
+.message{display:block}
