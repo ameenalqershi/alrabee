@@ -33,6 +33,7 @@ function Requests({identity}:{identity:Identity}){
  </>;
 }
 function Details({identity,id}:{identity:Identity;id:string}){
+ const router=useRouter();
  const valid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
  const q=useQuery({queryKey:['employer-staffing-detail',identity.userId,identity.sessionId,id],queryFn:({signal})=>readStaffing(identity,id,signal),enabled:valid,staleTime:0,gcTime:0});
  if(!valid)return <State error>الطلب غير متاح. <Link href={root}>العودة إلى طلباتي</Link></State>;
@@ -43,5 +44,5 @@ function Details({identity,id}:{identity:Identity;id:string}){
  <article className={styles.card} data-figma-node="21:986"><h2>تفاصيل الاحتياج</h2><p>{staffingMeta(x)}</p><p className={styles.status}>{staffingStatus[x.status]??'حالة غير معروفة'}</p></article>
  <article className={styles.card} data-figma-node="21:991"><h2>آخر تحديث من الإدارة</h2><p>{x.clarificationMessage||'لا توجد رسالة استكمال متاحة.'}</p><p className={styles.status}>{Number.isFinite(x.updatedAt?.getTime())?new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeZone:'Asia/Aden'}).format(x.updatedAt):'—'}</p></article>
  <article className={styles.card} data-figma-node="21:996"><h2>الخطوة التالية</h2><p>{x.status==='NeedsInformation'?'طلبت الإدارة استكمال المعلومات.':x.status==='Approved'?'تم اعتماد الاحتياج؛ إدارة الربيع تتولى الإعلان.':x.status==='Rejected'||x.status==='Cancelled'?'انتهت مراجعة هذا الطلب.':'تابع حالة طلبك لدى إدارة الربيع.'}</p><p className={styles.status}>—</p></article>
- </div><div className={styles.detailActions}><Button variant="accent" disabled title="WEB-13 قيد التطوير">التواصل بشأن الطلب</Button><Link className={styles.back} href={root}>العودة إلى طلباتي</Link></div><details className={styles.requirementDetails}><summary>المتطلبات</summary><p className={styles.requirements}>{x.requirements}</p></details><div className={styles.workflowLinks}>{x.status==='NeedsInformation'&&<Link href={root+'/'+id+'/clarify'}>استكمال طلب الاحتياج</Link>}{canCancel(x.status)&&<Link href={root+'/'+id+'/cancel'}>طلب إلغاء الاحتياج</Link>}</div></>;
+ </div><div className={styles.detailActions}><Button variant="accent" onClick={()=>router.push(root+'/'+id+'/messages')}>التواصل بشأن الطلب</Button><Link className={styles.back} href={root}>العودة إلى طلباتي</Link></div><details className={styles.requirementDetails}><summary>المتطلبات</summary><p className={styles.requirements}>{x.requirements}</p></details><div className={styles.workflowLinks}>{x.status==='NeedsInformation'&&<Link href={root+'/'+id+'/clarify'}>استكمال طلب الاحتياج</Link>}{canCancel(x.status)&&<Link href={root+'/'+id+'/cancel'}>طلب إلغاء الاحتياج</Link>}</div></>;
 }

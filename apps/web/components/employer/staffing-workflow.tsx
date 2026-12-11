@@ -34,7 +34,7 @@ function WorkflowBody({identity,mode,id}:{identity:Identity;mode:Mode;id?:string
 }
 function NewRequest({identity,completed}:{identity:Identity;completed:(x:StaffingSnapshot)=>void}){
  const q=useQuery({queryKey:['staffing-form-organizations',identity.userId,identity.sessionId],queryFn:({signal})=>employerOrganizations(identity,signal),staleTime:0,gcTime:0,refetchOnWindowFocus:false,refetchOnReconnect:false});
- return <><p className={common.subtitle}>أخبر إدارة الربيع باحتياجك؛ الإدارة تعد الإعلان وتنشره</p>{q.isPending?<State>جارٍ تحميل جهات العمل…</State>:q.isError?<State error>تعذر تحميل جهات العمل. <Button onClick={()=>q.refetch()}>إعادة المحاولة</Button></State>:!q.data.length?<State>لا توجد جهة عمل مؤهلة لإرسال الطلب. يجب تسجيل جهة عمل أولًا أو مراجعة الإدارة.</State>:<CreateForm identity={identity} organizations={q.data} completed={completed}/>}</>;
+ return <><p className={common.subtitle}>أخبر إدارة الربيع باحتياجك؛ الإدارة تعد الإعلان وتنشره</p>{q.isPending?<State>جارٍ تحميل جهات العمل…</State>:q.isError?<State error>تعذر تحميل جهات العمل. <Button onClick={()=>q.refetch()}>إعادة المحاولة</Button></State>:!q.data.length?<State>لا توجد جهة عمل مؤهلة لإرسال الطلب. يجب تسجيل جهة عمل أولًا أو مراجعة الإدارة. <Link href="/employer/organizations/new">تسجيل جهة عمل</Link></State>:<CreateForm identity={identity} organizations={q.data} completed={completed}/>}</>;
 }
 function CreateForm({identity,organizations,completed}:{identity:Identity;organizations:OrganizationSnapshot[];completed:(x:StaffingSnapshot)=>void}){
  const [mode,setMode]=useState(''),[pending,setPending]=useState(false),[locked,setLocked]=useState(false),[notice,setNotice]=useState('');

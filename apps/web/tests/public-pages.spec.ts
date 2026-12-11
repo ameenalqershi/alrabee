@@ -622,3 +622,87 @@ test('WEB-12 malformed receipt never confirms a different organization',async({p
  await expect(page.getByRole('main').getByRole('alert')).toContainText('تعذر تأكيد الاستلام');
  await expect(page.getByRole('heading',{name:'تم استلام طلب الاحتياج'})).toHaveCount(0);
 });
+
+const messagesUrl=employerApi+'/'+employerRequest.id+'/messages';
+const staffMessage={id:'12345678-1234-4234-8234-123456789a01',requestId:employerRequest.id,senderRole:'Staff',body:'يرجى توضيح الخبرة',createdAt:stamp};
+const orgContact={...org,contactPhone:'+967700000000',contactEmail:'test@example.invalid',city:'صنعاء',website:null};
+test('WEB-13 scoped messages use replay-safe UUID, real receipt and no candidate endpoint',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic-csrf'}}));
+ await page.route(employerApi,r=>r.fulfill({json:[employerRequest]}));
+ await page.route(employerApi+'/'+employerRequest.id,r=>r.fulfill({json:employerRequest}));
+ const requests:unknown[]=[];let sent:typeof staffMessage|undefined;
+ await page.route(messagesUrl+'*',r=>{
+  if(r.request().method()==='GET')return r.fulfill({json:{items:sent?[sent,staffMessage]:[staffMessage],next:null}});
+  expect(r.request().headers()['x-csrf-token']).toBe('synthetic-csrf');const input=r.request().postDataJSON();requests.push(input);
+  if(requests.length===1)return r.fulfill({status:503,json:{}});
+  sent={...staffMessage,id:input.id,body:input.body,senderRole:'Employer'};return r.fulfill({status:201,json:sent});
+ });
+ await page.goto('/employer/messages');await page.getByRole('link',{name:employerRequest.title}).click();
+ await expect(page.getByText(staffMessage.body,{exact:true})).toBeVisible();
+ await page.getByLabel('رسالة جديدة').fill('رسالة اختبار');
+ await page.getByRole('button',{name:'إرسال رسالة'}).click();
+ await expect(page.getByText('تعذر تأكيد الإرسال',{exact:false})).toBeVisible();
+ await expect(page.getByLabel('رسالة جديدة')).toBeDisabled();
+ await page.getByRole('button',{name:'إعادة محاولة الرسالة نفسها'}).click();
+ await expect(page.getByText('تم إرسال الرسالة.',{exact:true})).toBeVisible();
+ expect(requests).toHaveLength(2);expect(requests[0]).toEqual(requests[1]);
+ await expect(page.getByText('رسالة اختبار',{exact:true})).toBeVisible();
+});
+test('WEB-13 denies cross-request message and candidate routes',async({page})=>{
+ let kind='Candidate',reads=0;
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:kind}}));
+ await page.route(employerApi+'/'+employerRequest.id,r=>r.fulfill({json:employerRequest}));
+ await page.route(messagesUrl+'*',r=>{reads++;return r.fulfill({json:{items:[{...staffMessage,requestId:org.id,body:'CROSS_REQUEST_DATA'}],next:null}});});
+ await page.goto(employerRoot+'/'+employerRequest.id+'/messages');
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('هذه الصفحة لأصحاب العمل فقط');expect(reads).toBe(0);
+ kind='Employer';await page.reload();
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('تعذر تحميل المراسلات');
+ await expect(page.getByText('CROSS_REQUEST_DATA')).toHaveCount(0);
+});
+test('WEB-13 updates contact with version and creates organization without password',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic-csrf'}}));
+ let current={...orgContact};let creates=0;
+ await page.route(orgApi,r=>{
+  if(r.request().method()==='GET')return r.fulfill({json:[current]});
+  creates++;const input=r.request().postDataJSON();expect(input).toEqual({name:'جهة جديدة',contactPhone:'+967700000001',contactEmail:'new@example.invalid',city:'عدن',website:null});
+  return r.fulfill({status:201,json:{...current,...input,id:'12345678-1234-4234-8234-123456789a02',version:1,status:'Pending'}});
+ });
+ await page.route(orgApi+'/'+org.id,r=>{const input=r.request().postDataJSON();expect(input.version).toBe(1);expect(input.city).toBe('عدن');expect(r.request().headers()['x-csrf-token']).toBe('synthetic-csrf');current={...current,...input,version:2,status:'Pending'};return r.fulfill({json:current});});
+ await page.goto('/employer/organizations');
+ await page.getByLabel('المدينة',{exact:true}).fill('عدن');await page.getByRole('button',{name:'حفظ بيانات التواصل'}).click();
+ await expect(page.getByText('تم حفظ بيانات التواصل.',{exact:false})).toBeVisible();
+ await page.getByRole('link',{name:'تسجيل جهة عمل جديدة'}).click();await expect(page).toHaveURL(/organizations\/new$/);
+ await page.getByLabel('اسم جهة العمل',{exact:true}).fill('جهة جديدة');await page.getByLabel('رقم الهاتف',{exact:true}).fill('+967700000001');
+ await page.getByLabel('البريد المهني',{exact:true}).fill('new@example.invalid');await page.getByLabel('المدينة',{exact:true}).fill('عدن');
+ await page.getByRole('button',{name:'تسجيل جهة عمل',exact:true}).click();
+ await expect(page.getByText('تم تسجيل جهة العمل وهي قيد المراجعة.',{exact:false})).toBeVisible();expect(creates).toBe(1);
+});
+test('WEB-13 organization conflict blocks further writes and suspended organization is read-only',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic-csrf'}}));
+ let current={...orgContact};let writes=0;
+ await page.route(orgApi,r=>r.fulfill({json:[current]}));
+ await page.route(orgApi+'/'+org.id,r=>{writes++;current={...current,status:'Suspended',version:2};return r.fulfill({status:409,json:{}});});
+ await page.goto('/employer/organizations');
+ await page.getByRole('button',{name:'حفظ بيانات التواصل'}).click();
+ await expect(page.getByRole('button',{name:'حفظ بيانات التواصل'})).toBeDisabled();
+ await page.getByRole('button',{name:'تحديث البيانات'}).click();
+ await expect(page.getByText('جهة العمل موقوفة؛ التعديل غير متاح.')).toBeVisible();expect(writes).toBe(1);
+});
+test('WEB-13 filters employer notifications and preserves precise composite cursor',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic-csrf'}}));
+ const one={id:'12345678-1234-4234-8234-123456789a03',type:'Staffing.Message',body:'رد من الإدارة',applicationId:null,createdAt:'2026-12-08T00:00:00.123456Z',readAt:null};
+ let marked=false;
+ await page.route('**/api/v1/web/notifications?*',r=>{
+  const u=new URL(r.request().url());if(u.searchParams.has('before')){expect(u.searchParams.get('before')).toBe(one.createdAt);expect(u.searchParams.get('beforeId')).toBe(one.id);return r.fulfill({json:{items:[{...one,id:'12345678-1234-4234-8234-123456789a04',body:'إشعار أقدم'}],next:null,unreadCount:1}});}
+  return r.fulfill({json:{items:[{...one,id:'12345678-1234-4234-8234-123456789a05',type:'Application.Submitted',applicationId:employerRequest.id,body:'CANDIDATE_DATA'},{...one,readAt:marked?stamp:null}],next:{createdAt:one.createdAt,id:one.id},unreadCount:1}});
+ });
+ await page.route('**/api/v1/web/notifications/'+one.id+'/read',r=>{expect(r.request().method()).toBe('PUT');expect(r.request().postDataJSON()).toEqual({read:true});marked=true;return r.fulfill({status:204});});
+ await page.goto('/employer/notifications');await expect(page.getByRole('button',{name:/رد من الإدارة/})).toBeVisible();await expect(page.getByText('CANDIDATE_DATA')).toHaveCount(0);
+ await page.getByRole('button',{name:/رد من الإدارة/}).click();await page.getByRole('button',{name:'عرض الإشعار'}).click();await expect(page.getByRole('button',{name:/رد من الإدارة.*مقروء/})).toBeVisible();
+ await page.getByRole('button',{name:'عرض المزيد'}).click();await expect(page.getByRole('button',{name:/إشعار أقدم/})).toBeVisible();
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+});

@@ -2,7 +2,7 @@ import {Configuration,EmployerStaffingApi,EmployerOrganizationsApi,WebSessionsAp
 import {currentSession} from './web-application';
 import type {Identity} from './candidate-collections';
 const api=()=>new EmployerStaffingApi(new Configuration({basePath:'',credentials:'same-origin'}));
-async function verify(identity:Identity,signal?:AbortSignal){
+export async function verify(identity:Identity,signal?:AbortSignal){
  const s=await currentSession(signal);
  if(s.accountKind!=='Employer'||s.userId!==identity.userId||s.sessionId!==identity.sessionId)throw new Error('Session changed');
 }
@@ -39,7 +39,7 @@ export async function employerOrganizations(identity:Identity,signal?:AbortSigna
  await verify(identity,signal);
  return items.filter(x=>isStaffingId(x.id)&&(x.status==='Pending'||x.status==='Verified'));
 }
-async function employerToken(identity:Identity){
+export async function employerToken(identity:Identity){
  await verify(identity);
  const {requestToken}=await new WebSessionsApi(config()).getWebSessionCsrf({cache:'no-store'});
  await verify(identity);
