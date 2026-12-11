@@ -467,6 +467,7 @@ test('WEB-11 employer list, search, detail and responsive containment',async({pa
  await page.getByRole('textbox',{name:'ابحث في طلباتي'}).clear();
  await page.getByRole('link',{name:/احتياج مطور برمجيات/}).click();
  await expect(page.getByText('يرجى توضيح المؤهلات')).toBeVisible();
+ await page.getByText('المتطلبات',{exact:true}).click();
  await expect(page.getByText('خبرة تطوير')).toBeVisible();
  await expect(page.getByText('مطلوب استكمال',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:/نشر|مرشحين/})).toHaveCount(0);

@@ -94,3 +94,44 @@ for(const node of ['1-15','1-73','1-128','1-159','1-186','1-207','1-233','1-262'
   fs.writeFileSync(info.outputPath('diff.png'),PNG.sync.write(diff));fs.writeFileSync(info.outputPath('report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
  });
 }
+
+for(const node of ['21-871','21-961']){
+ test('WEB-11 source-derived visual measurement '+node,async({page,browser},info)=>{
+  const dir=process.env.FIGMA_SVG_DIR;test.skip(!dir,'Source-derived SVG required');
+  const source=path.resolve(dir!,node+'.svg'),bytes=fs.readFileSync(source);
+  const root='/employer/staffing-requests',api='**/api/v1/web/employer/staffing-requests';
+  const items=['مطوّر برمجيات','محاسب','مسؤول تسويق'].map((title,i)=>({id:'12345678-1234-4234-8234-'+String(i+1).padStart(12,'0'),organizationId:'12345678-1234-4234-8234-123456789abd',title,headcount:i===0?2:1,city:i===0?'صنعاء':i===1?'عدن':'',employmentType:'FullTime',requirements:'متطلبات اختبار اصطناعية',status:['UnderReview','Approved','NeedsInformation'][i],revision:2,createdAt:'2026-12-08T00:00:00Z',updatedAt:'2026-12-08T00:00:00Z',clarificationMessage:null,workMode:i===2?'Remote':null}));
+  await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{sessionId:'synthetic-session',userId:'synthetic-user',accountKind:'Employer',accessExpiresAt:'2027-01-01T00:00:00Z',expiresAt:'2027-01-01T00:00:00Z'}}));
+  await page.route(api,r=>r.fulfill({json:items}));
+  await page.route(api+'/'+items[0].id,r=>r.fulfill({json:items[0]}));
+  await page.goto(node==='21-871'?root:root+'/'+items[0].id);
+  await expect(node==='21-871'?page.getByRole('link',{name:/مطوّر برمجيات/}):page.getByRole('heading',{name:'آخر تحديث من الإدارة'})).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  await page.locator('img[src="/assets/brand.svg"]').evaluate(e=>(e as HTMLImageElement).decode());
+  const geometry=await page.locator('header,aside,main h1,main input,main button,main section,main article,main section a').evaluateAll(nodes=>nodes.map(e=>{const b=e.getBoundingClientRect();return {tag:e.tagName,node:e.getAttribute('data-figma-node'),text:(e.textContent??'').trim().slice(0,80),bounds:[b.x,b.y,b.width,b.height]}}));
+  fs.writeFileSync(info.outputPath('geometry.json'),JSON.stringify(geometry,null,2));
+  const bounds=async(locator:ReturnType<typeof page.locator>,expected:number[])=>{
+   const b=await locator.boundingBox();expect(b).not.toBeNull();
+   for(const [i,v] of [b!.x,b!.y,b!.width,b!.height].entries())expect(Math.abs(v-expected[i])).toBeLessThanOrEqual(1);
+  };
+  await bounds(page.locator('header'),[0,0,1440,88]);
+  await bounds(page.locator('aside'),[1192,88,248,936]);
+  await bounds(page.locator('main h1'),[40,116,1100,41]);
+  if(node==='21-871'){
+   await bounds(page.getByRole('textbox',{name:'ابحث في طلباتي'}),[240,222,900,54]);
+   await bounds(page.getByRole('button',{name:'طلب احتياج جديد'}),[40,225,180,48]);
+   await bounds(page.locator('[data-figma-node="21:900"]'),[40,310,1100,330]);
+   for(let i=0;i<3;i++)await bounds(page.locator('main section a').nth(i),[60,366+i*80,1060,68]);
+  }else{
+   for(let i=0;i<3;i++)await bounds(page.locator('main article').nth(i),[40,230+i*140,1100,120]);
+   await bounds(page.getByRole('button',{name:'التواصل بشأن الطلب'}),[40,690,240,48]);
+  }
+  const actual=PNG.sync.read(await page.screenshot({path:info.outputPath('actual.png'),animations:'disabled'}));
+  const ref=await browser.newPage({viewport:{width:1440,height:1024},deviceScaleFactor:1});
+  let expected:PNG;try{await ref.goto(pathToFileURL(source).href);expected=PNG.sync.read(await ref.screenshot({path:info.outputPath('reconstructed.png')}));}finally{await ref.close();}
+  const diff=new PNG({width:1440,height:1024});
+  const differing=pixelmatch(expected.data,actual.data,diff.data,1440,1024,{threshold:0,includeAA:true});
+  const report={node,reference:'source-derived SVG, not native Figma export',sha256:createHash('sha256').update(bytes).digest('hex'),differing,total:1474560,matchingPercent:100*(1-differing/1474560),acceptance:'NOT_APPROVED'};
+  fs.writeFileSync(info.outputPath('diff.png'),PNG.sync.write(diff));fs.writeFileSync(info.outputPath('report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));console.log(JSON.stringify(geometry));
+ });
+}
