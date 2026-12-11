@@ -60,6 +60,9 @@ def object_names(names, physical):
         require("base.tar.gpg" in names and 2 <= len(names) <= 257 and all(
             name == "base.tar.gpg" or re.fullmatch(r"[0-9A-F]{24}\.gpg", name) for name in names),
             "Invalid physical backup object names or count")
+        timelines = {name[:8] for name in names if name != "base.tar.gpg"}
+        require(len(timelines) == 1 and "00000000" not in timelines,
+                "Physical backup requires one nonzero WAL timeline")
     else:
         require(names == set(OBJECTS), "Unexpected logical backup object names")
     return tuple(sorted(names))

@@ -34,7 +34,12 @@ jobs:
           grep -q 'QA06_ENCRYPTED_PHYSICAL_BASE passed:' /tmp/encrypted-wal-pitr.log
           grep -q 'QA06_SIGNED_PHYSICAL_SET passed:' /tmp/encrypted-wal-pitr.log
       - run: bash infra/production/backup-crypto-smoke.sh
-      - run: bash infra/production/backup-set-smoke.sh
+      - name: Signed logical and physical backup inventory regression
+        run: |
+          set -o pipefail
+          bash infra/production/backup-set-smoke.sh | tee /tmp/backup-set-smoke.log
+          grep -q 'QA06_BACKUP_MANIFEST passed:' /tmp/backup-set-smoke.log
+          grep -q 'QA06_PHYSICAL_TIMELINE passed:' /tmp/backup-set-smoke.log
       - name: Create synthetic encrypted backup and dispose source
         run: |
           set -euo pipefail
