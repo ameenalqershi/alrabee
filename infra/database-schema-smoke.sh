@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-}
-case "$mode" in ""|--backup-drill|--backup-export|--backup-import) ;; *) echo "Unknown synthetic schema drill mode" >&2; exit 2;; esac
+case "$mode" in ""|--backup-drill|--backup-export|--backup-import|--migration-inventory-self-test) ;; *) echo "Unknown synthetic schema drill mode" >&2; exit 2;; esac
 # Derive the expected schema version from the checked-out migration inventory,
 # not from the signed backup or the restored database.
 shopt -s nullglob
@@ -10,6 +10,44 @@ migration_files=(backend/src/AlRabee.Infrastructure/Persistence/Migrations/[0-9]
 migration_count=${#migration_files[@]}
 (( migration_count > 0 ))
 shopt -u nullglob
+# Compare exact migration identifiers, not only the number of rows.
+migration_ids=()
+for migration_file in "${migration_files[@]}"; do
+  migration_id=${migration_file##*/}
+  migration_ids+=("${migration_id%.Designer.cs}")
+done
+expected_migration_ids=$(printf '%s\n' "${migration_ids[@]}" | LC_ALL=C sort)
+migration_inventory_matches() {
+  local observed
+  observed=$(printf '%s\n' "$1" | LC_ALL=C sort) || return 1
+  [[ "$observed" == "$expected_migration_ids" ]]
+}
+migration_inventory_self_test() {
+  local replaced missing extra duplicate first invalid
+  replaced=$(printf '%s\n' "$expected_migration_ids" | sed '1s/.*/20000101000000_UnexpectedSyntheticMigration/')
+  missing=$(printf '%s\n' "$expected_migration_ids" | sed '1d')
+  first=$(printf '%s\n' "$expected_migration_ids" | sed -n '1p')
+  extra="$expected_migration_ids"$'\n'"20000101000000_UnexpectedSyntheticMigration"
+  duplicate="$expected_migration_ids"$'\n'"$first"
+  migration_inventory_matches "$expected_migration_ids" || return 1
+  migration_inventory_matches "$(printf '%s\n' "$expected_migration_ids" | tac)" || return 1
+  # The original count-only gate would accept the substituted migration.
+  [[ "$(printf '%s\n' "$replaced" | wc -l)" == "$migration_count" ]] || return 1
+  for invalid in "$replaced" "$missing" "$extra" "$duplicate" ""; do
+    if migration_inventory_matches "$invalid"; then
+      echo "Unexpected migration inventory acceptance" >&2
+      return 1
+    fi
+  done
+  echo "QA06_MIGRATION_INVENTORY passed: exact and reordered accepted; same-count substitution, missing, extra, duplicate and empty denied."
+}
+if [[ "$mode" == --migration-inventory-self-test ]]; then
+  migration_inventory_self_test
+  exit 0
+fi
+if [[ "$mode" == --backup-drill || "$mode" == --backup-export || "$mode" == --backup-import ]]; then
+  migration_inventory_self_test
+fi
 if [[ "$mode" == --backup-export || "$mode" == --backup-import ]]; then
   : "${RUNNER_TEMP:?Isolated CI runner required}"
   : "${ALRABEE_BACKUP_DRILL_STATE:?Private synthetic state required}"
@@ -45,6 +83,15 @@ if [[ "$ready" != true ]]; then
   echo "PostgreSQL final TCP listener did not become ready" >&2
   exit 1
 fi
+verify_migration_history() {
+  local database=$1 observed
+  observed=$(docker exec "$container" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d "$database" -c 'SELECT "MigrationId" FROM public."__EFMigrationsHistory"') || return 1
+  if ! migration_inventory_matches "$observed"; then
+    echo "Database migration history differs from checked-out migration inventory" >&2
+    return 1
+  fi
+  echo "QA06_MIGRATION_HISTORY passed: all $migration_count migration identifiers match."
+}
 restore_backup() {
   local input_set=$1
   verified=$(python3 ../infra/production/backup-set.py verify "$input_set" "$backup_root/signer.pub" "$signer" "$setid" "$migration_count" "$backup_root/staging")
@@ -53,6 +100,7 @@ restore_backup() {
   rm -f -- "$backup_root/database.dump"
   docker exec "$container" createdb -U postgres alrabee_restore
   docker exec "$container" pg_restore -U postgres -d alrabee_restore --exit-on-error --no-owner --no-privileges /tmp/alrabee-synthetic.dump
+  verify_migration_history alrabee_restore
   restored="$(docker exec -i "$container" psql -XAt -v ON_ERROR_STOP=1 -v expected_migrations="$migration_count" -U postgres -d alrabee_restore <<'SQL'
 SELECT (SELECT count(*) FROM public."__EFMigrationsHistory") = :expected_migrations
  AND (SELECT count(*) FROM information_schema.tables WHERE table_schema='recruitment' AND table_type='BASE TABLE') = 38
@@ -133,8 +181,7 @@ if [[ "$mode" == --backup-drill || "$mode" == --backup-export ]]; then
   signer=$(gpg --no-options --homedir "$backup_root/signer" --batch --with-colons --list-keys | awk -F: '$1=="fpr"{print $10;exit}')
   gpg --no-options --homedir "$backup_root/signer" --batch --export "$signer" > "$backup_root/signer.pub"
   setid=$(python3 -c 'import uuid; print(uuid.uuid4())')
-  source_count=$(docker exec "$container" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d alrabee_test -c 'SELECT count(*) FROM public."__EFMigrationsHistory"')
-  [[ "$source_count" == "$migration_count" ]]
+  verify_migration_history alrabee_test
   # Seal both objects before signing the closed set. The synthetic fixture is quiescent.
   docker exec "$container" pg_dump -U postgres -d alrabee_test -Fc --no-owner --no-privileges |
     bash ../infra/production/seal-backup.sh "$backup_root/public.gpg" "$fingerprint" "$backup_root/set/database.gpg"
