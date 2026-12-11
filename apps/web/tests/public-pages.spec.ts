@@ -452,3 +452,60 @@ test('current-session logout clears UI and navigates only after successful API r
  await page.goto('/account/security');await expect(page.getByRole('heading',{name:'الجلسة الحالية'})).toBeVisible();
  await page.getByRole('button',{name:'تسجيل الخروج'}).click();await expect(page).toHaveURL(/\/login$/);expect(logout).toBe(true);
 });
+
+const employerRequest={id:'12345678-1234-4234-8234-123456789abc',organizationId:'12345678-1234-4234-8234-123456789abd',title:'احتياج مطور برمجيات',headcount:2,city:'صنعاء',employmentType:'FullTime',requirements:'خبرة تطوير',status:'NeedsInformation',revision:2,createdAt:stamp,updatedAt:stamp,clarificationMessage:'يرجى توضيح المؤهلات',workMode:'Hybrid'};
+const employerRoot='/employer/staffing-requests';
+const employerApi='**/api/v1/web/employer/staffing-requests';
+test('WEB-11 employer list, search, detail and responsive containment',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.route(employerApi,r=>{expect(r.request().method()).toBe('GET');return r.fulfill({json:[employerRequest]});});
+ await page.route(employerApi+'/'+employerRequest.id,r=>r.fulfill({json:employerRequest}));
+ await page.goto(employerRoot);
+ await expect(page.getByRole('link',{name:/احتياج مطور برمجيات/})).toBeVisible();
+ await page.getByRole('textbox',{name:'ابحث في طلباتي'}).fill('غير موجود');
+ await expect(page.getByText('لا توجد نتائج في الطلبات المحملة.')).toBeVisible();
+ await page.getByRole('textbox',{name:'ابحث في طلباتي'}).clear();
+ await page.getByRole('link',{name:/احتياج مطور برمجيات/}).click();
+ await expect(page.getByText('يرجى توضيح المؤهلات')).toBeVisible();
+ await expect(page.getByText('خبرة تطوير')).toBeVisible();
+ await expect(page.getByText('مطلوب استكمال',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/نشر|مرشحين/})).toHaveCount(0);
+ for(const width of [320,390,768,1440]){
+  await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await page.getByRole('link',{name:'العودة إلى طلباتي'}).click();
+ await expect(page.getByRole('link',{name:/احتياج مطور برمجيات/})).toBeVisible();
+});
+test('WEB-11 rejects candidate view and conceals forbidden or missing details',async({page})=>{
+ let kind='Candidate',requests=0;
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:kind}}));
+ await page.route(employerApi,r=>{requests++;return r.fulfill({json:[]});});
+ await page.goto(employerRoot);
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('هذه الصفحة لأصحاب العمل فقط');
+ expect(requests).toBe(0);
+ kind='Employer';
+ await page.route(employerApi+'/'+employerRequest.id,r=>r.fulfill({status:403,json:{detail:'SHOULD_NOT_RENDER'}}));
+ await page.goto(employerRoot+'/'+employerRequest.id);
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('الطلب غير متاح');
+ await expect(page.getByText('SHOULD_NOT_RENDER')).toHaveCount(0);
+ await page.goto(employerRoot);
+ await expect(page.getByText('لا توجد طلبات احتياج بعد.')).toBeVisible();
+});
+test('WEB-11 paginates with last UUID and retries an unavailable list',async({page})=>{
+ const batch=Array.from({length:50},(_,i)=>({...employerRequest,id:'12345678-1234-4234-8234-'+String(i+1).padStart(12,'0'),title:'احتياج '+(i+1)}));
+ let count=0;
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:'Employer'}}));
+ await page.route(employerApi+'*',r=>{
+  const u=new URL(r.request().url());count++;
+  if(count===1)return r.fulfill({status:503,json:{}});
+  if(u.searchParams.has('after')){expect(u.searchParams.get('after')).toBe(batch[49].id);return r.fulfill({json:[employerRequest]});}
+  return r.fulfill({json:batch});
+ });
+ await page.goto(employerRoot);
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('تعذر تحميل الطلبات');
+ await page.getByRole('button',{name:'إعادة المحاولة'}).click();
+ await expect(page.getByText('عرض 50 من 50 سجل محمّل')).toBeVisible();
+ await page.getByRole('button',{name:'عرض المزيد'}).click();
+ await expect(page.getByText('عرض 51 من 51 سجل محمّل')).toBeVisible();
+ await expect(page.getByRole('button',{name:'عرض المزيد'})).toHaveCount(0);
+});
