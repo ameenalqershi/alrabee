@@ -15,7 +15,7 @@ export function Profile(){
  const session=useQuery({queryKey:['profile-session'],queryFn:({signal})=>currentSession(signal),staleTime:0,gcTime:0,refetchOnMount:'always'});
  const s=session.data,authorized=s?.accountKind==='Candidate'&&!session.isError&&!session.isFetching;
  return <div className={panel.page} data-figma-node="1:262"><PublicHeader/><main className={panel.panel} data-figma-node="1:274"><h1>ملفك الشخصي</h1><p className={panel.subtitle}>أكمل بياناتك لتساعد إدارة الربيع في الترشيح</p>
- {session.isFetching||session.isPending?<p role="status">جارٍ التحقق من الجلسة…</p>:authorized&&s?<ProfileData key={s.userId+':'+s.sessionId} identity={{userId:s.userId,sessionId:s.sessionId}}/>:<p role="status">{s?.accountKind==='Employer'?'الملف الشخصي متاح للباحثين عن عمل فقط.':'سجّل الدخول بحساب الباحث عن عمل.'} <Link href="/login">تسجيل الدخول</Link></p>}</main></div>;
+ {session.isFetching||session.isPending?<p role="status">جارٍ التحقق من الجلسة…</p>:authorized&&s?<ProfileData key={s.userId+':'+s.sessionId} identity={{userId:s.userId,sessionId:s.sessionId}}/>:<p role="status">{s?.accountKind==='Employer'?'الملف الشخصي متاح للباحثين عن عمل فقط.':'سجّل الدخول بحساب الباحث عن عمل.'} <Link href="/login">تسجيل الدخول</Link></p>}</main>{authorized&&<nav aria-label="أقسام الملف المهني" className={styles.sectionNav}><Link href="/candidate/profile/cvs">إدارة السيرة الذاتية</Link> · <Link href="/candidate/profile/experience">الخبرات المهنية</Link> · <Link href="/candidate/profile/education">التعليم والشهادات</Link> · <Link href="/candidate/profile/preferences">المهارات وتفضيلات العمل</Link></nav>}</div>;
 }
 function ProfileData({identity}:{identity:Identity}){
  const key=['candidate-profile',identity.userId,identity.sessionId];

@@ -776,3 +776,70 @@ test('WEB-16 responsive screens stay within viewport and report limits reject be
  }
  await page.getByLabel('سبب البلاغ').fill('ا'.repeat(1001));await page.getByLabel('نوع المخالفة').selectOption('Other');await page.getByLabel('تفاصيل إضافية').fill('ب'.repeat(1000));await page.getByRole('button',{name:'إرسال البلاغ'}).click();await expect(page.getByRole('main').getByRole('alert')).toContainText('2000');expect(writes).toBe(0);
 });
+
+const sectionRoot='/candidate/profile',profileApi='**/api/v1/web/candidate/profile',cvApi='**/api/v1/web/candidate/cvs';
+const cvA={id:'12345678-1234-4234-8234-123456789c01',name:'سيرة اختبار.pdf',sizeBytes:12,status:'Quarantined',createdAt:stamp};
+const cvB={...cvA,id:'12345678-1234-4234-8234-123456789c02',name:'بديل.pdf',status:'Clean'};
+const pdfBytes=Buffer.from('%PDF-1.4\n123');
+test('WEB-17 adds edits and removes experience without overwriting unrelated fields',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ let snapshot={...profile};let writes=0;
+ await page.route(profileApi,r=>{if(r.request().method()==='GET')return r.fulfill({json:snapshot});const b=r.request().postDataJSON();expect(b.version).toBe(snapshot.version);expect(b.summary).toBe(profile.summary);expect(b.education).toEqual(profile.education);expect(b.preferences).toEqual(profile.preferences);expect(b.skills).toEqual(profile.skills);expect(r.request().headers()['x-csrf-token']).toBe('synthetic');expect(b.displayName).toBeUndefined();writes++;snapshot={...snapshot,...b,version:snapshot.version+1};return r.fulfill({json:snapshot});});
+ await page.goto(sectionRoot+'/experience');await page.getByLabel('المسمى الوظيفي',{exact:true}).fill('مهندس اختبار');await page.getByLabel('اسم الشركة').fill('جهة اختبار');await page.getByLabel('تاريخ البداية').fill('2022-01-01');await page.getByLabel('تاريخ النهاية').fill('2023-01-01');await page.getByLabel('وصف المسؤوليات').fill('اختبارات');
+ await page.getByRole('button',{name:'حفظ الخبرة'}).click();await expect(page.getByText('تم حفظ التعديلات.')).toBeVisible();expect(snapshot.experience).toHaveLength(2);
+ await page.getByRole('button',{name:'تعديل 2'}).click();await page.getByLabel('المسمى الوظيفي',{exact:true}).fill('مهندس برمجيات');await page.getByRole('button',{name:'حفظ الخبرة'}).click();await expect(page.getByText('مهندس برمجيات · جهة اختبار')).toBeVisible();
+ await page.getByRole('button',{name:'تعديل 2'}).click();await page.getByRole('button',{name:'حذف السجل المحدد'}).click();await page.getByRole('button',{name:'تأكيد حذف السجل'}).click();await expect(page.getByText('السجلات المحفوظة (1/30)')).toBeVisible();expect(snapshot.experience).toEqual(profile.experience);expect(writes).toBe(3);
+});
+test('WEB-17 education validates exact dates and preserves existing profile',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));let writes=0;
+ await page.route(profileApi,r=>{if(r.request().method()==='GET')return r.fulfill({json:profile});const b=r.request().postDataJSON();writes++;expect(b.experience).toEqual(profile.experience);expect(b.education).toEqual([{institution:'جامعة اختبار',qualification:'بكالوريوس',start:'2020-09-01',end:'2024-06-01'}]);return r.fulfill({json:{...profile,...b,version:4}});});
+ await page.goto(sectionRoot+'/education');await page.getByLabel('المؤسسة التعليمية').fill('جامعة اختبار');await page.getByLabel('المؤهل أو الشهادة').fill('بكالوريوس');await page.getByLabel('تاريخ بدء الدراسة').fill('2020-09-01');await page.getByLabel('تاريخ التخرج (اختياري)').fill('2019-01-01');await page.getByRole('button',{name:'حفظ المؤهل'}).click();await expect(page.getByRole('main').getByRole('alert')).toContainText('التواريخ');expect(writes).toBe(0);
+ await page.getByLabel('تاريخ التخرج (اختياري)').fill('2024-06-01');await page.getByRole('button',{name:'حفظ المؤهل'}).click();await expect(page.getByText('تم حفظ التعديلات.')).toBeVisible();expect(writes).toBe(1);
+});
+test('WEB-17 preferences reject duplicate skills and preserve legacy remote when unclassified',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ const original={...profile,preferences:{...profile.preferences,workMode:null}};let writes=0;
+ await page.route(profileApi,r=>{if(r.request().method()==='GET')return r.fulfill({json:original});const b=r.request().postDataJSON();writes++;expect(b.skills).toEqual(['C#','SQL']);expect(b.preferences).toMatchObject({workMode:null,remote:true,desiredTitle:'Developer'});expect(b.experience).toEqual(profile.experience);return r.fulfill({json:{...original,...b,version:4}});});
+ await page.goto(sectionRoot+'/preferences');await expect(page.getByLabel('نمط العمل')).toHaveValue('');await page.getByLabel('المهارات',{exact:true}).fill('SQL, sql');await page.getByRole('button',{name:'حفظ التفضيلات'}).click();await expect(page.getByRole('main').getByRole('alert')).toBeVisible();expect(writes).toBe(0);
+ await page.getByLabel('المهارات',{exact:true}).fill('C#, SQL');await page.getByRole('button',{name:'حفظ التفضيلات'}).click();await expect(page.getByText('تم حفظ التعديلات.')).toBeVisible();expect(writes).toBe(1);
+});
+test('WEB-17 profile conflict blocks retry until reloaded; employer cannot read sections',async({page})=>{
+ let kind='Employer',reads=0,writes=0,version=3;
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:kind}}));await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ await page.route(profileApi,r=>{if(r.request().method()==='GET'){reads++;return r.fulfill({json:{...profile,version}});}writes++;version=4;return r.fulfill({status:409,json:{}});});
+ await page.goto(sectionRoot+'/preferences');await expect(page.getByRole('main').getByRole('alert')).toBeVisible();expect(reads).toBe(0);kind='Candidate';await page.reload();await page.getByRole('button',{name:'حفظ التفضيلات'}).click();await expect(page.getByRole('main').getByRole('alert')).toContainText('تغيرت نسخة الملف');await expect(page.getByRole('button',{name:'حفظ التفضيلات'})).toBeDisabled();await page.getByRole('button',{name:'إعادة تحميل البيانات'}).click();await expect(page.getByRole('button',{name:'حفظ التفضيلات'})).toBeEnabled();expect(writes).toBe(1);
+});
+test('WEB-17 CV quarantine prevents download, rescan then download and replace uses new identity',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ let rows=[{...cvA}];let downloads=0,replaces=0;
+ await page.route(cvApi,r=>r.fulfill({json:rows}));
+ await page.route(cvApi+'/'+cvA.id+'/rescan',r=>{rows=[{...cvA,status:'Clean'}];return r.fulfill({json:rows[0]});});
+ await page.route(cvApi+'/'+cvA.id+'/download',r=>{downloads++;return r.fulfill({contentType:'application/pdf',body:pdfBytes});});
+ await page.route(cvApi+'/'+cvA.id,r=>{expect(r.request().method()).toBe('PUT');expect(r.request().headers()['x-csrf-token']).toBe('synthetic');expect(decodeURIComponent(r.request().headers()['x-file-name'])).toBe(cvB.name);replaces++;rows=[cvB];return r.fulfill({status:201,json:cvB});});
+ await page.goto(sectionRoot+'/cvs');await page.getByRole('button',{name:/سيرة اختبار.pdf/}).click();await expect(page.getByRole('button',{name:'تنزيل',exact:true})).toBeDisabled();expect(downloads).toBe(0);
+ await page.getByRole('button',{name:'إعادة الفحص'}).click();await expect(page.getByRole('button',{name:'تنزيل',exact:true})).toBeEnabled();const download=page.waitForEvent('download');await page.getByRole('button',{name:'تنزيل',exact:true}).click();await download;expect(downloads).toBe(1);
+ await page.getByLabel('رفع سيرة ذاتية').setInputFiles({name:cvB.name,mimeType:'application/pdf',buffer:pdfBytes});await page.getByRole('button',{name:'استبدال بالملف المحدد'}).click();await page.getByRole('button',{name:'تأكيد العملية'}).click();await expect(page.getByRole('button',{name:/بديل.pdf/})).toBeVisible();expect(replaces).toBe(1);
+});
+test('WEB-17 CV upload validates content, delete conflict retains list and no duplicate upload',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ let rows=[{...cvA,status:'Clean'}],uploads=0,deletes=0;
+ await page.route(cvApi,r=>{if(r.request().method()==='GET')return r.fulfill({json:rows});uploads++;rows=[...rows,cvB];return r.fulfill({status:201,json:cvB});});
+ await page.route(cvApi+'/'+cvA.id,r=>{deletes++;return r.fulfill({status:409,json:{}});});
+ await page.goto(sectionRoot+'/cvs');await page.getByLabel('رفع سيرة ذاتية').setInputFiles({name:'invalid.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a PDF')});await page.getByRole('button',{name:'رفع ملف'}).click();await expect(page.getByRole('main').getByRole('alert')).toBeVisible();expect(uploads).toBe(0);
+ await page.getByRole('button',{name:'تحديث قائمة الملفات'}).click();await expect(page.getByLabel('رفع سيرة ذاتية')).toBeEnabled();await page.getByLabel('رفع سيرة ذاتية').setInputFiles({name:cvB.name,mimeType:'application/pdf',buffer:pdfBytes});await page.getByRole('button',{name:'رفع ملف'}).click();await expect(page.getByRole('button',{name:/بديل.pdf/})).toBeVisible();expect(uploads).toBe(1);
+ await page.getByRole('button',{name:/سيرة اختبار.pdf/}).click();await page.getByRole('button',{name:'حذف الملف',exact:true}).click();await page.getByRole('button',{name:'تأكيد العملية'}).click();await expect(page.getByRole('main').getByRole('alert')).toContainText('مستخدم');expect(deletes).toBe(1);await expect(page.getByRole('button',{name:'حذف الملف',exact:true})).toBeDisabled();
+});
+test('WEB-17 successful delete, identity change and responsive layouts',async({page})=>{
+ let changed=false,writes=0;
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,...(changed?{sessionId:'other-session'}:{})}}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ await page.route(profileApi,r=>{if(r.request().method()==='PUT')writes++;return r.fulfill({json:profile});});
+ let rows=[{...cvA,status:'Clean'}];await page.route(cvApi,r=>r.fulfill({json:rows}));
+ await page.route(cvApi+'/'+cvA.id,r=>{expect(r.request().method()).toBe('DELETE');rows=[];return r.fulfill({status:204});});
+ for(const [mode,control] of [['cvs','رفع ملف'],['experience','حفظ الخبرة'],['education','حفظ المؤهل'],['preferences','حفظ التفضيلات']]){
+  await page.goto(sectionRoot+'/'+mode);await expect(page.getByRole('button',{name:control})).toBeVisible();
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),mode+' '+width).toBe(true);}
+ }
+ await page.goto(sectionRoot+'/cvs');await page.getByRole('button',{name:/سيرة اختبار.pdf/}).click();await page.getByRole('button',{name:'حذف الملف',exact:true}).click();await page.getByRole('button',{name:'تأكيد العملية'}).click();await expect(page.getByText('تم حذف الملف.')).toBeVisible();await expect(page.getByText('لا توجد مستندات بعد.',{exact:false})).toBeVisible();
+ await page.goto(sectionRoot+'/preferences');await expect(page.getByRole('button',{name:'حفظ التفضيلات'})).toBeEnabled();changed=true;await page.getByRole('button',{name:'حفظ التفضيلات'}).click();await expect(page.getByRole('main').getByRole('alert')).toBeVisible();expect(writes).toBe(0);
+});

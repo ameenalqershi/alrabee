@@ -1,0 +1,21 @@
+.editor.editor{margin-top:33px;padding-bottom:23px}
+.pair,.dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.dates label{position:relative;height:54px;font-size:11px;color:var(--muted)}.dates label span{position:absolute;top:3px;right:16px;pointer-events:none}.dates label input{padding-top:13px;height:54px}
+.records{width:min(750px,100%);margin:22px auto 0}
+.recordHead,.record,.cvActions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+.record{padding:12px;border:1px solid var(--border);border-radius:8px;background:white;margin-top:8px}
+.notice{margin:18px auto;width:min(750px,100%);font-size:14px}
+.cvToolbar.cvToolbar{margin-top:30px}
+.tabs{display:flex;flex-direction:row-reverse;justify-content:flex-start;align-items:center;gap:10px;margin-top:17px}
+.tabs button,.tabs span{height:36px;min-height:36px;width:140px;max-width:100%;border:1px solid var(--border);border-radius:8px;background:white;color:var(--ink);display:grid;place-items:center;font-size:14px;font-weight:700}
+.tabs button[aria-pressed=true]{background:var(--accent-soft)}
+.cvTable.cvTable{margin-top:24px;gap:10px;padding-bottom:32px}
+.cvTable>div:first-child{height:44px}
+.cvRow{width:100%;background:white;font:inherit;text-align:right;cursor:pointer;color:var(--ink)}
+.cvRow[aria-pressed=true]{outline:2px solid var(--accent)}
+.cvActions{justify-content:flex-start}
+@media(max-width:540px){.dates,.pair{grid-template-columns:1fr}.tabs{flex-wrap:wrap;justify-content:flex-end}.tabs button,.tabs span{width:auto;min-width:80px}.editor.editor{margin-top:22px}}
+.tabs button,.tabs span{border-radius:18px}
+.cvTable.cvTable>div:first-child{height:48px;margin:0 -20px -4px;padding-inline:40px;background:var(--surface);border-radius:12px}
+@media(max-width:900px){.cvTable.cvTable>div:first-child{margin-inline:-12px;padding-inline:24px}}
+@media(max-width:540px){.cvTable.cvTable>div:first-child{display:none}}
