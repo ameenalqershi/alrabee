@@ -706,3 +706,73 @@ test('WEB-13 filters employer notifications and preserves precise composite curs
  await page.getByRole('button',{name:'عرض المزيد'}).click();await expect(page.getByRole('button',{name:/إشعار أقدم/})).toBeVisible();
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
 });
+
+const web16App={id:'12345678-1234-4234-8234-123456789b01',jobId:job.id,status:'Interview',revision:2,createdAt:stamp,updatedAt:stamp};
+const web16Path='/candidate/applications/'+web16App.id;
+const web16Api='**/api/v1/web/candidate/applications/'+web16App.id;
+const web16Interview={id:'12345678-1234-4234-8234-123456789b02',applicationId:web16App.id,status:'Invited',revision:0,startsAt:'2099-12-16T07:00:00Z',durationMinutes:30,timeZone:'Asia/Aden',mode:'Remote',instructions:'تعليمات من الإدارة',createdAt:stamp};
+test('WEB-16 application details and revision-checked withdrawal',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ let state={...web16App};let writes=0;
+ await page.route(web16Api,r=>r.fulfill({json:state}));
+ await page.route(web16Api+'/history',r=>r.fulfill({json:[{fromStatus:null,toStatus:'Submitted',occurredAt:stamp,revision:0},{fromStatus:'Submitted',toStatus:'Review',occurredAt:stamp,revision:1},{fromStatus:'Review',toStatus:'Interview',occurredAt:stamp,revision:2}]}));
+ await page.route(web16Api+'/withdraw',r=>{writes++;expect(r.request().headers()['x-csrf-token']).toBe('synthetic');expect(r.request().postDataJSON()).toEqual({revision:2});state={...state,status:'Withdrawn',revision:3};return r.fulfill({json:state});});
+ await page.goto(web16Path);
+ await expect(page.getByRole('heading',{name:'قيد المراجعة',exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'سحب الطلب'}).click();
+ await page.getByRole('link',{name:'إلغاء',exact:true}).click();await expect(page).toHaveURL(new RegExp(web16Path+'$'));expect(writes).toBe(0);
+ await page.getByRole('link',{name:'سحب الطلب'}).click();await page.getByRole('button',{name:'تأكيد السحب'}).click();await expect(page.getByText('تم سحب الطلب.',{exact:false})).toBeVisible();expect(writes).toBe(1);
+ await page.goto(web16Path+'/withdraw');await expect(page.getByRole('main').getByRole('alert')).toContainText('لا يمكن سحب الطلب');
+});
+test('WEB-16 interview confirmation and decline only through real supported commands',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ await page.route(web16Api,r=>r.fulfill({json:web16App}));let i={...web16Interview};const commands:unknown[]=[];
+ await page.route(web16Api+'/interviews',r=>r.fulfill({json:[i]}));
+ await page.route(web16Api+'/interviews/'+i.id+'/response',r=>{const b=r.request().postDataJSON();commands.push(b);expect(b.revision).toBe(i.revision);i={...i,status:b.command==='Confirm'?'Confirmed':'Declined',revision:i.revision+1};return r.fulfill({json:i});});
+ await page.goto(web16Path+'/interviews');await expect(page.getByText(i.instructions)).toBeVisible();
+ await page.getByRole('button',{name:'تأكيد الموعد'}).click();await expect(page.getByText('مؤكدة',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'رفض الدعوة'}).click();await expect(page.getByText('مرفوضة',{exact:true})).toBeVisible();
+ expect(commands).toEqual([{revision:0,command:'Confirm'},{revision:1,command:'Decline'}]);
+ await expect(page.getByRole('button',{name:'تأكيد الموعد'})).toBeDisabled();
+});
+test('WEB-16 protects application ownership and rejects cross-application interview response',async({page})=>{
+ let kind='Employer',reads=0;
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:{...candidate,accountKind:kind}}));
+ await page.route(web16Api,r=>{reads++;return r.fulfill({json:web16App});});
+ await page.route(web16Api+'/interviews',r=>r.fulfill({json:[{...web16Interview,applicationId:job.id,instructions:'CROSS_APPLICATION_DATA'}]}));
+ await page.goto(web16Path+'/interviews');await expect(page.getByRole('main').getByRole('alert')).toBeVisible();expect(reads).toBe(0);
+ kind='Candidate';await page.reload();await expect(page.getByRole('main').getByRole('alert')).toContainText('تعذر تحميل المقابلات');await expect(page.getByText('CROSS_APPLICATION_DATA')).toHaveCount(0);
+});
+test('WEB-16 withdrawal conflict never confirms and rereads state',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ let state={...web16App};let writes=0;await page.route(web16Api,r=>r.fulfill({json:state}));
+ await page.route(web16Api+'/withdraw',r=>{writes++;state={...state,status:'Accepted',revision:3};return r.fulfill({status:409,json:{}});});
+ await page.goto(web16Path+'/withdraw');await page.getByRole('button',{name:'تأكيد السحب'}).click();
+ await expect(page.getByRole('button',{name:'تأكيد السحب'})).toBeDisabled();await page.getByRole('button',{name:'تحديث البيانات'}).click();
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('لا يمكن سحب الطلب');expect(writes).toBe(1);
+});
+test('WEB-16 job report retries identical UUID and body after uncertain response',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));await page.route('**/api/v1/web/sessions/csrf',r=>r.fulfill({json:{requestToken:'synthetic'}}));
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:{...job,description:'اختبار',canonicalPath:'/jobs/'+job.id,structuredData:{}}}));
+ const calls:unknown[]=[];await page.route('**/api/v1/web/reports/jobs/'+job.id,r=>{const b=r.request().postDataJSON();calls.push(b);expect(r.request().headers()['x-csrf-token']).toBe('synthetic');return calls.length===1?r.fulfill({status:503,json:{}}):r.fulfill({status:200,json:{id:b.reportId,jobId:job.id,status:'Submitted',createdAt:stamp}});});
+ await page.goto('/jobs/'+job.id+'/report');await page.getByLabel('سبب البلاغ').fill('بلاغ اختباري');await page.getByLabel('نوع المخالفة').selectOption('Misleading');await page.getByLabel('تفاصيل إضافية').fill('تفاصيل اختبار');
+ await expect(page.getByLabel('مرفق اختياري')).toBeDisabled();
+ await page.getByRole('button',{name:'إرسال البلاغ'}).click();await expect(page.getByRole('main').getByRole('alert')).toContainText('تعذر تأكيد الإرسال');
+ await page.getByRole('button',{name:'إعادة محاولة البلاغ نفسه'}).click();await expect(page.getByText('تم استلام البلاغ وإحالته إلى إدارة الربيع.',{exact:false})).toBeVisible();
+ expect(calls).toHaveLength(2);expect(calls[0]).toEqual(calls[1]);
+ expect(calls[0]).toMatchObject({category:'Misleading',description:'بلاغ اختباري\nتفاصيل اختبار'});
+});
+test('WEB-16 responsive screens stay within viewport and report limits reject before write',async({page})=>{
+ await page.route('**/api/v1/web/sessions/current',r=>r.fulfill({json:candidate}));
+ await page.route(web16Api,r=>r.fulfill({json:web16App}));
+ await page.route(web16Api+'/history',r=>r.fulfill({json:[{fromStatus:null,toStatus:'Submitted',occurredAt:stamp,revision:0}]}));
+ await page.route(web16Api+'/interviews',r=>r.fulfill({json:[web16Interview]}));
+ await page.route('**/api/v1/jobs/'+job.id,r=>r.fulfill({json:{...job,description:'اختبار',canonicalPath:'/jobs/'+job.id,structuredData:{}}}));
+ let writes=0;await page.route('**/api/v1/web/reports/jobs/'+job.id,r=>{writes++;return r.fulfill({status:500});});
+ for(const [url,control] of [[web16Path,'سحب الطلب'],[web16Path+'/interviews','تأكيد الموعد'],[web16Path+'/withdraw','تأكيد السحب'],['/jobs/'+job.id+'/report','إرسال البلاغ']]){
+  await page.goto(url);await expect(page.getByText(control,{exact:true})).toBeVisible();
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1024});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),url+' '+width).toBe(true);}
+ }
+ await page.getByLabel('سبب البلاغ').fill('ا'.repeat(1001));await page.getByLabel('نوع المخالفة').selectOption('Other');await page.getByLabel('تفاصيل إضافية').fill('ب'.repeat(1000));await page.getByRole('button',{name:'إرسال البلاغ'}).click();await expect(page.getByRole('main').getByRole('alert')).toContainText('2000');expect(writes).toBe(0);
+});
