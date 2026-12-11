@@ -20,6 +20,6 @@ export function Home(){
  <section className={styles.latest}><h2>أحدث الوظائف</h2><p>فرص مختارة تناسب طموحك</p>
  {latest.isPending?<div className={styles.state} role="status">جارٍ تحميل الوظائف…</div>:latest.isError?<div className={styles.state} role="alert">تعذر تحميل الوظائف <Button onClick={()=>latest.refetch()}>إعادة المحاولة</Button></div>:!latest.data.items.length?<div className={styles.state} role="status">لا توجد وظائف متاحة حالياً</div>:<div className={styles.jobs}>{latest.data.items.map(job=><JobCard key={job.id} title={job.title} company={confidentialEmployer} meta={jobMeta(job)} href={'/jobs/'+encodeURIComponent(job.id)}/>)}</div>}</section>
  <section className={styles.categories}><h2>استكشف حسب التخصص</h2><div className={styles.chips}>{categories.map(category=><Link key={category} className={category==='تقنية'?styles.selected:''} href={jobsHref({category:[category]})}>{category}</Link>)}</div></section>
- <section className={styles.banner}><div><h2>هل تبحث عن مواهب جديدة؟</h2><p>أرسل احتياجك الوظيفي إلى إدارة الربيع لتتولى النشر والتوظيف.</p></div><Link className={styles.darkLink} href="/employer/staffing-requests">أرسل احتياجك الوظيفي</Link></section>
+ <section className={styles.banner}><div><h2>هل تبحث عن مواهب جديدة؟</h2><p>أرسل احتياجك الوظيفي إلى إدارة الربيع لتتولى النشر والتوظيف.</p></div><Link className={styles.darkLink} href="/employer/staffing-requests/new">أرسل احتياجك الوظيفي</Link></section>
  </main></div>;
 }
