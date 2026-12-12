@@ -1,0 +1,55 @@
+name: Backend OCI candidate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/backend-image-candidate.yml'
+      - 'infra/quality/verify_oci_image.py'
+      - 'infra/quality/test_verify_oci_image.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CANDIDATE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify OCI evidence tooling
+        run: python3 -m unittest discover -s infra/quality -p test_verify_oci_image.py -v
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate
+          persist-credentials: false
+      - name: Prepare exact backend-only build context
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+          mkdir -p "$RUNNER_TEMP/alrabee-context" "$RUNNER_TEMP/alrabee-oci"
+          git -C candidate archive HEAD backend infra/api.Dockerfile | tar -x -C "$RUNNER_TEMP/alrabee-context"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build disposable OCI archive (no registry publication)
+        run: |
+          set -euo pipefail
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --label "org.opencontainers.image.revision=$CANDIDATE_SHA" \
+            --output "type=oci,dest=$RUNNER_TEMP/alrabee-oci/api.oci.tar" \
+            -f "$RUNNER_TEMP/alrabee-context/infra/api.Dockerfile" "$RUNNER_TEMP/alrabee-context"
+      - name: Verify manifest, config and every referenced blob
+        run: |
+          set -euo pipefail
+          python3 infra/quality/verify_oci_image.py "$RUNNER_TEMP/alrabee-oci/api.oci.tar" "$CANDIDATE_SHA" > "$RUNNER_TEMP/alrabee-oci/image-evidence.json"
+          cat "$RUNNER_TEMP/alrabee-oci/image-evidence.json"
+          (cd "$RUNNER_TEMP/alrabee-oci" && sha256sum api.oci.tar image-evidence.json > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alrabee-oci-candidate
+          path: ${{ runner.temp }}/alrabee-oci/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
