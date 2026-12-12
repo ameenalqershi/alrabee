@@ -1,0 +1,39 @@
+{
+  "name": "@alrabee/web",
+  "version": "1.0.0",
+  "description": "ALRABEE Web foundation",
+  "scripts": {
+    "test": "playwright test",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test",
+    "storybook": "storybook dev -p 6006",
+    "build:storybook": "storybook build",
+    "compare:figma": "node scripts/compare-figma.mjs",
+    "test:public": "playwright test -c playwright.public.config.ts"
+  },
+  "private": true,
+  "dependencies": {
+    "@alrabee/api-client": "file:vendor/alrabee-api-client-1.0.0.tgz",
+    "@fontsource/tajawal": "5.3.1",
+    "@tanstack/react-query": "5.108.7",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@storybook/react-vite": "11.0.3",
+    "@types/node": "26.6.11",
+    "@types/pngjs": "6.0.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0",
+    "storybook": "11.0.3",
+    "typescript": "6.0.3",
+    "vite": "8.4.2"
+  }
+}

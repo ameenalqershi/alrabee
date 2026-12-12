@@ -1,0 +1,27 @@
+.page {min-height:1024px;background:var(--surface);}
+.main {max-width:1440px;margin:auto;padding:32px 64px 48px;}
+.main h1,.main h2,.main p{margin:0;}
+.title{font-size:34px;line-height:41px;font-weight:700;}
+.meta{font-size:16px;line-height:19px;color:var(--muted);margin-top:11px!important;}
+.content{display:grid;grid-template-columns:minmax(0,948fr) minmax(0,340fr);gap:24px;align-items:start;margin-top:34px;}
+.description,.summary{background:var(--paper);border:1px solid var(--border);border-radius:16px;min-width:0;}
+.description{min-height:680px;padding:23px 29px;}
+.description h2{font-size:28px;line-height:34px;font-weight:700;}
+.intro{font-size:18px;line-height:22px;color:var(--muted);margin-top:22px!important;white-space:pre-wrap;overflow-wrap:anywhere;}
+.section{margin-top:52px;min-height:142px;}
+.section h3{font-size:23px;line-height:28px;margin:0;font-weight:700;}
+.section p{font-size:18px;line-height:22px;margin-top:24px!important;white-space:pre-wrap;overflow-wrap:anywhere;}
+.section:last-child p{color:var(--muted);font-size:17px;}
+.summary{min-height:320px;padding:19px;}
+.summary h2{font-size:23px;line-height:28px;}
+.expires{font-size:14px;line-height:17px;color:var(--muted);margin-top:15px!important;}
+.apply{display:flex;align-items:center;justify-content:center;height:48px;background:var(--accent);color:var(--ink);border-radius:12px;font-size:15px;font-weight:700;text-decoration:none;margin-top:32px;}
+.save{width:100%;margin-top:12px;}
+.share{margin-top:26px;border:none;background:none;color:var(--muted);font:inherit;font-size:14px;padding:0;cursor:pointer;text-align:right;}
+.state{padding:24px;background:var(--paper);border:1px solid var(--border);border-radius:16px;}
+.feedback{font-size:14px;margin-top:12px!important;color:var(--muted);}
+@media(max-width:1100px){.main{padding:24px}.content{grid-template-columns:minmax(0,1fr) minmax(240px,340px)}}
+@media(max-width:700px){.page{min-height:100vh}.main{padding:16px}.content{grid-template-columns:1fr;gap:16px}.summary{grid-row:1;min-height:auto;padding:16px}.description{min-height:auto;padding:20px}.section{margin-top:30px;min-height:0}.title{font-size:28px;line-height:35px}}
+.section:nth-last-child(2){min-height:140px;}
+.section:last-child{min-height:0;}
+@media(max-width:700px){.section:nth-last-child(2){min-height:0;}}

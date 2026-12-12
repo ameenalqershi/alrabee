@@ -1,0 +1,9 @@
+@import '@fontsource/tajawal/400.css';
+@import '@fontsource/tajawal/700.css';
+:root { --success: #267252; --surface: #faf8f4; --paper: #ffffff; --ink: #202124; --accent: #ff9854; --accent-soft: #ffdbc2; --border: #e8e3dd; --muted: #6d6b68; --font: Tajawal, sans-serif; --radius-control: 12px; --radius-card: 16px; --radius-hero: 24px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--surface); color: var(--ink); font-family: var(--font); }
+button, input { font: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+a { color: inherit; }
+select:focus-visible,summary:focus-visible {outline:2px solid var(--ink);outline-offset:3px;}

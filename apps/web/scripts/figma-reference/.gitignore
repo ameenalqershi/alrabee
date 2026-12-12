@@ -1,0 +1,5 @@
+node_modules/
+decoded.json
+inventory.json
+original-canvas.fig
+svg-references/

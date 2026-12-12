@@ -1,0 +1,12 @@
+.page{min-height:1024px;background:var(--surface);}
+.panel,.confirmation{background:var(--paper);border:1px solid var(--border);border-radius:16px;width:min(700px,calc(100% - 32px));margin:38px auto 0;padding:29px 39px;min-height:760px;text-align:right;}
+.panel h1,.confirmation h1{font-size:34px;line-height:41px;margin:0;font-weight:700;}
+.subtitle{font-size:17px;line-height:20px;color:var(--muted);margin:16px 0 0;}
+.fields{display:grid;gap:28px;margin-top:38px;}
+.submit{width:100%;margin-top:53px;}
+.confirmation{margin-top:92px;min-height:480px;padding:45px 39px 43px;text-align:center;}
+.success{width:80px;height:80px;margin:auto;border-radius:40px;background:#e3f2e9;color:var(--success);font-size:38px;line-height:80px;font-weight:700;}
+.confirmation h1{margin-top:24px;}
+.confirmation p{font-size:18px;line-height:22px;color:var(--muted);margin:29px 0 0;}
+.actions{width:min(380px,100%);display:grid;gap:16px;margin:62px auto 0;}
+@media(max-width:700px){.page{min-height:100vh}.panel,.confirmation{padding:24px;min-height:0}.panel h1,.confirmation h1{font-size:28px;line-height:35px}.fields{gap:20px}.submit{margin-top:28px}.confirmation{margin-top:38px;min-height:400px}.actions{margin-top:36px}}

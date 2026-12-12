@@ -1,0 +1,33 @@
+.application{margin-top:38px;}
+.identity{border:1px solid var(--border);border-radius:12px;min-height:180px;padding:20px 16px;color:var(--muted);display:flex;flex-direction:column;justify-content:center;gap:12px;}
+.identity strong{color:var(--ink);font-size:17px;}
+.identity p{font-size:15px;margin:0;line-height:1.5;}
+.controls{margin:24px 0 0;padding:0;border:0;min-width:0;display:grid;gap:12px;}
+.label{display:grid;gap:5px;font-size:14px;color:var(--muted);}
+.label select{width:100%;height:54px;padding:0 16px;background:white;border:1px solid var(--border);border-radius:12px;font:inherit;color:var(--ink);}
+.upload{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:8px;align-items:center;}
+.upload input{padding:12px;min-width:0;}
+.refresh{justify-self:start;border:0;background:none;text-decoration:underline;cursor:pointer;color:var(--muted);padding:0;}
+.consent{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.5;color:var(--ink);}
+.consent input{accent-color:var(--ink);margin-top:3px;flex:none;}
+.send{width:100%;margin-top:22px;}
+.notice{font-size:14px;color:var(--muted);}
+.accent,.primary{display:flex;align-items:center;justify-content:center;min-height:48px;text-decoration:none;border-radius:12px;font-size:15px;font-weight:700;}
+.accent{background:var(--accent);color:var(--ink);}
+.primary{background:var(--ink);color:white;}
+@media(max-width:700px){.identity{min-height:0;padding:16px}.application{margin-top:24px}.upload{grid-template-columns:1fr}.controls{gap:12px}}
+
+/* Preserve original 1:159 vertical rhythm; identity notice and consent are contract-driven. */
+.srOnly {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+@media(min-width:1101px) {
+ .identity {min-height:136px;}
+ .controls {margin-top:28px;gap:0;}
+ .upload {margin-bottom:28px;}
+ .label {display:block;min-height:54px;}
+ .refresh {min-height:28px;display:flex;align-items:center;}
+ .controls > [role=status],.controls > [role=alert] {min-height:28px;}
+ .consent {margin-top:8px;}
+ .send {margin-top:3px;}
+}
+.uploadProgress{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:13px;margin:4px 0 12px;}
+.uploadProgress progress{width:100%;height:8px;accent-color:var(--accent);}
