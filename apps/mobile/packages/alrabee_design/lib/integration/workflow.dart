@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'display.dart';
 import 'figma_bindings.dart';
+import 'employer.dart';
 
 enum WorkflowKind { staffing, application, job }
 
@@ -92,6 +93,7 @@ class _WorkflowDetailState extends State<WorkflowDetail>{
  if(d!=null)...[
  for(final f in fields.entries)Card(child:ListTile(title:Text(f.value),subtitle:Text(label(d[f.key])))),
  for(final command in actions)Padding(padding:const EdgeInsets.only(bottom:8),child:action(commandLabel(command),()=>run(command))),
+ if(widget.kind==WorkflowKind.staffing&&(api.role==AppRole.employer||api.hasPermission('ReviewStaffing')))action('المراسلات',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffingMessagesPage(api:api,requestId:widget.id,readOnly:const ['Rejected','Cancelled'].contains(d['status']))))),
  if(widget.kind==WorkflowKind.staffing&&d['status']=='Approved'&&api.hasPermission('PrepareJob'))action('إعداد إعلان وظيفة',()=>edit(true)),
  if(widget.kind==WorkflowKind.job&&const ['Draft','Pending','Published'].contains(d['status'])&&api.hasPermission('EditJob'))action('تعديل الإعلان',()=>edit(false)),
  ],
@@ -241,10 +243,10 @@ class _NotificationPageState extends State<NotificationPage>{
  finally{if(mounted)setState(()=>busy=false);}
  if(mounted)await load();
  }
- @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:operationFrame('notifications',ListView(padding:EdgeInsets.zero,children:[
+ @override Widget build(BuildContext context){final content=ListView(padding:EdgeInsets.zero,children:[
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),if(!busy&&items.isEmpty&&error==null)const Text('لا توجد إشعارات'),
  for(final n in items)Card(child:ListTile(title:Text(textValue(n['body'])),subtitle:Text(textValue(n['createdAt'])),trailing:n['readAt']==null?TextButton(onPressed:busy?null:()=>mark(n),child:const Text('كمقروء')):const Icon(Icons.done))),
  if(cursor!=null)TextButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
  TextButton(onPressed:busy?null:()=>load(),child:const Text('تحديث')),
- ]),()=>Navigator.pop(context))));
+ ]);final back=()=>Navigator.pop(context);return Scaffold(body:FigmaViewport(child:widget.api.role==AppRole.employer?employerFrame('employerNotifications',content,back):operationFrame('notifications',content,back)));}
 }
