@@ -8,6 +8,10 @@ Source: /root/ALRABEE-Import.fig, archived canvas.fig is included here. Canvas S
 
 ## Verify
 
-Flutter 3.44.0 / Dart 3.12.0. For each of candidate, employer, admin, run `flutter pub get`, `flutter analyze --no-pub`, `flutter test --no-pub --concurrency=1`. Run tests sequentially on limited RAM servers. Each test renders the full role-specific and shared catalog; this is not a comparison with approved Figma pixel baselines. For Android use a configured JDK and Android SDK, and for iOS use macOS/Xcode.
+Flutter 3.44.0 / Dart 3.12.0. For each of candidate, employer, admin, run `flutter pub get`, `flutter analyze --no-pub`, `flutter test --no-pub --concurrency=1`. Run tests sequentially on limited RAM servers. Each test renders the full role-specific and shared catalog with actual Tajawal fonts. See the diagnostic workflow below; reconstructed references are not official Figma pixel baselines. For Android use a configured JDK and Android SDK, and for iOS use macOS/Xcode.
 
 Refer to docs/design-handoff.md and docs/ui-api-integration.md at repository root for production acceptance. No backend, contract or web changes.
+
+## Reproduce diagnostic images
+
+After regeneration, run from this directory: `(cd design && node ../tools/exporter/render-references.mjs decoded.json /tmp/alrabee-mobile-refs)`. For each role run `flutter test --no-pub --concurrency=1 --dart-define=EXPORT_DESIGN_EVIDENCE=true` inside the app; PNGs are written to each app build/design-evidence. Run `node tools/exporter/compare-visuals.mjs /tmp/alrabee-mobile-refs`. The report is diagnostic only, using reconstructed Figma glyph outlines and geometry; no official screenshot calibration or independent acceptance is implied.

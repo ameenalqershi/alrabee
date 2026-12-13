@@ -38,6 +38,6 @@ class DesignPreview extends StatelessWidget {
   const DesignPreview({super.key, required this.screen});
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: Center(child: FittedBox(fit: BoxFit.contain, child: SizedBox(width: 390, height: 844, child: screen.build())))),
+    body: SafeArea(child: Center(child: FittedBox(fit: BoxFit.contain, child: SizedBox(width: 390, height: 844, child: RepaintBoundary(key: const ValueKey('design-frame'), child: screen.build()))))),
   );
 }
