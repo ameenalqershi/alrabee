@@ -247,12 +247,12 @@ class NotificationPage extends StatefulWidget{
  @override State<NotificationPage> createState()=>_NotificationPageState();
 }
 class _NotificationPageState extends State<NotificationPage>{
- List<Json> items=[];Json? cursor;bool busy=false;String? error;
+ List<Json> items=[];Json? cursor;bool busy=false,unreadOnly=false;int? unreadCount;String? error;
  @override void initState(){super.initState();load();}
  Future<void> load({bool more=false})async{
  if(busy)return;setState((){busy=true;error=null;if(!more){items=[];cursor=null;}});
- try{final d=await widget.api.call('ListNotifications',query:{'limit':'20',if(more&&cursor!=null)...{'before':cursor!['createdAt'],'beforeId':cursor!['id']}}) as Json;
- if(mounted)setState((){items.addAll(records(d));cursor=d['next'] as Json?;});}
+ try{final d=await widget.api.call('ListNotifications',query:{'limit':'20',if(unreadOnly)'unreadOnly':'true',if(more&&cursor!=null)...{'before':cursor!['createdAt'],'beforeId':cursor!['id']}}) as Json;
+ if(mounted)setState((){final seen=items.map((x)=>x['id']).toSet();items.addAll(records(d).where((x)=>seen.add(x['id'])));cursor=d['next'] as Json?;unreadCount=d['unreadCount'] as int?;});}
  catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
  }
  Future<void> mark(Json row)async{
@@ -263,6 +263,7 @@ class _NotificationPageState extends State<NotificationPage>{
  if(mounted)await load();
  }
  @override Widget build(BuildContext context){final content=ListView(padding:EdgeInsets.zero,children:[
+ SwitchListTile(title:Text('غير المقروء فقط (${unreadCount??0})'),value:unreadOnly,onChanged:busy?null:(v){setState(()=>unreadOnly=v);load();}),
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),if(!busy&&items.isEmpty&&error==null)const Text('لا توجد إشعارات'),
  for(final n in items)Card(child:ListTile(title:Text(textValue(n['body'])),subtitle:Text(textValue(n['createdAt'])),trailing:n['readAt']==null?TextButton(onPressed:busy?null:()=>mark(n),child:const Text('كمقروء')):const Icon(Icons.done))),
  if(cursor!=null)TextButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
