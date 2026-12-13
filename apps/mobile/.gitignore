@@ -10,3 +10,5 @@
 /tools/exporter/node_modules
 
 **/.flutter-plugins-dependencies
+
+**/.kotlin/
