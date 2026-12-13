@@ -11,3 +11,5 @@ npm ci
 (cd ../../design && node ../tools/exporter/decode-fig.mjs canvas.fig)
 NODE_PATH="$PWD/node_modules" ./node_modules/.bin/esbuild export.mjs --bundle --platform=node --format=esm --alias:types=../FigmaToCode/packages/types/src/index.ts --outfile=export.bundle.mjs
 node export.bundle.mjs
+
+python3 bind-slots.py

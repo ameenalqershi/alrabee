@@ -2,6 +2,9 @@
 import 'package:flutter/material.dart';
 
 class AlrabeeCandidateScreen02 extends StatelessWidget {
+  final Map<String, Widget> slots;
+  const AlrabeeCandidateScreen02({super.key, this.slots = const {}});
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -20,6 +23,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              if (slots.containsKey('0:0')) slots['0:0']! else
               Positioned(
                 left: 0,
                 top: 0,
@@ -29,6 +33,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   decoration: BoxDecoration(color: Colors.white),
                 ),
               ),
+              if (slots.containsKey('24:10')) slots['24:10']! else
               Positioned(
                 left: 24,
                 top: 10,
@@ -50,6 +55,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('298:10')) slots['298:10']! else
               Positioned(
                 left: 298,
                 top: 10,
@@ -71,6 +77,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('216:42')) slots['216:42']! else
               Positioned(
                 left: 216,
                 top: 42,
@@ -185,6 +192,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:118')) slots['24:118']! else
               Positioned(
                 left: 24,
                 top: 118,
@@ -206,6 +214,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:170')) slots['24:170']! else
               Positioned(
                 left: 24,
                 top: 170,
@@ -248,6 +257,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:240')) slots['24:240']! else
               Positioned(
                 left: 24,
                 top: 240,
@@ -291,6 +301,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('140:240')) slots['140:240']! else
               Positioned(
                 left: 140,
                 top: 240,
@@ -334,6 +345,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('256:240')) slots['256:240']! else
               Positioned(
                 left: 256,
                 top: 240,
@@ -377,6 +389,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:291')) slots['24:291']! else
               Positioned(
                 left: 24,
                 top: 291,
@@ -398,6 +411,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:326')) slots['24:326']! else
               Positioned(
                 left: 24,
                 top: 326,
@@ -503,6 +517,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:486')) slots['24:486']! else
               Positioned(
                 left: 24,
                 top: 486,
@@ -608,6 +623,7 @@ class AlrabeeCandidateScreen02 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('0:766')) slots['0:766']! else
               Positioned(
                 left: 0,
                 top: 766,

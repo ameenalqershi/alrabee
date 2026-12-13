@@ -1,0 +1,116 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+part 'operations.g.dart';
+typedef Json = Map<String, dynamic>;
+enum AppRole { candidate, employer, admin }
+
+class Operation {
+  final String method, path, scope, role, bodyKind;
+  final List<int> success;
+  final List<String> query, requiredHeaders;
+  const Operation(this.method,this.path,this.scope,this.role,this.success,this.query,this.requiredHeaders,this.bodyKind);
+}
+class ApiFailure implements Exception {
+  final int status;
+  const ApiFailure(this.status);
+  String get message => switch(status) {
+    0 => 'تعذر الاتصال بالخادم', 400 => 'تحقق من البيانات المدخلة',
+    401 => 'يرجى تسجيل الدخول مجدداً',403 => 'لا تملك صلاحية الوصول',
+    404 => 'هذا المورد غير متاح',409 => 'تغيرت البيانات. أعد تحميلها قبل المحاولة',
+    429 => 'محاولات كثيرة. حاول لاحقاً',503 => 'الخدمة غير متاحة مؤقتاً',
+    _ => 'تعذر إتمام العملية',
+  };
+  @override String toString()=>message;
+}
+class MobileApi {
+  final Uri base;
+  final AppRole role;
+  final http.Client _client;
+  String? _access, _refresh;
+  Future<void>? _refreshing;
+  int _epoch=0;
+  Set<String> _permissions={};
+  bool hasPermission(String permission)=>role==AppRole.admin&&signedIn&&_permissions.contains(permission);
+  bool get signedIn => _access != null;
+  MobileApi(this.base,this.role,{http.Client? client,bool allowLoopbackHttp=false}):_client=client??http.Client(){
+    final local=base.host=='127.0.0.1'||base.host=='localhost'||base.host=='::1';
+    if(base.userInfo.isNotEmpty||base.hasQuery||base.hasFragment||!base.hasAuthority||
+      (base.scheme!='https'&&!(allowLoopbackHttp&&local&&base.scheme=='http'))){
+      throw ArgumentError('HTTPS API origin required');
+    }
+  }
+  Future<void> login(String email,String password,{String? code}) async {
+    clearSession();
+    final staff=role==AppRole.admin;
+    final epoch=_epoch;
+    final response=await call(staff?'LoginStaff':'LoginPublicAccount',body:{'email':email,'password':password,if(staff)'code':code});
+    if(epoch!=_epoch)throw const ApiFailure(401);
+    _setSession(response);
+  }
+  void _setSession(dynamic response){
+    final data=response as Json;
+    final session=data['session'] as Json;
+    if(role!=AppRole.admin && session['accountKind']!=(role==AppRole.candidate?'Candidate':'Employer')){
+      clearSession();throw const ApiFailure(403);
+    }
+    final access=data['accessToken'];
+    if(access is! String||access.isEmpty)throw const FormatException('Invalid session');
+    _permissions=role==AppRole.admin?(session['permissions'] as List? ?? const []).whereType<String>().toSet():{};
+    _access=access; _refresh=role==AppRole.admin?null:data['refreshToken'] as String?;
+  }
+  void clearSession(){_epoch++;_access=null;_refresh=null;_permissions={};}
+  void close(){clearSession();_client.close();}
+  Future<void> logout() async {
+    try {if(signedIn) await call(role==AppRole.admin?'LogoutStaff':'LogoutPublicSession');}
+    finally {clearSession();}
+  }
+  Future<void> _renew() async {
+    final existing=_refreshing;
+    if(existing!=null){await existing;return;}
+    final token=_refresh;
+    if(token==null)throw const ApiFailure(401);
+    final epoch=_epoch;
+    final f=()async{try{final next=await call('RefreshPublicSession',body:{'refreshToken':token});if(epoch!=_epoch)throw const ApiFailure(401);_setSession(next);}catch(_){if(epoch==_epoch)clearSession();rethrow;}}();
+    _refreshing=f;
+    try{await f;}finally{_refreshing=null;}
+  }
+  Future<dynamic> call(String id,{Map<String,String> path=const{},Map<String,dynamic> query=const{},Json? body,Map<String,String> headers=const{},List<int>? pdf,bool retryAuth=true}) async {
+    final op=operations[id];
+    if(op==null)throw ArgumentError('Unknown contract operation');
+    if(op.role!='any'&&op.role!=role.name || op.scope=='staff'&&role!=AppRole.admin || op.scope=='public'&&role==AppRole.admin || role==AppRole.admin&&['LoginPublicAccount','RegisterAccount','RefreshPublicSession'].contains(id) || role!=AppRole.admin&&id=='LoginStaff')throw const ApiFailure(403);
+    if(op.scope!='anonymous'&&_access==null)throw const ApiFailure(401);
+    if(query.keys.any((k)=>!op.query.contains(k)))throw ArgumentError('Unknown query parameter');
+    if(op.requiredHeaders.any((k)=>!headers.containsKey(k)||headers[k]!.isEmpty))throw ArgumentError('Missing contract header');
+    if(op.bodyKind=='json'&&body==null || op.bodyKind=='pdf'&&pdf==null)throw ArgumentError('Missing request body');
+    if(headers.keys.any((k)=>['authorization','cookie','host','content-type'].contains(k.toLowerCase())))throw ArgumentError('Reserved header');
+    final sentToken=_access; final epoch=_epoch;
+    final route=op.path.replaceAllMapped(RegExp(r'\{([^}]+)\}'),(m){
+      final v=path[m[1]];if(v==null||!RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(v))throw ArgumentError('Invalid UUID route parameter');
+      return Uri.encodeComponent(v);
+    });
+    final url=base.resolve(route).replace(queryParameters:query.isEmpty?null:query);
+    final req=http.Request(op.method,url)..followRedirects=false;
+    req.headers.addAll({'Accept':'application/json',...headers,if(op.scope!='anonymous')'Authorization':'Bearer $_access'});
+    if(body!=null){req.headers['Content-Type']='application/json';req.bodyBytes=utf8.encode(jsonEncode(body));}
+    if(pdf!=null){req.headers['Content-Type']='application/pdf';req.bodyBytes=pdf;}
+    http.Response res;
+    try{res=await _client.send(req).then(http.Response.fromStream).timeout(const Duration(seconds:20));}
+    on TimeoutException{throw const ApiFailure(0);} on http.ClientException{throw const ApiFailure(0);}
+    if(op.scope!='anonymous'&&epoch!=_epoch)throw const ApiFailure(401);
+    if(res.statusCode==401&&op.scope=='public'&&retryAuth&&_refresh!=null){
+      if(sentToken==_access)await _renew();
+      return call(id,path:path,query:query,body:body,headers:headers,pdf:pdf,retryAuth:false);
+    }
+    if(res.statusCode==401&&op.scope!='anonymous'&&sentToken==_access)clearSession();
+    if(!op.success.contains(res.statusCode))throw ApiFailure(res.statusCode);
+    if(res.bodyBytes.isEmpty)return null;
+    if((res.headers['content-type']??'').contains('application/pdf'))return res.bodyBytes;
+    return jsonDecode(utf8.decode(res.bodyBytes));
+  }
+  Future<Json> jobs({String? term,List<String> modes=const[],Json? cursor}) async => (await call('SearchPublicJobs',query:{
+    if(term!=null&&term.trim().isNotEmpty)'q':term.trim(),if(modes.isNotEmpty)'workMode':modes,'limit':'20',
+    if(cursor!=null)'beforePublishedAt':cursor['publishedAt'],if(cursor!=null)'beforeId':cursor['id'],
+  })) as Json;
+}

@@ -2,6 +2,9 @@
 import 'package:flutter/material.dart';
 
 class AlrabeeEmployerScreenR03 extends StatelessWidget {
+  final Map<String, Widget> slots;
+  const AlrabeeEmployerScreenR03({super.key, this.slots = const {}});
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -20,6 +23,7 @@ class AlrabeeEmployerScreenR03 extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              if (slots.containsKey('0:0')) slots['0:0']! else
               Positioned(
                 left: 0,
                 top: 0,
@@ -191,6 +195,7 @@ class AlrabeeEmployerScreenR03 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:112')) slots['24:112']! else
               Positioned(
                 left: 24,
                 top: 112,
@@ -212,6 +217,7 @@ class AlrabeeEmployerScreenR03 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:152')) slots['24:152']! else
               Positioned(
                 left: 24,
                 top: 152,
@@ -233,6 +239,7 @@ class AlrabeeEmployerScreenR03 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('0:766')) slots['0:766']! else
               Positioned(
                 left: 0,
                 top: 766,
@@ -338,6 +345,7 @@ class AlrabeeEmployerScreenR03 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:214')) slots['24:214']! else
               Positioned(
                 left: 24,
                 top: 214,
@@ -422,6 +430,7 @@ class AlrabeeEmployerScreenR03 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:334')) slots['24:334']! else
               Positioned(
                 left: 24,
                 top: 334,
@@ -506,6 +515,7 @@ class AlrabeeEmployerScreenR03 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:454')) slots['24:454']! else
               Positioned(
                 left: 24,
                 top: 454,
@@ -590,6 +600,7 @@ class AlrabeeEmployerScreenR03 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:620')) slots['24:620']! else
               Positioned(
                 left: 24,
                 top: 620,

@@ -2,6 +2,9 @@
 import 'package:flutter/material.dart';
 
 class AlrabeeCandidateScreen06 extends StatelessWidget {
+  final Map<String, Widget> slots;
+  const AlrabeeCandidateScreen06({super.key, this.slots = const {}});
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -20,6 +23,7 @@ class AlrabeeCandidateScreen06 extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              if (slots.containsKey('0:0')) slots['0:0']! else
               Positioned(
                 left: 0,
                 top: 0,
@@ -29,6 +33,7 @@ class AlrabeeCandidateScreen06 extends StatelessWidget {
                   decoration: BoxDecoration(color: Colors.white),
                 ),
               ),
+              if (slots.containsKey('24:10')) slots['24:10']! else
               Positioned(
                 left: 24,
                 top: 10,
@@ -50,6 +55,7 @@ class AlrabeeCandidateScreen06 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('298:10')) slots['298:10']! else
               Positioned(
                 left: 298,
                 top: 10,
@@ -71,6 +77,7 @@ class AlrabeeCandidateScreen06 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('216:42')) slots['216:42']! else
               Positioned(
                 left: 216,
                 top: 42,
@@ -185,6 +192,7 @@ class AlrabeeCandidateScreen06 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:118')) slots['24:118']! else
               Positioned(
                 left: 24,
                 top: 118,
@@ -206,6 +214,7 @@ class AlrabeeCandidateScreen06 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:160')) slots['24:160']! else
               Positioned(
                 left: 24,
                 top: 160,
@@ -227,6 +236,7 @@ class AlrabeeCandidateScreen06 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:210')) slots['24:210']! else
               Positioned(
                 left: 24,
                 top: 210,
@@ -312,6 +322,7 @@ class AlrabeeCandidateScreen06 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:336')) slots['24:336']! else
               Positioned(
                 left: 24,
                 top: 336,
@@ -397,6 +408,7 @@ class AlrabeeCandidateScreen06 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:462')) slots['24:462']! else
               Positioned(
                 left: 24,
                 top: 462,
@@ -482,6 +494,7 @@ class AlrabeeCandidateScreen06 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('0:766')) slots['0:766']! else
               Positioned(
                 left: 0,
                 top: 766,
