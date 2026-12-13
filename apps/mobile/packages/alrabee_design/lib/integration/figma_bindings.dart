@@ -47,6 +47,20 @@ import '../generated/candidate_c23.dart' as privacy;
 import '../generated/candidate_c24.dart' as preferences;
 import '../generated/candidate_c25.dart' as report;
 import '../generated/shared_s04.dart' as sessions;
+import '../generated/admin_a01.dart' as console01;
+import '../generated/admin_a05.dart' as console05;
+import '../generated/admin_a06.dart' as console06;
+import '../generated/admin_a07.dart' as console07;
+import '../generated/admin_a08.dart' as console08;
+import '../generated/admin_a12.dart' as console12;
+import '../generated/admin_a13.dart' as console13;
+import '../generated/admin_a14.dart' as console14;
+import '../generated/admin_a17.dart' as console17;
+import '../generated/admin_a18.dart' as console18;
+import '../generated/admin_a19.dart' as console19;
+import '../generated/admin_a21.dart' as console21;
+import '../generated/admin_a23.dart' as console23;
+import '../generated/admin_a38.dart' as console38;
 export '../generated/job_card.g.dart';
 
 typedef Slots = Map<String,Widget>;
@@ -212,6 +226,30 @@ Widget settingsFrame(String kind,Widget content,VoidCallback back){
  'preferences'=>preferences.AlrabeeCandidateScreenC24(slots:cards),
  'sessions'=>sessions.AlrabeeSharedScreenS04(slots:cards),
  'report'=>report.AlrabeeCandidateScreenC25(slots:{'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,542])'24:$y':hidden,'0:766':bottom(back)}),
+ _=>throw ArgumentError.value(kind),
+ };
+}
+
+Widget consoleFrame(String kind,Widget content,VoidCallback back){
+ final Slots list={'24:192':slot(194,552,content),for(final x in [24,110,196,282])'$x:258':hidden,for(final y in [310,426,542,678])'24:$y':hidden,'0:766':bottom(back)};
+ final Slots details={'24:152':hidden,'24:194':slot(194,552,content),'140:194':hidden,'256:194':hidden,for(final y in [252,372,492,650])'24:$y':hidden,'0:766':bottom(back)};
+ final Slots form={'24:152':hidden,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,542])'24:$y':hidden,'0:766':bottom(back)};
+ final Slots stats={'24:212':slot(194,552,content),'201:212':hidden,'24:322':hidden,'201:322':hidden,'24:450':hidden,'24:688':hidden,'0:766':bottom(back)};
+ return switch(kind){
+ 'dashboard'=>console01.AlrabeeAdminScreenA01(slots:stats),
+ 'organizations'=>console05.AlrabeeAdminScreenA05(slots:list),
+ 'organizationDetail'=>console06.AlrabeeAdminScreenA06(slots:details),
+ 'verification'=>console07.AlrabeeAdminScreenA07(slots:list),
+ 'organizationDecision'=>console08.AlrabeeAdminScreenA08(slots:form),
+ 'reports'=>console12.AlrabeeAdminScreenA12(slots:list),
+ 'reportDetail'=>console13.AlrabeeAdminScreenA13(slots:details),
+ 'reportDecision'=>console14.AlrabeeAdminScreenA14(slots:form),
+ 'audit'=>console17.AlrabeeAdminScreenA17(slots:list),
+ 'auditDetail'=>console18.AlrabeeAdminScreenA18(slots:details),
+ 'statistics'=>console19.AlrabeeAdminScreenA19(slots:stats),
+ 'privacyQueue'=>console21.AlrabeeAdminScreenA21(slots:list),
+ 'operations'=>console23.AlrabeeAdminScreenA23(slots:stats),
+ 'cancellations'=>console38.AlrabeeAdminScreenA38(slots:{'24:194':slot(194,552,content),for(final y in [266,386,506,650])'24:$y':hidden,'0:766':bottom(back)}),
  _=>throw ArgumentError.value(kind),
  };
 }
