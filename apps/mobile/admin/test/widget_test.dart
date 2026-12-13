@@ -1,0 +1,19 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:alrabee_design/admin.dart';
+import 'package:alrabee_design/catalog.dart';
+
+void main() {
+  testWidgets('all admin design frames render', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    expect(adminScreens.length, 52);
+    for (final screen in adminScreens) {
+      await tester.pumpWidget(DesignCatalogApp(title: 'Test', screens: [screen], preview: screen));
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: screen.id);
+    }
+  });
+}
