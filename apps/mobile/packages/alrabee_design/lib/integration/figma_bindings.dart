@@ -30,6 +30,7 @@ import '../generated/shared_s01.dart' as confirmation;
 import '../generated/shared_s02.dart' as recovery;
 import '../generated/shared_s03.dart' as reset;
 import '../generated/employer_r10.dart' as employerRegistration;
+import '../generated/candidate_c18.dart' as cv;
 export '../generated/job_card.g.dart';
 
 typedef Slots = Map<String,Widget>;
@@ -143,3 +144,5 @@ Widget accountFrame(String kind,Widget form,VoidCallback back){
  default:throw ArgumentError.value(kind);
  }
 }
+
+Widget cvFrame(Widget content,VoidCallback back)=>cv.AlrabeeCandidateScreenC18(slots:{'24:192':slot(192,564,content),'24:258':hidden,'110:258':hidden,'196:258':hidden,'24:310':hidden,'24:426':hidden,'24:542':hidden,'24:678':hidden,'0:766':bottom(back)});
