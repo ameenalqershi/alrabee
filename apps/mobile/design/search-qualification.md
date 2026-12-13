@@ -1,0 +1,3 @@
+# MOB-02 — full public job filters
+Stacked on MOB-08 cac05bf. Both home and discovery retain generated Flutter frames and use a common filter dialog. Repeated city, category, employmentType and workMode values, explicit experienceYears (including zero), publishedSince and bounded query text follow OpenAPI. Applied filter snapshot and term remain immutable for keyset pagination; duplicate IDs across pages are removed. Cities/categories are user-entered text, not fabricated directory data. No backend/web edits.
+Evidence: 56/56 shared tests passed (4 new validation, immutable snapshot, HTTP serialization and widget pagination tests); targeted static analysis passed. Real backend/device/visual acceptance remains pending.
