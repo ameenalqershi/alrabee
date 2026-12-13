@@ -8,6 +8,7 @@ import 'display.dart';
 import 'workflow.dart';
 import 'account.dart';
 import 'cv.dart';
+import 'employer.dart';
 
 List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
 
@@ -62,9 +63,11 @@ class _RoleHomeState extends State<RoleHome>{
   if(api.signedIn&&api.role==AppRole.employer)...[
    nav('طلباتي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListEmployerStaffing',kind:'staffing')),
    nav('طلب احتياج جديد',Icons.add,StaffingForm(api:api)),
-   nav('جهات العمل',Icons.business,RecordsPage(api:api,title:'جهات العمل',operation:'ListEmployerOrganizations',kind:'organizations')),
+   nav('جهات العمل',Icons.business,OrganizationsPage(api:api)),
+   nav('الإشعارات',Icons.notifications,NotificationPage(api:api)),
   ],
   if(api.signedIn&&api.role==AppRole.admin)...[
+   if(api.hasPermission('ReviewStaffing'))nav('الرسائل الواردة',Icons.mail,StaffInboxPage(api:api)),
    nav('طلبات الاحتياج الوظيفي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListStaffStaffing',kind:'staffing')),
    nav('الإعلانات',Icons.work,RecordsPage(api:api,title:'الإعلانات',operation:'ListStaffJobs',kind:'staffjobs')),
   ],
