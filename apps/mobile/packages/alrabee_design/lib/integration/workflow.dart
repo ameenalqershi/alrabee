@@ -4,6 +4,8 @@ import 'display.dart';
 import 'figma_bindings.dart';
 import 'employer.dart';
 import 'recruitment.dart';
+import 'profile_sections.dart';
+import 'cv.dart';
 
 enum WorkflowKind { staffing, application, job }
 
@@ -202,11 +204,21 @@ class _ProfilePageState extends State<ProfilePage>{
  Json? data;String? error;bool busy=true;
  @override void initState(){super.initState();load();}
  @override void dispose(){for(final c in [name,headline,city,summary])c.dispose();super.dispose();}
- void accept(Json d){data=d;name.text=d['displayName'] as String? ?? '';headline.text=d['headline'] as String? ?? '';city.text=d['city'] as String? ?? '';summary.text=d['summary'] as String? ?? '';}
+ void accept(Json d){data=Map<String,dynamic>.of(d);name.text=d['displayName'] as String? ?? '';headline.text=d['headline'] as String? ?? '';city.text=d['city'] as String? ?? '';summary.text=d['summary'] as String? ?? '';}
  Future<void> load()async{
  setState((){busy=true;error=null;data=null;});
  try{final d=await widget.api.call('ReadCandidateProfile');if(mounted)setState(()=>accept(d as Json));}
  catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> editCollection(String kind)async{
+ if(busy||data==null)return;
+ final result=await Navigator.push<List<Json>>(context,MaterialPageRoute(builder:(_)=>ProfileEntriesPage(kind:kind,entries:records(data![kind]))));
+ if(mounted&&result!=null)setState(()=>data![kind]=result);
+ }
+ Future<void> editSkills()async{
+ if(busy||data==null)return;
+ final result=await Navigator.push<Json>(context,MaterialPageRoute(builder:(_)=>ProfileSkillsPage(skills:(data!['skills'] as List).cast<String>(),preferences:Map<String,dynamic>.of(data!['preferences'] as Json))));
+ if(mounted&&result!=null)setState((){data!['skills']=result['skills'];data!['preferences']=result['preferences'];});
  }
  Future<void> save()async{
  if(busy||data==null)return;
@@ -222,6 +234,10 @@ class _ProfilePageState extends State<ProfilePage>{
  if(data!=null)...[
  for(final e in [(name,'الاسم',160),(headline,'المسمى',160),(city,'المدينة',120),(summary,'نبذة',4000)])TextField(controller:e.$1,enabled:!busy,maxLength:e.$3,decoration:InputDecoration(labelText:e.$2)),
  action('حفظ التعديلات',busy?null:save),
+ TextButton(onPressed:busy?null:()=>editCollection('experience'),child:const Text('الخبرات المهنية')),
+ TextButton(onPressed:busy?null:()=>editCollection('education'),child:const Text('التعليم والشهادات')),
+ TextButton(onPressed:busy?null:editSkills,child:const Text('المهارات وتفضيلات العمل')),
+ TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CvPage(api:widget.api))),child:const Text('إدارة السيرة الذاتية')),
  ],
  if(error!=null)...[Text(error!),if(data==null)TextButton(onPressed:busy?null:load,child:const Text('إعادة التحميل'))],
  ]),()=>Navigator.pop(context))));
