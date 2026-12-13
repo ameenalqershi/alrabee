@@ -5,6 +5,7 @@ import 'figma_bindings.dart';
 import 'employer.dart' show organizationStatus;
 import 'settings.dart' show reportCategories, receiptStatus, validReceiptId;
 import 'workflow.dart';
+import 'account_review.dart';
 
 const dashboardPermissions=['ReviewStaffing','PublishJob','ManageApplications','CoordinateInterviews'];
 List<String> consolePermissions(String kind)=>switch(kind){
@@ -94,6 +95,7 @@ class _AdminConsolePageState extends State<AdminConsolePage>{
  Widget? page;
  if(['organizations','verification'].contains(kind))page=ConsoleDetail(api:widget.api,kind:'organizationDetail',row:row);
  if(kind=='reports')page=ConsoleDetail(api:widget.api,kind:'reportDetail',row:row);
+ if(kind=='privacyQueue')page=PrivacyReviewPage(api:widget.api,row:row);
  if(kind=='audit')page=ConsoleDetail(api:widget.api,kind:'auditDetail',row:row);
  if(kind=='cancellations')page=WorkflowDetail(api:widget.api,id:row['id'],kind:WorkflowKind.staffing);
  if(page!=null){await Navigator.push(context,MaterialPageRoute(builder:(_)=>page!));if(mounted&&kind!='audit')await load();}
@@ -133,8 +135,8 @@ class _AdminConsolePageState extends State<AdminConsolePage>{
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  if(summary!=null)metrics(summary!),
  if(!stats&&permitted&&!busy&&rows.isEmpty&&error==null)Text(next==null?'لا توجد نتائج':'لا توجد نتائج مطابقة في الصفحات المحملة'),
- for(final r in rows)Card(child:ListTile(title:Text(title(r)),subtitle:Text(subtitle(r)),onTap:kind=='privacyQueue'?null:()=>open(r))),
- if(kind=='privacyQueue'&&permitted)const Text('تعرض هذه القائمة طلبات المحو المعلقة فقط. إجراء القرار يخضع لمراجعة مستقلة.'),
+ for(final r in rows)Card(child:ListTile(title:Text(title(r)),subtitle:Text(subtitle(r)),onTap:()=>open(r))),
+ if(kind=='privacyQueue'&&permitted)const Text('تعرض هذه القائمة طلبات المحو المعلقة فقط. افتح الطلب لمراجعة القرار وتأكيده.'),
  if(next!=null)TextButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
  TextButton(onPressed:busy||!permitted?null:()=>load(),child:const Text('تحديث')),
  ]),()=>Navigator.pop(context))));
