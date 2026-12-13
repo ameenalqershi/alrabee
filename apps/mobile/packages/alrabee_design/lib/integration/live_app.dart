@@ -38,49 +38,86 @@ class RoleHome extends StatefulWidget{
  final MobileApi api; const RoleHome({super.key,required this.api});
  @override State<RoleHome> createState()=>_RoleHomeState();
 }
+enum MobileSection { browse, applications, saved, staffing, administration, account }
+List<MobileSection> roleSections(MobileApi api){
+ if(!api.signedIn)return api.role==AppRole.candidate?[MobileSection.browse,MobileSection.account]:[MobileSection.account];
+ return switch(api.role){
+ AppRole.candidate=>[MobileSection.browse,MobileSection.applications,MobileSection.saved,MobileSection.account],
+ AppRole.employer=>[MobileSection.staffing,MobileSection.account],
+ AppRole.admin=>[MobileSection.administration,MobileSection.account],
+ };
+}
 class _RoleHomeState extends State<RoleHome>{
  MobileApi get api=>widget.api;
+ MobileSection? selected;
  bool busy=false;
- Future<void> login()async{await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>LoginPage(api:api)));if(mounted)setState((){});}
- Future<void> logout()async{setState(()=>busy=true);try{await api.logout();}catch(_){}finally{if(mounted)setState(()=>busy=false);}}
+ Future<void> login()async{await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>LoginPage(api:api)));if(mounted)setState(()=>selected=null);}
+ Future<void> logout()async{
+ setState(()=>busy=true);
+ try{await api.logout();}
+ catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تأكيد إنهاء الجلسة على الخادم.')));}
+ finally{if(mounted)setState((){busy=false;selected=null;});}
+ }
  Future<void> open(Widget page)async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>page));if(mounted)setState((){});}
- Widget nav(String title,IconData icon,Widget page)=>Card(child:ListTile(leading:Icon(icon),title:Text(title),trailing:const Icon(Icons.chevron_left),onTap:()=>open(page)));
- @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[
-  if(!api.signedIn)FilledButton(onPressed:login,child:const Text('تسجيل الدخول'))else OutlinedButton(onPressed:busy?null:logout,child:const Text('تسجيل الخروج')),
-  if(!api.signedIn&&api.role!=AppRole.admin)...[
-   nav('إنشاء حساب',Icons.person_add,AccountPage(api:api,mode:AccountMode.register)),
-   nav('تأكيد الحساب',Icons.mark_email_read,AccountPage(api:api,mode:AccountMode.confirm)),
-   nav('استعادة كلمة المرور',Icons.lock_reset,AccountPage(api:api,mode:AccountMode.recover)),
-  ],
-  if(api.signedIn)...[
-   nav('الأمان والجلسات',Icons.security,SessionsPage(api:api)),
-   if(api.role!=AppRole.admin)...[nav('الخصوصية وبياناتي',Icons.privacy_tip,PrivacyPage(api:api)),nav('تفضيلات الإشعارات',Icons.notifications_active,NotificationPreferencesPage(api:api))],
-  ],
-  if(api.role==AppRole.candidate)...[
-   nav('الرئيسية',Icons.home,JobsPage(api:api,isHome:true)),
-   nav('استكشاف الوظائف',Icons.search,JobsPage(api:api)),
-   if(api.signedIn)...[
-    nav('المحفوظة',Icons.bookmark,RecordsPage(api:api,title:'المحفوظة',operation:'ListSavedJobs',kind:'saved')),
-    nav('طلباتي',Icons.assignment,RecordsPage(api:api,title:'طلباتي',operation:'ListCandidateApplications',kind:'applications')),
-    nav('الملف الشخصي',Icons.person,ProfilePage(api:api)),
-    nav('الإشعارات',Icons.notifications,NotificationPage(api:api)),
-    nav('السير الذاتية',Icons.description,CvPage(api:api)),
-   ],
-  ],
-  if(api.signedIn&&api.role==AppRole.employer)...[
-   nav('طلباتي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListEmployerStaffing',kind:'staffing')),
-   nav('طلب احتياج جديد',Icons.add,StaffingForm(api:api)),
-   nav('جهات العمل',Icons.business,OrganizationsPage(api:api)),
-   nav('الإشعارات',Icons.notifications,NotificationPage(api:api)),
-  ],
-  if(api.signedIn&&api.role==AppRole.admin)...[
-   for(final item in [('dashboard','لوحة الإدارة',Icons.dashboard),('organizations','إدارة جهات العمل',Icons.business),('verification','طابور التحقق',Icons.verified),('reports','البلاغات',Icons.flag),('audit','سجل التدقيق',Icons.history),('statistics','الإحصاءات',Icons.bar_chart),('operations','مؤشرات التشغيل',Icons.monitor_heart),('privacyQueue','طلبات الخصوصية',Icons.privacy_tip),('cancellations','طلبات إلغاء الاحتياج',Icons.cancel)])
-    if(consoleAllowed(api,item.$1))nav(item.$2,item.$3,AdminConsolePage(api:api,kind:item.$1)),
-   if(api.hasPermission('ReviewStaffing'))nav('الرسائل الواردة',Icons.mail,StaffInboxPage(api:api)),
-   if(api.hasPermission('ReviewStaffing'))nav('طلبات الاحتياج الوظيفي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListStaffStaffing',kind:'staffing')),
-   if(['PrepareJob','PublishJob','EditJob','CloseJob'].any(api.hasPermission))nav('الإعلانات',Icons.work,RecordsPage(api:api,title:'الإعلانات',operation:'ListStaffJobs',kind:'staffjobs')),
-  ],
+ Widget nav(String title,IconData icon,Widget page)=>Card(child:ListTile(leading:Icon(icon),title:Text(title),trailing:const Icon(Icons.chevron_left),onTap:busy?null:()=>open(page)));
+ (String,IconData) destination(MobileSection section)=>switch(section){
+ MobileSection.browse=>('الوظائف',Icons.search),
+ MobileSection.applications=>('الطلبات',Icons.assignment),
+ MobileSection.saved=>('المحفوظة',Icons.bookmark),
+ MobileSection.staffing=>('الاحتياجات',Icons.assignment),
+ MobileSection.administration=>('الإدارة',Icons.dashboard),
+ MobileSection.account=>('حسابي',Icons.person),
+ };
+ @override Widget build(BuildContext context){
+ final sections=roleSections(api),active=sections.contains(selected)?selected!:sections.first;
+ return Column(children:[
+ Expanded(child:ListView(key:ValueKey(active),padding:const EdgeInsets.all(16),children:[
+ if(active==MobileSection.account)...[
+ if(!api.signedIn)FilledButton(onPressed:busy?null:login,child:const Text('تسجيل الدخول'))else OutlinedButton(onPressed:busy?null:logout,child:const Text('تسجيل الخروج')),
+ if(!api.signedIn&&api.role!=AppRole.admin)...[
+ nav('إنشاء حساب',Icons.person_add,AccountPage(api:api,mode:AccountMode.register)),
+ nav('تأكيد الحساب',Icons.mark_email_read,AccountPage(api:api,mode:AccountMode.confirm)),
+ nav('استعادة كلمة المرور',Icons.lock_reset,AccountPage(api:api,mode:AccountMode.recover)),
+ ],
+ if(api.signedIn)...[
+ nav('الأمان والجلسات',Icons.security,SessionsPage(api:api)),
+ if(api.role!=AppRole.admin)...[
+ nav('الخصوصية وبياناتي',Icons.privacy_tip,PrivacyPage(api:api)),
+ nav('تفضيلات الإشعارات',Icons.notifications_active,NotificationPreferencesPage(api:api)),
+ nav('الإشعارات',Icons.notifications,NotificationPage(api:api)),
+ ],
+ if(api.role==AppRole.candidate)...[
+ nav('الملف الشخصي',Icons.person,ProfilePage(api:api)),
+ nav('السير الذاتية',Icons.description,CvPage(api:api)),
+ ],
+ ],
+ ],
+ if(active==MobileSection.browse)...[
+ nav('الرئيسية',Icons.home,JobsPage(api:api,isHome:true)),
+ nav('استكشاف الوظائف',Icons.search,JobsPage(api:api)),
+ ],
+ if(active==MobileSection.applications&&api.signedIn)
+ nav('طلباتي',Icons.assignment,RecordsPage(api:api,title:'طلباتي',operation:'ListCandidateApplications',kind:'applications')),
+ if(active==MobileSection.saved&&api.signedIn)
+ nav('الوظائف المحفوظة',Icons.bookmark,RecordsPage(api:api,title:'المحفوظة',operation:'ListSavedJobs',kind:'saved')),
+ if(active==MobileSection.staffing&&api.signedIn)...[
+ nav('طلباتي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListEmployerStaffing',kind:'staffing')),
+ nav('طلب احتياج جديد',Icons.add,StaffingForm(api:api)),
+ nav('جهات العمل',Icons.business,OrganizationsPage(api:api)),
+ ],
+ if(active==MobileSection.administration&&api.signedIn)...[
+ for(final item in [('dashboard','لوحة الإدارة',Icons.dashboard),('organizations','إدارة جهات العمل',Icons.business),('verification','طابور التحقق',Icons.verified),('reports','البلاغات',Icons.flag),('audit','سجل التدقيق',Icons.history),('statistics','الإحصاءات',Icons.bar_chart),('operations','مؤشرات التشغيل',Icons.monitor_heart),('privacyQueue','طلبات الخصوصية',Icons.privacy_tip),('cancellations','طلبات إلغاء الاحتياج',Icons.cancel)])
+ if(consoleAllowed(api,item.$1))nav(item.$2,item.$3,AdminConsolePage(api:api,kind:item.$1)),
+ if(api.hasPermission('ReviewStaffing'))...[
+ nav('الرسائل الواردة',Icons.mail,StaffInboxPage(api:api)),
+ nav('طلبات الاحتياج الوظيفي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListStaffStaffing',kind:'staffing')),
+ ],
+ if(['PrepareJob','PublishJob','EditJob','CloseJob'].any(api.hasPermission))nav('الإعلانات',Icons.work,RecordsPage(api:api,title:'الإعلانات',operation:'ListStaffJobs',kind:'staffjobs')),
+ ],
+ ])),
+ if(sections.length>1)NavigationBar(selectedIndex:sections.indexOf(active),onDestinationSelected:busy?null:(i)=>setState(()=>selected=sections[i]),destinations:[for(final section in sections)NavigationDestination(icon:Icon(destination(section).$2),label:destination(section).$1)]),
  ]);
+ }
 }
 class LoginPage extends StatefulWidget{
  final MobileApi api;const LoginPage({super.key,required this.api});
