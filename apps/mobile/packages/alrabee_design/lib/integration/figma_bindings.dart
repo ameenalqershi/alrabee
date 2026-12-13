@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+import '../generated/candidate_01.dart' as home;
+import '../generated/candidate_02.dart' as jobs;
+import '../generated/candidate_03.dart' as detail;
+import '../generated/candidate_04.dart' as apply;
+import '../generated/candidate_05.dart' as receipt;
+import '../generated/candidate_06.dart' as applications;
+import '../generated/candidate_07.dart' as saved;
+import '../generated/candidate_09.dart' as login;
+import '../generated/admin_a24.dart' as staff;
+import '../generated/employer_r01.dart' as employer;
+import '../generated/admin_a26.dart' as admin;
+import '../generated/candidate_08.dart' as profile;
+import '../generated/candidate_c16.dart' as applicationDetail;
+import '../generated/candidate_c26.dart' as withdraw;
+import '../generated/candidate_c22.dart' as notification;
+import '../generated/employer_r02.dart' as staffingFormDesign;
+import '../generated/employer_r03.dart' as employerDetail;
+import '../generated/employer_r04.dart' as clarify;
+import '../generated/employer_r05.dart' as staffingReceipt;
+import '../generated/employer_r06.dart' as cancelRequest;
+import '../generated/admin_a27.dart' as staffDetail;
+import '../generated/admin_a28.dart' as staffDecision;
+import '../generated/admin_a29.dart' as jobCreate;
+import '../generated/admin_a30.dart' as jobPublish;
+import '../generated/admin_a31.dart' as jobEdit;
+import '../generated/admin_a32.dart' as jobClose;
+export '../generated/job_card.g.dart';
+
+typedef Slots = Map<String,Widget>;
+const ink=Color(0xff202124), orange=Color(0xffea580c);
+const confidential='جهة العمل سرية';
+const hidden= SizedBox.shrink();
+Widget slot(double y,double height,Widget child,{double x=24,double width=342})=>Positioned(left:x,top:y,width:width,height:height,child:Material(type:MaterialType.transparency,child:child));
+Widget input(TextEditingController controller,String hint,{Key? key,bool secret=false,bool enabled=true,TextInputType? keyboard,ValueChanged<String>? onSubmit})=>TextField(key:key,controller:controller,enabled:enabled,obscureText:secret,keyboardType:keyboard,onSubmitted:onSubmit,decoration:InputDecoration(hintText:hint,filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(12))));
+Widget action(String title,VoidCallback? tap,{bool secondary=false})=>secondary?OutlinedButton(onPressed:tap,child:Text(title)):FilledButton(style:FilledButton.styleFrom(backgroundColor:ink,foregroundColor:Colors.white,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),onPressed:tap,child:Text(title));
+Widget line(String value,{double size=16,bool bold=false})=>Align(alignment:Alignment.centerRight,child:Text(value,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:size,fontWeight:bold?FontWeight.w700:FontWeight.w400,color:ink)));
+Widget bottom(VoidCallback back)=>slot(766,78,Material(color:Colors.white,child:Center(child:TextButton.icon(onPressed:back,icon:const Icon(Icons.arrow_back),label:const Text('عودة للقائمة')))),x:0,width:390);
+
+/// The original generated 390x844 frame remains the source of chrome and geometry.
+/// Scroll the outer viewport for keyboard / compact screens; live lists scroll within slots.
+class FigmaViewport extends StatelessWidget{
+ final Widget child;
+ const FigmaViewport({super.key,required this.child});
+ @override Widget build(BuildContext context)=>SafeArea(child:LayoutBuilder(builder:(context,c){
+  final scale=(c.maxWidth/390).clamp(0.5,1.5).toDouble();
+  return SingleChildScrollView(child:Center(child:SizedBox(width:390*scale,height:844*scale,child:FittedBox(fit:BoxFit.fill,child:SizedBox(width:390,height:844,child:child)))));
+ }));
+}
+Widget jobsFrame({required bool isHome,required Widget search,required Widget filters,required Widget results,required VoidCallback back}){
+ final Slots slots={
+  if(isHome)...{'24:194':slot(194,116,search),'24:328':slot(328,44,filters),'140:328':hidden,'256:328':hidden,'24:430':slot(430,328,results),'24:590':hidden}
+  else ...{'24:170':slot(170,54,search),'24:240':slot(240,44,filters),'140:240':hidden,'256:240':hidden,'24:326':slot(326,430,results),'24:486':hidden},
+  '0:766':bottom(back),
+ };
+ return isHome?home.AlrabeeCandidateScreen01(slots:slots):jobs.AlrabeeCandidateScreen02(slots:slots);
+}
+Widget loginFrame({required bool isStaff,required Widget email,required Widget password,required Widget code,required Widget submit,required Widget error,required VoidCallback back}){
+ return isStaff?staff.AlrabeeAdminScreenA24(slots:{
+ '24:218':slot(218,54,email),'24:298':slot(298,54,password),
+ '24:440':slot(365,220,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[code,const SizedBox(height:16),submit,error,TextButton(onPressed:back,child:const Text('عودة'))])),
+ }):login.AlrabeeCandidateScreen09(slots:{
+ '24:207':slot(207,54,email),'24:277':slot(277,54,password),'24:365':slot(365,180,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[submit,error])),
+ '0:766':bottom(back),
+ });
+}
+Widget detailFrame({required String title,required String subtitle,required String type,required Widget description,required Widget applyButton,required Widget saveButton,required VoidCallback back})=>detail.AlrabeeCandidateScreen03(slots:{
+ '24:118':slot(118,35,line(title,size:23,bold:true)),'24:160':slot(160,28,line(subtitle,size:14)),
+ '242:200':slot(200,36,line(type),x:24,width:342),'24:254':slot(254,300,description),
+ '24:580':slot(580,48,applyButton),'24:640':slot(640,48,saveButton),'0:766':bottom(back),
+});
+Widget recordsFrame(String kind,Widget content,VoidCallback back,{VoidCallback? create}){
+ switch(kind){
+ case 'saved':return saved.AlrabeeCandidateScreen07(slots:{'24:208':slot(208,548,content),'24:368':hidden,'24:528':hidden,'0:766':bottom(back)});
+ case 'applications':return applications.AlrabeeCandidateScreen06(slots:{'24:210':slot(210,546,content),'24:336':hidden,'24:462':hidden,'0:766':bottom(back)});
+ case 'employer':return employer.AlrabeeEmployerScreenR01(slots:{'24:194':hidden,'24:266':slot(194,440,content),'24:386':hidden,'24:506':hidden,'24:650':slot(650,48,action('طلب احتياج جديد',create)),'0:766':bottom(back)});
+ default:return admin.AlrabeeAdminScreenA26(slots:{'24:194':hidden,'24:266':slot(194,560,content),'24:386':hidden,'24:506':hidden,'24:650':hidden,'0:766':bottom(back)});
+ }
+}
+Widget applicationFrame({required Widget form,required VoidCallback back})=>apply.AlrabeeCandidateScreen04(slots:{
+ '24:160':slot(160,25,line(confidential)),'24:207':slot(207,540,form),'24:277':hidden,'24:347':hidden,'24:417':hidden,'24:487':hidden,'24:575':hidden,'0:766':bottom(back),
+});
+Widget receiptFrame(String id,VoidCallback back)=>receipt.AlrabeeCandidateScreen05(slots:{
+ '24:386':slot(386,60,line('رقم الطلب: $id',size:12)),'24:460':slot(460,48,action('عودة',back)),'24:520':hidden,'0:766':bottom(back),
+});
+
+/// Replace all content-bearing slots below the original heading; leave branded
+/// header and navigation geometry from the source frame intact.
+Widget operationFrame(String kind,Widget content,VoidCallback back,{String? subtitle}){
+ final Slots s={'0:766':bottom(back),'24:152':subtitle==null?hidden:slot(152,38,line(subtitle,size:14))};
+ switch(kind){
+ case 'profile':
+  return profile.AlrabeeCandidateScreen08(slots:{'24:160':slot(160,28,line('بيانات حسابك',size:14)),'24:207':slot(207,540,content),'24:277':hidden,'24:347':hidden,'24:417':hidden,'24:487':hidden,'24:575':hidden,'0:766':bottom(back)});
+ case 'staffingForm':
+  return staffingFormDesign.AlrabeeEmployerScreenR02(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,518,538,622])'24:$y':hidden});
+ case 'staffingReceipt':
+  return staffingReceipt.AlrabeeEmployerScreenR05(slots:{...s,'24:550':slot(550,48,action('عودة إلى الطلبات',back))});
+ case 'employerDetail':
+  return employerDetail.AlrabeeEmployerScreenR03(slots:{...s,'24:214':slot(194,552,content),'24:334':hidden,'24:454':hidden,'24:620':hidden});
+ case 'staffDetail':
+  return staffDetail.AlrabeeAdminScreenA27(slots:{...s,'24:214':slot(194,552,content),'24:334':hidden,'24:454':hidden,'24:620':hidden});
+ case 'clarify':
+  return clarify.AlrabeeEmployerScreenR04(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,462])'24:$y':hidden});
+ case 'cancelRequest':
+  return cancelRequest.AlrabeeEmployerScreenR06(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,450])'24:$y':hidden});
+ case 'staffDecision':
+  return staffDecision.AlrabeeAdminScreenA28(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,462])'24:$y':hidden});
+ case 'applicationDetail':
+  return applicationDetail.AlrabeeCandidateScreenC16(slots:{...s,'24:194':hidden,'140:194':hidden,'256:194':hidden,'24:252':slot(194,552,content),'24:372':hidden,'24:492':hidden,'24:650':hidden});
+ case 'withdraw':
+  return withdraw.AlrabeeCandidateScreenC26(slots:{...s,'24:560':slot(520,142,content),'24:620':hidden});
+ case 'notifications':
+  return notification.AlrabeeCandidateScreenC22(slots:{...s,'24:192':slot(194,552,content),for(final y in [258,310,426,542,678])'24:$y':hidden,'110:258':hidden,'196:258':hidden});
+ case 'jobCreate':
+  return jobCreate.AlrabeeAdminScreenA29(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,518,538,622])'24:$y':hidden});
+ case 'jobPublish':
+  return jobPublish.AlrabeeAdminScreenA30(slots:{...s,'24:214':slot(194,552,content),'24:334':hidden,'24:454':hidden,'24:620':hidden});
+ case 'jobEdit':
+  return jobEdit.AlrabeeAdminScreenA31(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,518,538,622])'24:$y':hidden});
+ case 'jobClose':
+  return jobClose.AlrabeeAdminScreenA32(slots:{...s,'24:550':slot(490,210,content)});
+ default:throw ArgumentError.value(kind);
+ }
+}

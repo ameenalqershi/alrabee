@@ -1,0 +1,10 @@
+/design/decoded.json
+/tools/FigmaToCode
+/tools/exporter/node_modules/
+/tools/exporter/export.bundle.mjs
+**/.dart_tool/
+**/build/
+**/.idea/
+**/*.iml
+
+/tools/exporter/node_modules

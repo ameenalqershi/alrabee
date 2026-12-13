@@ -1,0 +1,773 @@
+{
+  "screens": 85,
+  "generated": 85,
+  "errors": [],
+  "warnings": [],
+  "manifest": [
+    {
+      "role": "candidate",
+      "number": "01",
+      "title": "الرئيسية",
+      "id": "1:457",
+      "file": "candidate_01.dart",
+      "cls": "AlrabeeCandidateScreen01",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "02",
+      "title": "استكشاف الوظائف",
+      "id": "1:496",
+      "file": "candidate_02.dart",
+      "cls": "AlrabeeCandidateScreen02",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "03",
+      "title": "تفاصيل الوظيفة",
+      "id": "1:532",
+      "file": "candidate_03.dart",
+      "cls": "AlrabeeCandidateScreen03",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "04",
+      "title": "التقديم على وظيفة",
+      "id": "1:563",
+      "file": "candidate_04.dart",
+      "cls": "AlrabeeCandidateScreen04",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "05",
+      "title": "تأكيد التقديم",
+      "id": "1:593",
+      "file": "candidate_05.dart",
+      "cls": "AlrabeeCandidateScreen05",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "06",
+      "title": "طلباتي",
+      "id": "1:617",
+      "file": "candidate_06.dart",
+      "cls": "AlrabeeCandidateScreen06",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "07",
+      "title": "المحفوظة",
+      "id": "1:647",
+      "file": "candidate_07.dart",
+      "cls": "AlrabeeCandidateScreen07",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "08",
+      "title": "الملف الشخصي",
+      "id": "1:680",
+      "file": "candidate_08.dart",
+      "cls": "AlrabeeCandidateScreen08",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "09",
+      "title": "تسجيل الدخول",
+      "id": "1:710",
+      "file": "candidate_09.dart",
+      "cls": "AlrabeeCandidateScreen09",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "10",
+      "title": "إنشاء حساب",
+      "id": "1:734",
+      "file": "candidate_10.dart",
+      "cls": "AlrabeeCandidateScreen10",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C14",
+      "title": "دليل الشركات",
+      "id": "14:855",
+      "file": "candidate_c14.dart",
+      "cls": "AlrabeeCandidateScreenC14",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C15",
+      "title": "الملف العام للشركة",
+      "id": "14:895",
+      "file": "candidate_c15.dart",
+      "cls": "AlrabeeCandidateScreenC15",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C16",
+      "title": "تفاصيل طلب التوظيف",
+      "id": "14:933",
+      "file": "candidate_c16.dart",
+      "cls": "AlrabeeCandidateScreenC16",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C17",
+      "title": "دعوة المقابلة",
+      "id": "14:971",
+      "file": "candidate_c17.dart",
+      "cls": "AlrabeeCandidateScreenC17",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C18",
+      "title": "إدارة السيرة الذاتية",
+      "id": "14:1009",
+      "file": "candidate_c18.dart",
+      "cls": "AlrabeeCandidateScreenC18",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C19",
+      "title": "الخبرات المهنية",
+      "id": "14:1049",
+      "file": "candidate_c19.dart",
+      "cls": "AlrabeeCandidateScreenC19",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C20",
+      "title": "التعليم والشهادات",
+      "id": "14:1081",
+      "file": "candidate_c20.dart",
+      "cls": "AlrabeeCandidateScreenC20",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C21",
+      "title": "المهارات وتفضيلات العمل",
+      "id": "14:1113",
+      "file": "candidate_c21.dart",
+      "cls": "AlrabeeCandidateScreenC21",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C22",
+      "title": "الإشعارات",
+      "id": "14:1145",
+      "file": "candidate_c22.dart",
+      "cls": "AlrabeeCandidateScreenC22",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C23",
+      "title": "الخصوصية وبياناتي",
+      "id": "14:1185",
+      "file": "candidate_c23.dart",
+      "cls": "AlrabeeCandidateScreenC23",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C24",
+      "title": "تفضيلات الإشعارات",
+      "id": "14:1223",
+      "file": "candidate_c24.dart",
+      "cls": "AlrabeeCandidateScreenC24",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C25",
+      "title": "الإبلاغ عن وظيفة",
+      "id": "14:1261",
+      "file": "candidate_c25.dart",
+      "cls": "AlrabeeCandidateScreenC25",
+      "warnings": []
+    },
+    {
+      "role": "candidate",
+      "number": "C26",
+      "title": "سحب طلب التوظيف",
+      "id": "14:1293",
+      "file": "candidate_c26.dart",
+      "cls": "AlrabeeCandidateScreenC26",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A01",
+      "title": "لوحة الإدارة الرئيسية",
+      "id": "14:4062",
+      "file": "admin_a01.dart",
+      "cls": "AlrabeeAdminScreenA01",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A02",
+      "title": "إدارة المستخدمين",
+      "id": "14:4105",
+      "file": "admin_a02.dart",
+      "cls": "AlrabeeAdminScreenA02",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A03",
+      "title": "تفاصيل المستخدم",
+      "id": "14:4147",
+      "file": "admin_a03.dart",
+      "cls": "AlrabeeAdminScreenA03",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A04",
+      "title": "تعليق أو استعادة حساب",
+      "id": "14:4185",
+      "file": "admin_a04.dart",
+      "cls": "AlrabeeAdminScreenA04",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A05",
+      "title": "إدارة الشركات",
+      "id": "14:4214",
+      "file": "admin_a05.dart",
+      "cls": "AlrabeeAdminScreenA05",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A06",
+      "title": "تفاصيل الشركة",
+      "id": "14:4256",
+      "file": "admin_a06.dart",
+      "cls": "AlrabeeAdminScreenA06",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A07",
+      "title": "طابور التحقق من الشركات",
+      "id": "14:4294",
+      "file": "admin_a07.dart",
+      "cls": "AlrabeeAdminScreenA07",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A08",
+      "title": "قرار التحقق من شركة",
+      "id": "14:4334",
+      "file": "admin_a08.dart",
+      "cls": "AlrabeeAdminScreenA08",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A09",
+      "title": "إدارة الوظائف",
+      "id": "14:4366",
+      "file": "admin_a09.dart",
+      "cls": "AlrabeeAdminScreenA09",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A10",
+      "title": "مراجعة إعلان وظيفة",
+      "id": "14:4408",
+      "file": "admin_a10.dart",
+      "cls": "AlrabeeAdminScreenA10",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A11",
+      "title": "قرار مراجعة إعلان",
+      "id": "14:4446",
+      "file": "admin_a11.dart",
+      "cls": "AlrabeeAdminScreenA11",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A12",
+      "title": "البلاغات والمخالفات",
+      "id": "14:4475",
+      "file": "admin_a12.dart",
+      "cls": "AlrabeeAdminScreenA12",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A13",
+      "title": "تفاصيل البلاغ",
+      "id": "14:4517",
+      "file": "admin_a13.dart",
+      "cls": "AlrabeeAdminScreenA13",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A14",
+      "title": "معالجة البلاغ",
+      "id": "14:4555",
+      "file": "admin_a14.dart",
+      "cls": "AlrabeeAdminScreenA14",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A15",
+      "title": "الأدوار والصلاحيات",
+      "id": "14:4587",
+      "file": "admin_a15.dart",
+      "cls": "AlrabeeAdminScreenA15",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A16",
+      "title": "دعوة مشرف وتعديل صلاحياته",
+      "id": "14:4625",
+      "file": "admin_a16.dart",
+      "cls": "AlrabeeAdminScreenA16",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A17",
+      "title": "سجل التدقيق",
+      "id": "14:4657",
+      "file": "admin_a17.dart",
+      "cls": "AlrabeeAdminScreenA17",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A18",
+      "title": "تفاصيل حدث التدقيق",
+      "id": "14:4699",
+      "file": "admin_a18.dart",
+      "cls": "AlrabeeAdminScreenA18",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A19",
+      "title": "إحصاءات المنصة",
+      "id": "14:4737",
+      "file": "admin_a19.dart",
+      "cls": "AlrabeeAdminScreenA19",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A20",
+      "title": "إعدادات المنصة",
+      "id": "14:4780",
+      "file": "admin_a20.dart",
+      "cls": "AlrabeeAdminScreenA20",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A21",
+      "title": "طلبات تصدير وحذف البيانات",
+      "id": "14:4818",
+      "file": "admin_a21.dart",
+      "cls": "AlrabeeAdminScreenA21",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A22",
+      "title": "مراجعة طلب خصوصية",
+      "id": "14:4860",
+      "file": "admin_a22.dart",
+      "cls": "AlrabeeAdminScreenA22",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A23",
+      "title": "صحة النظام",
+      "id": "14:4889",
+      "file": "admin_a23.dart",
+      "cls": "AlrabeeAdminScreenA23",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A24",
+      "title": "تسجيل دخول الإدارة",
+      "id": "14:4932",
+      "file": "admin_a24.dart",
+      "cls": "AlrabeeAdminScreenA24",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A25",
+      "title": "التحقق الثنائي للإدارة",
+      "id": "14:4958",
+      "file": "admin_a25.dart",
+      "cls": "AlrabeeAdminScreenA25",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S01",
+      "title": "تأكيد الحساب",
+      "id": "14:5440",
+      "file": "shared_s01.dart",
+      "cls": "AlrabeeSharedScreenS01",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S02",
+      "title": "نسيت كلمة المرور",
+      "id": "14:5463",
+      "file": "shared_s02.dart",
+      "cls": "AlrabeeSharedScreenS02",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S03",
+      "title": "إعادة تعيين كلمة المرور",
+      "id": "14:5486",
+      "file": "shared_s03.dart",
+      "cls": "AlrabeeSharedScreenS03",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S04",
+      "title": "الأمان والجلسات",
+      "id": "14:5512",
+      "file": "shared_s04.dart",
+      "cls": "AlrabeeSharedScreenS04",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S05",
+      "title": "الشروط وسياسة الخصوصية",
+      "id": "14:5550",
+      "file": "shared_s05.dart",
+      "cls": "AlrabeeSharedScreenS05",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S06",
+      "title": "مركز المساعدة",
+      "id": "14:5588",
+      "file": "shared_s06.dart",
+      "cls": "AlrabeeSharedScreenS06",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S07",
+      "title": "نتائج فارغة",
+      "id": "14:5628",
+      "file": "shared_s07.dart",
+      "cls": "AlrabeeSharedScreenS07",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S08",
+      "title": "انقطاع الاتصال",
+      "id": "14:5652",
+      "file": "shared_s08.dart",
+      "cls": "AlrabeeSharedScreenS08",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S09",
+      "title": "حدث خطأ غير متوقع",
+      "id": "14:5676",
+      "file": "shared_s09.dart",
+      "cls": "AlrabeeSharedScreenS09",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S10",
+      "title": "لا تملك صلاحية الوصول",
+      "id": "14:5700",
+      "file": "shared_s10.dart",
+      "cls": "AlrabeeSharedScreenS10",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S11",
+      "title": "حالة التحميل",
+      "id": "14:5724",
+      "file": "shared_s11.dart",
+      "cls": "AlrabeeSharedScreenS11",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S12",
+      "title": "تأكيد الإجراء",
+      "id": "14:5758",
+      "file": "shared_s12.dart",
+      "cls": "AlrabeeSharedScreenS12",
+      "warnings": []
+    },
+    {
+      "role": "shared",
+      "number": "S13",
+      "title": "انتهت الجلسة",
+      "id": "14:5782",
+      "file": "shared_s13.dart",
+      "cls": "AlrabeeSharedScreenS13",
+      "warnings": []
+    },
+    {
+      "role": "employer",
+      "number": "R01",
+      "title": "طلباتي",
+      "id": "21:1270",
+      "file": "employer_r01.dart",
+      "cls": "AlrabeeEmployerScreenR01",
+      "warnings": []
+    },
+    {
+      "role": "employer",
+      "number": "R02",
+      "title": "طلب احتياج وظيفي جديد",
+      "id": "21:1303",
+      "file": "employer_r02.dart",
+      "cls": "AlrabeeEmployerScreenR02",
+      "warnings": []
+    },
+    {
+      "role": "employer",
+      "number": "R03",
+      "title": "تفاصيل الاحتياج",
+      "id": "21:1337",
+      "file": "employer_r03.dart",
+      "cls": "AlrabeeEmployerScreenR03",
+      "warnings": []
+    },
+    {
+      "role": "employer",
+      "number": "R04",
+      "title": "استكمال طلب الاحتياج",
+      "id": "21:1368",
+      "file": "employer_r04.dart",
+      "cls": "AlrabeeEmployerScreenR04",
+      "warnings": []
+    },
+    {
+      "role": "employer",
+      "number": "R05",
+      "title": "تم استلام طلب الاحتياج",
+      "id": "21:1396",
+      "file": "employer_r05.dart",
+      "cls": "AlrabeeEmployerScreenR05",
+      "warnings": []
+    },
+    {
+      "role": "employer",
+      "number": "R06",
+      "title": "طلب إلغاء الاحتياج",
+      "id": "21:1419",
+      "file": "employer_r06.dart",
+      "cls": "AlrabeeEmployerScreenR06",
+      "warnings": []
+    },
+    {
+      "role": "employer",
+      "number": "R07",
+      "title": "التواصل مع إدارة الربيع",
+      "id": "21:1444",
+      "file": "employer_r07.dart",
+      "cls": "AlrabeeEmployerScreenR07",
+      "warnings": []
+    },
+    {
+      "role": "employer",
+      "number": "R08",
+      "title": "بيانات جهة العمل",
+      "id": "21:1475",
+      "file": "employer_r08.dart",
+      "cls": "AlrabeeEmployerScreenR08",
+      "warnings": []
+    },
+    {
+      "role": "employer",
+      "number": "R09",
+      "title": "إشعارات طلباتي",
+      "id": "21:1509",
+      "file": "employer_r09.dart",
+      "cls": "AlrabeeEmployerScreenR09",
+      "warnings": []
+    },
+    {
+      "role": "employer",
+      "number": "R10",
+      "title": "تسجيل جهة عمل",
+      "id": "21:1542",
+      "file": "employer_r10.dart",
+      "cls": "AlrabeeEmployerScreenR10",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A26",
+      "title": "طلبات الاحتياج الوظيفي",
+      "id": "21:2358",
+      "file": "admin_a26.dart",
+      "cls": "AlrabeeAdminScreenA26",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A27",
+      "title": "تفاصيل طلب الاحتياج",
+      "id": "21:2391",
+      "file": "admin_a27.dart",
+      "cls": "AlrabeeAdminScreenA27",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A28",
+      "title": "قرار مراجعة الاحتياج",
+      "id": "21:2422",
+      "file": "admin_a28.dart",
+      "cls": "AlrabeeAdminScreenA28",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A29",
+      "title": "إعداد إعلان وظيفة",
+      "id": "21:2450",
+      "file": "admin_a29.dart",
+      "cls": "AlrabeeAdminScreenA29",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A30",
+      "title": "معاينة ونشر الإعلان",
+      "id": "21:2484",
+      "file": "admin_a30.dart",
+      "cls": "AlrabeeAdminScreenA30",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A31",
+      "title": "تعديل إعلان منشور",
+      "id": "21:2515",
+      "file": "admin_a31.dart",
+      "cls": "AlrabeeAdminScreenA31",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A32",
+      "title": "إغلاق إعلان منشور",
+      "id": "21:2549",
+      "file": "admin_a32.dart",
+      "cls": "AlrabeeAdminScreenA32",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A33",
+      "title": "إدارة طلبات التوظيف",
+      "id": "21:2572",
+      "file": "admin_a33.dart",
+      "cls": "AlrabeeAdminScreenA33",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A34",
+      "title": "تفاصيل المرشح والطلب",
+      "id": "21:2605",
+      "file": "admin_a34.dart",
+      "cls": "AlrabeeAdminScreenA34",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A35",
+      "title": "فرز وتحديث حالة الطلب",
+      "id": "21:2636",
+      "file": "admin_a35.dart",
+      "cls": "AlrabeeAdminScreenA35",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A36",
+      "title": "تنسيق مقابلة مع المرشح",
+      "id": "21:2667",
+      "file": "admin_a36.dart",
+      "cls": "AlrabeeAdminScreenA36",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A37",
+      "title": "التواصل مع جهة العمل",
+      "id": "21:2701",
+      "file": "admin_a37.dart",
+      "cls": "AlrabeeAdminScreenA37",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A38",
+      "title": "طلبات إلغاء الاحتياج",
+      "id": "21:2732",
+      "file": "admin_a38.dart",
+      "cls": "AlrabeeAdminScreenA38",
+      "warnings": []
+    },
+    {
+      "role": "admin",
+      "number": "A39",
+      "title": "قرار إلغاء الاحتياج",
+      "id": "21:2765",
+      "file": "admin_a39.dart",
+      "cls": "AlrabeeAdminScreenA39",
+      "warnings": []
+    }
+  ]
+}

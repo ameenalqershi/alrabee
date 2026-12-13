@@ -1,0 +1,16 @@
+name: alrabee_candidate
+description: AlRabee candidate Flutter design preview.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.12.0
+dependencies:
+  flutter:
+    sdk: flutter
+  alrabee_design:
+    path: ../packages/alrabee_design
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
