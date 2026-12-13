@@ -2,6 +2,9 @@
 import 'package:flutter/material.dart';
 
 class AlrabeeSharedScreenS01 extends StatelessWidget {
+  final Map<String, Widget> slots;
+  const AlrabeeSharedScreenS01({super.key, this.slots = const {}});
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -20,6 +23,7 @@ class AlrabeeSharedScreenS01 extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              if (slots.containsKey('0:0')) slots['0:0']! else
               Positioned(
                 left: 0,
                 top: 0,
@@ -212,6 +216,7 @@ class AlrabeeSharedScreenS01 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:112')) slots['24:112']! else
               Positioned(
                 left: 24,
                 top: 112,
@@ -233,6 +238,7 @@ class AlrabeeSharedScreenS01 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:152')) slots['24:152']! else
               Positioned(
                 left: 24,
                 top: 152,
@@ -254,6 +260,7 @@ class AlrabeeSharedScreenS01 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:198')) slots['24:198']! else
               Positioned(
                 left: 24,
                 top: 198,
@@ -275,6 +282,7 @@ class AlrabeeSharedScreenS01 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:218')) slots['24:218']! else
               Positioned(
                 left: 24,
                 top: 218,
@@ -317,6 +325,7 @@ class AlrabeeSharedScreenS01 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:440')) slots['24:440']! else
               Positioned(
                 left: 24,
                 top: 440,

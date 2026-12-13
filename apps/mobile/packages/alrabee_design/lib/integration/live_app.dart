@@ -6,6 +6,7 @@ import 'api.dart';
 import 'figma_bindings.dart';
 import 'display.dart';
 import 'workflow.dart';
+import 'account.dart';
 
 List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
 
@@ -41,6 +42,11 @@ class _RoleHomeState extends State<RoleHome>{
  Widget nav(String title,IconData icon,Widget page)=>Card(child:ListTile(leading:Icon(icon),title:Text(title),trailing:const Icon(Icons.chevron_left),onTap:()=>open(page)));
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[
   if(!api.signedIn)FilledButton(onPressed:login,child:const Text('تسجيل الدخول'))else OutlinedButton(onPressed:busy?null:logout,child:const Text('تسجيل الخروج')),
+  if(!api.signedIn&&api.role!=AppRole.admin)...[
+   nav('إنشاء حساب',Icons.person_add,AccountPage(api:api,mode:AccountMode.register)),
+   nav('تأكيد الحساب',Icons.mark_email_read,AccountPage(api:api,mode:AccountMode.confirm)),
+   nav('استعادة كلمة المرور',Icons.lock_reset,AccountPage(api:api,mode:AccountMode.recover)),
+  ],
   if(api.role==AppRole.candidate)...[
    nav('الرئيسية',Icons.home,JobsPage(api:api,isHome:true)),
    nav('استكشاف الوظائف',Icons.search,JobsPage(api:api)),
