@@ -69,7 +69,7 @@ class _WorkflowDetailState extends State<WorkflowDetail>{
  WorkflowKind.staffing=>api.role==AppRole.admin?'ReadStaffStaffing':'ReadEmployerStaffing',
  };
  String get frame=>switch(widget.kind){
- WorkflowKind.application=>'applicationDetail',WorkflowKind.job=>'jobPublish',
+ WorkflowKind.application=>'applicationDetail',WorkflowKind.job=>'jobReview',
  WorkflowKind.staffing=>api.role==AppRole.admin?'staffDetail':'employerDetail',
  };
  @override void initState(){super.initState();load();}
@@ -141,7 +141,7 @@ class _TransitionPageState extends State<TransitionPage>{
  }catch(e){if(mounted)setState((){error=msg(e);stale=e is ApiFailure&&e.status==409;});}
  finally{if(mounted)setState(()=>busy=false);}
  }
- String get frame=>widget.kind==WorkflowKind.application?'withdraw':widget.kind==WorkflowKind.job?(widget.command=='Close'?'jobClose':'jobPublish'):widget.api.role==AppRole.admin?'staffDecision':clarify?'clarify':'cancelRequest';
+ String get frame=>widget.kind==WorkflowKind.application?'withdraw':widget.kind==WorkflowKind.job?(widget.command=='Close'?'jobClose':widget.command=='SubmitForPublication'?'jobPublish':'jobReviewDecision'):widget.api.role==AppRole.admin?(widget.snapshot['status']=='CancellationRequested'?'cancelDecision':'staffDecision'):clarify?'clarify':'cancelRequest';
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:operationFrame(frame,ListView(padding:EdgeInsets.zero,children:[
  Text(commandLabel(widget.command),style:Theme.of(context).textTheme.titleLarge),
  if(clarify)...[

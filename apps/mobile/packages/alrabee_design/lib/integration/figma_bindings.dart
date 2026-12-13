@@ -61,6 +61,17 @@ import '../generated/admin_a19.dart' as console19;
 import '../generated/admin_a21.dart' as console21;
 import '../generated/admin_a23.dart' as console23;
 import '../generated/admin_a38.dart' as console38;
+import '../generated/admin_a09.dart' as review09;
+import '../generated/admin_a10.dart' as review10;
+import '../generated/admin_a11.dart' as review11;
+import '../generated/admin_a39.dart' as review39;
+import '../generated/shared_s07.dart' as state07;
+import '../generated/shared_s08.dart' as state08;
+import '../generated/shared_s09.dart' as state09;
+import '../generated/shared_s10.dart' as state10;
+import '../generated/shared_s11.dart' as state11;
+import '../generated/shared_s12.dart' as state12;
+import '../generated/shared_s13.dart' as state13;
 export '../generated/job_card.g.dart';
 
 typedef Slots = Map<String,Widget>;
@@ -107,6 +118,7 @@ Widget detailFrame({required String title,required String subtitle,required Stri
 });
 Widget recordsFrame(String kind,Widget content,VoidCallback back,{VoidCallback? create}){
  switch(kind){
+ case 'staffjobs':return review09.AlrabeeAdminScreenA09(slots:{'24:192':slot(194,552,content),for(final x in [24,110,196,282])'$x:258':hidden,for(final y in [310,426,542,678])'24:$y':hidden,'0:766':bottom(back)});
  case 'saved':return saved.AlrabeeCandidateScreen07(slots:{'24:208':slot(208,548,content),'24:368':hidden,'24:528':hidden,'0:766':bottom(back)});
  case 'applications':return applications.AlrabeeCandidateScreen06(slots:{'24:210':slot(210,546,content),'24:336':hidden,'24:462':hidden,'0:766':bottom(back)});
  case 'employer':return employer.AlrabeeEmployerScreenR01(slots:{'24:194':hidden,'24:266':slot(194,440,content),'24:386':hidden,'24:506':hidden,'24:650':slot(650,48,action('طلب احتياج جديد',create)),'0:766':bottom(back)});
@@ -149,6 +161,9 @@ Widget operationFrame(String kind,Widget content,VoidCallback back,{String? subt
   return notification.AlrabeeCandidateScreenC22(slots:{...s,'24:192':slot(194,552,content),for(final y in [258,310,426,542,678])'24:$y':hidden,'110:258':hidden,'196:258':hidden});
  case 'jobCreate':
   return jobCreate.AlrabeeAdminScreenA29(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,518,538,622])'24:$y':hidden});
+ case 'jobReview':return review10.AlrabeeAdminScreenA10(slots:{...s,'24:194':slot(194,552,content),'140:194':hidden,'256:194':hidden,for(final y in [252,372,492,650])'24:$y':hidden});
+ case 'jobReviewDecision':return review11.AlrabeeAdminScreenA11(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,462])'24:$y':hidden});
+ case 'cancelDecision':return review39.AlrabeeAdminScreenA39(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,542])'24:$y':hidden});
  case 'jobPublish':
   return jobPublish.AlrabeeAdminScreenA30(slots:{...s,'24:214':slot(194,552,content),'24:334':hidden,'24:454':hidden,'24:620':hidden});
  case 'jobEdit':
@@ -251,5 +266,24 @@ Widget consoleFrame(String kind,Widget content,VoidCallback back){
  'operations'=>console23.AlrabeeAdminScreenA23(slots:stats),
  'cancellations'=>console38.AlrabeeAdminScreenA38(slots:{'24:194':slot(194,552,content),for(final y in [266,386,506,650])'24:$y':hidden,'0:766':bottom(back)}),
  _=>throw ArgumentError.value(kind),
+ };
+}
+
+
+enum SystemState { empty, offline, failed, forbidden, loading, success, expired }
+Widget systemFrame(SystemState state,VoidCallback back,{VoidCallback? proceed,String? detail}){
+ final slots=<String,Widget>{
+ '24:560':slot(560,48,action(switch(state){SystemState.empty=>'إعادة البحث',SystemState.offline||SystemState.failed=>'إعادة المحاولة',SystemState.expired=>'تسجيل الدخول',SystemState.forbidden=>'عودة',SystemState.success=>'متابعة',_=>'عودة'},proceed??back)),
+ '0:766':bottom(back),
+ if(detail!=null)'24:378':slot(378,100,line(detail,size:15)),
+ };
+ return switch(state){
+ SystemState.empty=>state07.AlrabeeSharedScreenS07(slots:slots),
+ SystemState.offline=>state08.AlrabeeSharedScreenS08(slots:slots),
+ SystemState.failed=>state09.AlrabeeSharedScreenS09(slots:slots),
+ SystemState.forbidden=>state10.AlrabeeSharedScreenS10(slots:slots),
+ SystemState.loading=>state11.AlrabeeSharedScreenS11(slots:{'24:202':slot(202,100,const Center(child:CircularProgressIndicator())),'24:328':hidden,'24:454':hidden,'24:580':hidden,'0:766':bottom(back)}),
+ SystemState.success=>state12.AlrabeeSharedScreenS12(slots:slots),
+ SystemState.expired=>state13.AlrabeeSharedScreenS13(slots:slots),
  };
 }
