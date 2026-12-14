@@ -14,6 +14,7 @@ import 'settings.dart';
 import 'admin_console.dart';
 import 'system_states.dart';
 import 'account_review.dart';
+import 'readiness.dart';
 
 List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
 
@@ -75,6 +76,8 @@ class _RoleHomeState extends State<RoleHome>{
  return Column(children:[
  Expanded(child:ListView(key:ValueKey(active),padding:const EdgeInsets.all(16),children:[
  if(active==MobileSection.account)...[
+ nav('مركز المساعدة',Icons.help_outline,ReadinessPage(api:api,kind:'help')),
+ nav('معلومات الخصوصية',Icons.info_outline,ReadinessPage(api:api,kind:'privacyInfo')),
  if(!api.signedIn)FilledButton(onPressed:busy?null:login,child:const Text('تسجيل الدخول'))else OutlinedButton(onPressed:busy?null:logout,child:const Text('تسجيل الخروج')),
  if(!api.signedIn&&api.role!=AppRole.admin)...[
  nav('إنشاء حساب',Icons.person_add,AccountPage(api:api,mode:AccountMode.register)),
@@ -108,6 +111,8 @@ class _RoleHomeState extends State<RoleHome>{
  nav('جهات العمل',Icons.business,OrganizationsPage(api:api)),
  ],
  if(active==MobileSection.administration&&api.signedIn)...[
+ nav('صلاحيات جلستي',Icons.security,ReadinessPage(api:api,kind:'permissions')),
+ nav('معلومات الخدمة',Icons.info_outline,ReadinessPage(api:api,kind:'platform')),
  if(api.hasPermission('ManageUsers'))nav('إدارة المستخدمين',Icons.manage_accounts,AccountLookupPage(api:api)),
  for(final item in [('dashboard','لوحة الإدارة',Icons.dashboard),('organizations','إدارة جهات العمل',Icons.business),('verification','طابور التحقق',Icons.verified),('reports','البلاغات',Icons.flag),('audit','سجل التدقيق',Icons.history),('statistics','الإحصاءات',Icons.bar_chart),('operations','مؤشرات التشغيل',Icons.monitor_heart),('privacyQueue','طلبات الخصوصية',Icons.privacy_tip),('cancellations','طلبات إلغاء الاحتياج',Icons.cancel)])
  if(consoleAllowed(api,item.$1))nav(item.$2,item.$3,AdminConsolePage(api:api,kind:item.$1)),
