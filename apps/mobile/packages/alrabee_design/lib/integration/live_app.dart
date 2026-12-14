@@ -15,6 +15,7 @@ import 'admin_console.dart';
 import 'system_states.dart';
 import 'account_review.dart';
 import 'readiness.dart';
+import 'interview_queue.dart';
 
 List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
 
@@ -111,6 +112,7 @@ class _RoleHomeState extends State<RoleHome>{
  nav('جهات العمل',Icons.business,OrganizationsPage(api:api)),
  ],
  if(active==MobileSection.administration&&api.signedIn)...[
+ if(canReadQueue(api))nav('طابور المقابلات',Icons.event,InterviewQueuePage(api:api)),
  nav('صلاحيات جلستي',Icons.security,ReadinessPage(api:api,kind:'permissions')),
  nav('معلومات الخدمة',Icons.info_outline,ReadinessPage(api:api,kind:'platform')),
  if(api.hasPermission('ManageUsers'))nav('إدارة المستخدمين',Icons.manage_accounts,AccountLookupPage(api:api)),
