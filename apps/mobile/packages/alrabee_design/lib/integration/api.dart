@@ -76,9 +76,24 @@ class MobileApi {
     _closed=true;clearSession();_client.close();unawaited(_sessionChanges.close());
   }
   Future<void> logout() async {
-    final epoch=_epoch;
-    try {if(signedIn) await call(role==AppRole.admin?'LogoutStaff':'LogoutPublicSession');}
-    finally {if(epoch==_epoch)clearSession();}
+    final token=_access;
+    // Invalidate local credentials and pending protected reads before network I/O.
+    // The revocation request must never refresh or use a later account's token.
+    clearSession();
+    if(token==null||_closed)return;
+    final op=operations[role==AppRole.admin?'LogoutStaff':'LogoutPublicSession']!;
+    final request=http.Request(op.method,base.resolve(op.path))
+      ..followRedirects=false
+      ..headers.addAll({'Accept':'application/json','Authorization':'Bearer $token'});
+    try {
+      final response=await _client.send(request).timeout(const Duration(seconds:20));
+      await response.stream.drain<void>().timeout(const Duration(seconds:20));
+      if(!op.success.contains(response.statusCode))throw ApiFailure(response.statusCode);
+    } on TimeoutException {
+      throw const ApiFailure(0);
+    } on http.ClientException {
+      throw const ApiFailure(0);
+    }
   }
   Future<void> _renew() async {
     final existing=_refreshing;

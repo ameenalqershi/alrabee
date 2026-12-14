@@ -74,9 +74,12 @@ class _RoleHomeState extends State<RoleHome>{
  bool busy=false;
  Future<void> login()async{await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>LoginPage(api:api)));if(mounted)setState(()=>selected=null);}
  Future<void> logout()async{
+ final messenger=ScaffoldMessenger.of(context);
+ final client=api;
  setState(()=>busy=true);
- try{await api.logout();}
- catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تأكيد إنهاء الجلسة على الخادم.')));}
+ try{await client.logout();}
+ // The private home is disposed immediately, but its root messenger survives.
+ catch(_){if(messenger.mounted&&!client.signedIn)messenger.showSnackBar(const SnackBar(content:Text('تم تسجيل الخروج من الجهاز، وتعذر تأكيد إنهاء الجلسة على الخادم.')));}
  finally{if(mounted)setState((){busy=false;selected=null;});}
  }
  Future<void> open(Widget page)async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>page));if(mounted)setState((){});}
