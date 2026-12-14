@@ -6,6 +6,7 @@ import 'employer.dart';
 import 'recruitment.dart';
 import 'profile_sections.dart';
 import 'cv.dart';
+import 'workflow_history.dart';
 
 enum WorkflowKind { staffing, application, job }
 
@@ -99,6 +100,8 @@ class _WorkflowDetailState extends State<WorkflowDetail>{
  if(widget.kind==WorkflowKind.staffing&&(api.role==AppRole.employer||api.hasPermission('ReviewStaffing')))action('المراسلات',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffingMessagesPage(api:api,requestId:widget.id,readOnly:const ['Rejected','Cancelled'].contains(d['status']))))),
  if(widget.kind==WorkflowKind.staffing&&d['status']=='Approved'&&api.hasPermission('PrepareJob'))action('إعداد إعلان وظيفة',()=>edit(true)),
  if(widget.kind==WorkflowKind.job&&api.hasPermission('ManageApplications'))action('المرشحون',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffCandidatesPage(api:api,jobId:widget.id)))),
+ for(final h in HistoryKind.values)
+ if(((h==HistoryKind.candidateApplication&&widget.kind==WorkflowKind.application)||(h==HistoryKind.staffing&&widget.kind==WorkflowKind.staffing)||(h==HistoryKind.job&&widget.kind==WorkflowKind.job))&&historyAllowed(api,h))action('سجل تغييرات الحالة',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>WorkflowHistoryPage(api:api,id:widget.id,kind:h)))),
  if(widget.kind==WorkflowKind.application&&api.role==AppRole.candidate)action('المقابلات',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InterviewPage(api:api,applicationId:widget.id,applicationStatus:textValue(d['status']))))),
  if(widget.kind==WorkflowKind.job&&const ['Draft','Pending','Published'].contains(d['status'])&&api.hasPermission('EditJob'))action('تعديل الإعلان',()=>edit(false)),
  ],
