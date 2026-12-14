@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'display.dart';
+import 'documents.dart';
 import 'figma_bindings.dart';
 
 const maxPdfBytes=5*1024*1024;
@@ -74,6 +75,7 @@ class _CvPageState extends State<CvPage>{
  for(final r in items)Card(child:Padding(padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
  Text(textValue(r['name'])),Text(cvStatus(r['status'])),
  Wrap(children:[
+ if(r['status']=='Clean'&&documentNativeAvailable)TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CvDocumentPage(api:widget.api,ownId:r['id']))),child:const Text('معاينة وتنزيل')),
  if(r['status']=='Quarantined')TextButton(onPressed:busy?null:()=>mutate(r,'RescanCandidateCv'),child:const Text('إعادة الفحص')),
  TextButton(onPressed:busy?null:()=>upload(replaceId:r['id']),child:const Text('استبدال')),
  TextButton(onPressed:busy?null:()=>mutate(r,'DeleteCandidateCv'),child:const Text('حذف')),

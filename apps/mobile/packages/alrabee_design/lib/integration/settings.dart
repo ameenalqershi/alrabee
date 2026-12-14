@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'documents.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'display.dart';
@@ -100,7 +102,7 @@ class _PrivacyPageState extends State<PrivacyPage>{
  }
  Future<void> export()async{
  if(busy)return;setState((){busy=true;error=null;});
- try{final r=await widget.api.call('ExportPersonalData');if(r is! Json)throw const FormatException('Export');if(mounted)await Navigator.push(context,MaterialPageRoute(builder:(_)=>_ExportPreview(data:r)));}
+ try{final r=await widget.api.call('ExportPersonalData');if(r is! Json)throw const FormatException('Export');if(mounted)await Navigator.push(context,MaterialPageRoute(builder:(_)=>_ExportPreview(data:r,api:widget.api)));}
  catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
  }
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:settingsFrame('privacy',ListView(padding:EdgeInsets.zero,children:[
@@ -114,11 +116,26 @@ class _PrivacyPageState extends State<PrivacyPage>{
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  ]),()=>Navigator.pop(context))));
 }
-class _ExportPreview extends StatelessWidget{
- final Json data;const _ExportPreview({required this.data});
+class _ExportPreview extends StatefulWidget{
+ final Json data;final MobileApi api;
+ const _ExportPreview({required this.data,required this.api});
+ @override State<_ExportPreview> createState()=>_ExportPreviewState();
+}
+class _ExportPreviewState extends State<_ExportPreview>{
+ bool busy=false;String? notice;
+ Future<void> save()async{
+ if(busy||!widget.api.signedIn)return;
+ final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('حفظ بياناتك الشخصية؟'),content:const Text('قد يحتوي الملف على بيانات شخصية. اختر مكانًا آمنًا، فالنسخة الخارجية لا تخضع لحماية الوصول داخل التطبيق.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('اختيار مكان الحفظ'))]));
+ if(yes!=true||!mounted||!widget.api.signedIn)return;
+ setState((){busy=true;notice=null;});
+ try{final bytes=Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(widget.data)));try{if(await savePersonalFile(widget.api,bytes,pdf:false)&&mounted)setState(()=>notice='تم حفظ نسخة البيانات');}finally{bytes.fillRange(0,bytes.length,0);}}
+ catch(e){if(mounted)setState(()=>notice=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('نسخة البيانات الخاصة')),body:ListView(padding:const EdgeInsets.all(16),children:[
  const Text('هذه معاينة خاصة داخل التطبيق. لا تُحفظ نسخة على الجهاز تلقائيًا.'),
- const SizedBox(height:12),Text(const JsonEncoder.withIndent('  ').convert(data),textDirection:TextDirection.ltr),
+ if(documentNativeAvailable&&widget.api.signedIn)FilledButton(onPressed:busy?null:save,child:const Text('حفظ نسخة JSON')),
+ if(notice!=null)Text(notice!),
+ const SizedBox(height:12),if(widget.api.signedIn)Text(const JsonEncoder.withIndent('  ').convert(widget.data),textDirection:TextDirection.ltr),
  ]));
 }
 
