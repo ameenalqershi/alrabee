@@ -18,6 +18,16 @@ for name in names:
   return f"              if (slots.containsKey('{key}')) slots['{key}']! else\n"+m[0]
  s,n=re.subn(pattern,slot,s);assert n>0,name
  p.write_text(s)
+# Hide mock system-status text in live frames only, keeping the original
+# coordinates and the unmodified appearance of the design-only catalog.
+for name in names:
+ p=generated/(name+'.dart');s=p.read_text()
+ if "../integration/live_chrome.dart" not in s:
+  s=s.replace("import 'package:flutter/material.dart';","import 'package:flutter/material.dart';\nimport '../integration/live_chrome.dart';",1)
+  for value in ('9:41','100%'):
+   assert s.count('"'+value+'"')<=1, (name,value)
+   s=s.replace('"'+value+'"', 'FigmaLiveChrome.statusText(context, "'+value+'")')
+  p.write_text(s)
 # Extract the exact generated job-card container, then parameterize its text and widen
 # the original fixed text widths to accommodate live titles. Keep original card chrome.
 p=generated/'candidate_02.dart';s=p.read_text()

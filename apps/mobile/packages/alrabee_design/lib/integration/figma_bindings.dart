@@ -81,6 +81,7 @@ import '../generated/admin_a16.dart' as ready1;
 import '../generated/admin_a20.dart' as ready2;
 import '../generated/shared_s05.dart' as ready3;
 import '../generated/shared_s06.dart' as ready4;
+import 'live_chrome.dart';
 export '../generated/job_card.g.dart';
 
 typedef Slots = Map<String,Widget>;
@@ -100,7 +101,7 @@ class FigmaViewport extends StatelessWidget{
  const FigmaViewport({super.key,required this.child});
  @override Widget build(BuildContext context)=>SafeArea(child:LayoutBuilder(builder:(context,c){
   final scale=(c.maxWidth/390).clamp(0.5,1.5).toDouble();
-  return SingleChildScrollView(child:Center(child:SizedBox(width:390*scale,height:844*scale,child:FittedBox(fit:BoxFit.fill,child:SizedBox(width:390,height:844,child:child)))));
+  return SingleChildScrollView(child:Center(child:SizedBox(width:390*scale,height:844*scale,child:FittedBox(fit:BoxFit.fill,child:SizedBox(width:390,height:844,child:FigmaLiveChrome(child:child))))));
  }));
 }
 Widget jobsFrame({required bool isHome,required Widget search,required Widget filters,required Widget results,required VoidCallback back}){
@@ -114,9 +115,9 @@ Widget jobsFrame({required bool isHome,required Widget search,required Widget fi
 Widget loginFrame({required bool isStaff,required Widget email,required Widget password,required Widget code,required Widget submit,required Widget error,required VoidCallback back}){
  return isStaff?staff.AlrabeeAdminScreenA24(slots:{
  '24:218':slot(218,54,email),'24:298':slot(298,54,password),
- '24:440':slot(365,220,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[code,const SizedBox(height:16),submit,error,TextButton(onPressed:back,child:const Text('عودة'))])),
+ '24:440':slot(365,380,ListView(padding:EdgeInsets.zero,children:[code,const SizedBox(height:16),submit,error,TextButton(onPressed:back,child:const Text('عودة'))])),
  }):login.AlrabeeCandidateScreen09(slots:{
- '24:207':slot(207,54,email),'24:277':slot(277,54,password),'24:365':slot(365,180,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[submit,error])),
+ '24:207':slot(207,54,email),'24:277':slot(277,54,password),'24:365':slot(365,390,ListView(padding:EdgeInsets.zero,children:[submit,error])),
  '0:766':bottom(back),
  });
 }
@@ -202,7 +203,7 @@ Widget accountFrame(String kind,Widget form,VoidCallback back){
 Widget cvFrame(Widget content,VoidCallback back)=>cv.AlrabeeCandidateScreenC18(slots:{'24:192':slot(192,564,content),'24:258':hidden,'110:258':hidden,'196:258':hidden,'24:310':hidden,'24:426':hidden,'24:542':hidden,'24:678':hidden,'0:766':bottom(back)});
 
 Widget employerFrame(String kind,Widget content,VoidCallback back,{String? subtitle}){
- final Slots s={'0:766':bottom(back),if(subtitle!=null)'24:152':slot(152,40,line(subtitle,size:14))};
+ final Slots s={'0:766':bottom(back),'24:152':subtitle==null?hidden:slot(152,40,line(subtitle,size:14))};
  switch(kind){
  case 'organization':
  return organization.AlrabeeEmployerScreenR08(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,518,538,622])'24:$y':hidden});
@@ -217,7 +218,7 @@ Widget employerFrame(String kind,Widget content,VoidCallback back,{String? subti
 }
 
 Widget recruitmentFrame(String kind,Widget content,VoidCallback back,{String? subtitle}){
- final Slots s={'0:766':bottom(back),if(subtitle!=null)'24:152':slot(152,40,line(subtitle,size:14))};
+ final Slots s={'0:766':bottom(back),'24:152':subtitle==null?hidden:slot(152,40,line(subtitle,size:14))};
  switch(kind){
  case 'staffCandidates':
  return staffCandidates.AlrabeeAdminScreenA33(slots:{...s,'24:194':slot(194,552,content),for(final y in [266,386,506,650])'24:$y':hidden});
@@ -282,7 +283,7 @@ Widget consoleFrame(String kind,Widget content,VoidCallback back){
 enum SystemState { empty, offline, failed, forbidden, loading, success, expired }
 Widget systemFrame(SystemState state,VoidCallback back,{VoidCallback? proceed,String? detail}){
  final slots=<String,Widget>{
- '24:560':slot(560,48,action(switch(state){SystemState.empty=>'إعادة البحث',SystemState.offline||SystemState.failed=>'إعادة المحاولة',SystemState.expired=>'تسجيل الدخول',SystemState.forbidden=>'عودة',SystemState.success=>'متابعة',_=>'عودة'},proceed??back)),
+ '24:560':slot(560,48,action(proceed==null&&state!=SystemState.success?'عودة':switch(state){SystemState.empty=>'إعادة البحث',SystemState.offline||SystemState.failed=>'إعادة المحاولة',SystemState.expired=>'تسجيل الدخول',SystemState.forbidden=>'عودة',SystemState.success=>'متابعة',_=>'عودة'},proceed??back)),
  '0:766':bottom(back),
  if(detail!=null)'24:378':slot(378,100,line(detail,size:15)),
  };
