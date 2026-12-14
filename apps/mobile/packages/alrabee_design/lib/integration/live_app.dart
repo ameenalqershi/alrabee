@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../catalog.dart';
@@ -28,16 +29,30 @@ class LiveApp extends StatefulWidget {
 }
 class _LiveAppState extends State<LiveApp>{
  MobileApi? api;
+ GlobalKey<NavigatorState> navigatorKey=GlobalKey<NavigatorState>();
+ StreamSubscription<SessionChange>? sessionSubscription;
+ int sessionGeneration=0;
  @override void initState(){super.initState();api=widget.api;
   const origin=String.fromEnvironment('ALRABEE_API_ORIGIN');
   if(api==null&&!kIsWeb&&origin.isNotEmpty){try{api=MobileApi(Uri.parse(origin),widget.role);}catch(_){}}
+  sessionSubscription=api?.sessionChanges.listen(onSessionChange);
  }
- @override void dispose(){if(widget.api==null)api?.close();super.dispose();}
- @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,
+ void onSessionChange(SessionChange change){
+ if(!mounted)return;
+ if(change==SessionChange.signedOut){
+ // Discard the entire private route stack, not just the visible page.
+ setState((){
+ sessionGeneration++;
+ navigatorKey=GlobalKey<NavigatorState>();
+ });
+ }else{setState((){});}
+ }
+ @override void dispose(){unawaited(sessionSubscription?.cancel());if(widget.api==null)api?.close();super.dispose();}
+ @override Widget build(BuildContext context)=>MaterialApp(navigatorKey:navigatorKey,debugShowCheckedModeBanner:false,
  theme:ThemeData(fontFamily:'packages/alrabee_design/Tajawal',colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xffea580c)),scaffoldBackgroundColor:const Color(0xfffaf8f4),appBarTheme:const AppBarTheme(backgroundColor:Colors.white,foregroundColor:Color(0xff202124))),
  builder:(context,child)=>Directionality(textDirection:TextDirection.rtl,child:child!),
  home:Builder(builder:(context)=>Scaffold(appBar:AppBar(title:Text(widget.title),actions:[if(kDebugMode)IconButton(tooltip:'معاينة Figma',icon:const Icon(Icons.design_services),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Scaffold(appBar:AppBar(title:const Text('معاينة التصميم فقط')),body:ListView(children:[for(final d in visibleDesigns(widget.designs))ListTile(title:Text(d.title),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DesignPreview(screen:d))))])))))]),
- body:api==null?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('لم يُضبط عنوان HTTPS لخادم الاختبار. معاينات Figma متاحة من شريط العنوان.'))):RoleHome(api:api!))));
+ body:api==null?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('لم يُضبط عنوان HTTPS لخادم الاختبار. معاينات Figma متاحة من شريط العنوان.'))):RoleHome(key:ValueKey(sessionGeneration),api:api!))));
 }
 class RoleHome extends StatefulWidget{
  final MobileApi api; const RoleHome({super.key,required this.api});
@@ -140,20 +155,21 @@ class _LoginPageState extends State<LoginPage>{
  bool busy=false;String? error;
  @override void dispose(){email.dispose();password.dispose();code.dispose();super.dispose();}
  Future<void> submit()async{
+ if(busy)return;
  if(email.text.trim().isEmpty||password.text.isEmpty||widget.api.role==AppRole.admin&&!RegExp(r'^[0-9]{6}$').hasMatch(code.text)){setState(()=>error='تحقق من بيانات الدخول');return;}
  setState((){busy=true;error=null;});
  try{await widget.api.login(email.text.trim(),password.text,code:widget.api.role==AppRole.admin?code.text:null);if(mounted)Navigator.pop(context,true);}
  catch(e){if(mounted)setState(()=>error=msg(e));}
  finally{if(mounted){password.clear();code.clear();setState(()=>busy=false);}}
  }
- @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:loginFrame(
+ @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(body:FigmaViewport(child:loginFrame(
  isStaff:widget.api.role==AppRole.admin,
  email:input(email,widget.api.role==AppRole.admin?'البريد المهني':'البريد الإلكتروني',key:const Key('email'),enabled:!busy,keyboard:TextInputType.emailAddress),
  password:input(password,'كلمة المرور',key:const Key('password'),secret:true,enabled:!busy),
  code:input(code,'رمز التحقق من 6 أرقام',key:const Key('mfa'),secret:true,enabled:!busy,keyboard:TextInputType.number),
  submit:action(busy?'جارٍ التحقق':'تسجيل الدخول',busy?null:submit),
- error:error==null?const SizedBox.shrink():Text(error!,style:const TextStyle(color:Colors.red)),back:()=>Navigator.pop(context),
- )));
+ error:error==null?const SizedBox.shrink():Text(error!,style:const TextStyle(color:Colors.red)),back:(){if(!busy)Navigator.pop(context);},
+ ))));
 }
 class JobsPage extends StatefulWidget{
  final MobileApi api;final bool isHome;const JobsPage({super.key,required this.api,this.isHome=false});
