@@ -6,8 +6,12 @@ import 'package:http/testing.dart';
 import 'package:alrabee_design/integration/api.dart';
 
 http.Response session(AppRole role, String token) => http.Response(
-  jsonEncode({'accessToken': token, 'refreshToken': 'synthetic-refresh-$token',
-    'session': {'accountKind': role == AppRole.candidate ? 'Candidate' : 'Employer',
+  jsonEncode({'accessToken': token, 'refreshToken': 'synthetic-refresh-$token', 'tokenType': 'Bearer',
+    'session': {'sessionId': '00000000-0000-4000-8000-000000000001',
+      'userId': '00000000-0000-4000-8000-000000000002',
+      'expiresAt': DateTime.now().toUtc().add(const Duration(days:1)).toIso8601String(),
+      'accessExpiresAt': DateTime.now().toUtc().add(const Duration(minutes:10)).toIso8601String(),
+      'accountKind': role == AppRole.candidate ? 'Candidate' : 'Employer',
       'permissions': ['ReadAudit']}}), 200,
   headers: {'content-type': 'application/json'},
 );

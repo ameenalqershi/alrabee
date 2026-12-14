@@ -29,6 +29,10 @@ class MobileApi {
   final Uri base;
   final AppRole role;
   final http.Client _client;
+  final DateTime Function() _clock;
+  Timer? _expiryTimer;
+  DateTime? _expiresAt;
+  String? _sessionId, _userId;
   final _sessionChanges=StreamController<SessionChange>.broadcast();
   Stream<SessionChange> get sessionChanges=>_sessionChanges.stream;
   bool _closed=false;
@@ -37,8 +41,11 @@ class MobileApi {
   int _epoch=0;
   Set<String> _permissions={};
   bool hasPermission(String permission)=>role==AppRole.admin&&signedIn&&_permissions.contains(permission);
-  bool get signedIn => _access != null;
-  MobileApi(this.base,this.role,{http.Client? client,bool allowLoopbackHttp=false}):_client=client??http.Client(){
+  bool get signedIn {checkSessionExpiry();return _access!=null;}
+  void checkSessionExpiry(){
+    if(_expiresAt!=null&&!_clock().isBefore(_expiresAt!))clearSession();
+  }
+  MobileApi(this.base,this.role,{http.Client? client,bool allowLoopbackHttp=false,DateTime Function()? clock}):_client=client??http.Client(),_clock=clock??DateTime.now{
     final local=base.host=='127.0.0.1'||base.host=='localhost'||base.host=='::1';
     if(base.userInfo.isNotEmpty||(base.path.isNotEmpty&&base.path!='/')||base.hasQuery||base.hasFragment||!base.hasAuthority||
       (base.scheme!='https'&&!(allowLoopbackHttp&&local&&base.scheme=='http'))){
@@ -61,13 +68,28 @@ class MobileApi {
       clearSession();throw const ApiFailure(403);
     }
     final access=data['accessToken'];
-    if(access is! String||access.isEmpty)throw const FormatException('Invalid session');
-    if(role!=AppRole.admin&&(data['refreshToken'] is! String||(data['refreshToken'] as String).isEmpty))throw const FormatException('Invalid session');
-    _permissions=role==AppRole.admin?(session['permissions'] as List? ?? const []).whereType<String>().toSet():{};
+    final expires=DateTime.tryParse(session['expiresAt'] is String?session['expiresAt'] as String:'');
+    final sessionId=session['sessionId'],userId=session['userId'];
+    final uuid=RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+    if(access is! String||access.isEmpty||expires==null||!expires.isUtc||!expires.isAfter(_clock())||
+      sessionId is! String||!uuid.hasMatch(sessionId)||userId is! String||!uuid.hasMatch(userId))throw const FormatException('Invalid session');
+    if(_sessionId!=null&&(_sessionId!=sessionId||_userId!=userId))throw const FormatException('Session identity changed');
+    if(role!=AppRole.admin){
+      final accessExpiry=DateTime.tryParse(session['accessExpiresAt'] is String?session['accessExpiresAt'] as String:'');
+      if(data['tokenType']!='Bearer'||data['refreshToken'] is! String||(data['refreshToken'] as String).isEmpty||
+        accessExpiry==null||!accessExpiry.isUtc||!accessExpiry.isAfter(_clock())||accessExpiry.isAfter(expires))throw const FormatException('Invalid session');
+    }else if(session['permissions'] is! List||(session['permissions'] as List).any((p)=>p is! String)){
+      throw const FormatException('Invalid permissions');
+    }
+    _permissions=role==AppRole.admin?(session['permissions'] as List).cast<String>().toSet():{};
     _access=access; _refresh=role==AppRole.admin?null:data['refreshToken'] as String?;
+    _sessionId=sessionId;_userId=userId;_expiresAt=expires;
+    _expiryTimer?.cancel();
+    _expiryTimer=Timer(expires.difference(_clock()),clearSession);
   }
   void clearSession(){
-    final wasSignedIn=signedIn;
+    final wasSignedIn=_access!=null;
+    _expiryTimer?.cancel();_expiryTimer=null;_expiresAt=null;_sessionId=null;_userId=null;
     _epoch++;_access=null;_refresh=null;_permissions={};_refreshing=null;
     if(wasSignedIn&&!_closed)_sessionChanges.add(SessionChange.signedOut);
   }
@@ -107,6 +129,7 @@ class MobileApi {
   }
   Future<dynamic> call(String id,{Map<String,String> path=const{},Map<String,dynamic> query=const{},Json? body,Map<String,String> headers=const{},List<int>? pdf,bool retryAuth=true}) async {
     if(_closed)throw const ApiFailure(401);
+    checkSessionExpiry();
     final op=operations[id];
     if(op==null)throw ArgumentError('Unknown contract operation');
     if(op.role!='any'&&op.role!=role.name || op.scope=='staff'&&role!=AppRole.admin || op.scope=='public'&&role==AppRole.admin || role==AppRole.admin&&['LoginPublicAccount','RegisterAccount','RefreshPublicSession','ConfirmEmail','ResendVerification','RequestPasswordRecovery','CompletePasswordRecovery'].contains(id) || role!=AppRole.admin&&id=='LoginStaff')throw const ApiFailure(403);

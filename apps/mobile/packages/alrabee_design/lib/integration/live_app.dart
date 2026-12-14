@@ -28,12 +28,12 @@ class LiveApp extends StatefulWidget {
  const LiveApp({super.key,required this.role,required this.title,required this.designs,this.api});
  @override State<LiveApp> createState()=>_LiveAppState();
 }
-class _LiveAppState extends State<LiveApp>{
+class _LiveAppState extends State<LiveApp> with WidgetsBindingObserver{
  MobileApi? api;
  GlobalKey<NavigatorState> navigatorKey=GlobalKey<NavigatorState>();
  StreamSubscription<SessionChange>? sessionSubscription;
  int sessionGeneration=0;
- @override void initState(){super.initState();api=widget.api;
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);api=widget.api;
   const origin=String.fromEnvironment('ALRABEE_API_ORIGIN');
   if(api==null&&!kIsWeb&&origin.isNotEmpty){try{api=MobileApi(Uri.parse(origin),widget.role);}catch(_){}}
   sessionSubscription=api?.sessionChanges.listen(onSessionChange);
@@ -48,7 +48,10 @@ class _LiveAppState extends State<LiveApp>{
  });
  }else{setState((){});}
  }
- @override void dispose(){unawaited(sessionSubscription?.cancel());if(widget.api==null)api?.close();super.dispose();}
+ @override void didChangeAppLifecycleState(AppLifecycleState state){
+  if(state==AppLifecycleState.resumed)api?.checkSessionExpiry();
+ }
+ @override void dispose(){WidgetsBinding.instance.removeObserver(this);unawaited(sessionSubscription?.cancel());if(widget.api==null)api?.close();super.dispose();}
  @override Widget build(BuildContext context)=>MaterialApp(navigatorKey:navigatorKey,debugShowCheckedModeBanner:false,
  theme:ThemeData(fontFamily:'packages/alrabee_design/Tajawal',colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xffea580c)),scaffoldBackgroundColor:const Color(0xfffaf8f4),appBarTheme:const AppBarTheme(backgroundColor:Colors.white,foregroundColor:Color(0xff202124))),
  builder:(context,child)=>Directionality(textDirection:TextDirection.rtl,child:child!),
