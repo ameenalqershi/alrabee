@@ -16,6 +16,7 @@ import 'system_states.dart';
 import 'account_review.dart';
 import 'readiness.dart';
 import 'interview_queue.dart';
+import 'workflow_history.dart';
 
 List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
 
@@ -107,6 +108,7 @@ class _RoleHomeState extends State<RoleHome>{
  if(active==MobileSection.saved&&api.signedIn)
  nav('الوظائف المحفوظة',Icons.bookmark,RecordsPage(api:api,title:'المحفوظة',operation:'ListSavedJobs',kind:'saved')),
  if(active==MobileSection.staffing&&api.signedIn)...[
+ nav('مؤشرات الاحتياجات',Icons.bar_chart,EmployerDashboardPage(api:api)),
  nav('طلباتي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListEmployerStaffing',kind:'staffing')),
  nav('طلب احتياج جديد',Icons.add,StaffingForm(api:api)),
  nav('جهات العمل',Icons.business,OrganizationsPage(api:api)),

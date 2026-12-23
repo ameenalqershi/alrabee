@@ -4,6 +4,7 @@ import 'display.dart';
 import 'figma_bindings.dart';
 import 'employer.dart';
 import 'interview_queue.dart';
+import 'documents.dart';
 
 const applicationStatuses=['Submitted','Review','Interview','Accepted','Rejected','Withdrawn'];
 List<String> staffApplicationCommands(String status)=>switch(status){
@@ -81,7 +82,7 @@ class _StaffCandidatePageState extends State<StaffCandidatePage>{
  if(c!=null&&d!=null)...[
  for(final f in [('الاسم',c['displayName']),('المدينة',c['city']),('المسمى',d['headline']),('الحالة',label(c['status'])),('رسالة التقديم',d['coverLetter'])])Card(child:ListTile(title:Text(f.$1),subtitle:Text(textValue(f.$2)))),
  Text(d['hasConsentedCv']==true?'يوجد مستند سيرة بموافقة المرشح':'لا توجد موافقة متاحة على السيرة'),
- if(d['hasConsentedCv']==true&&api.hasPermission('ReadCandidateDocuments'))const Text('معاينة المستند الآمنة قيد التأهيل.'),
+ if(d['hasConsentedCv']==true&&api.hasPermission('ReadCandidateDocuments')&&documentNativeAvailable)action('معاينة السيرة الداخلية',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CvDocumentPage(api:api,jobId:widget.jobId,applicationId:widget.applicationId,consent:true)))),
  if(api.hasPermission('ManageApplications'))action('التقييمات الداخلية',()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffEvaluationsPage(api:api,jobId:widget.jobId,applicationId:widget.applicationId,candidate:c)));if(mounted)await load();}),
  const Text('سجل القرارات الداخلي'),
  if(history.isEmpty)const Text('لا توجد قرارات مسجلة'),
