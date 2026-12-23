@@ -76,7 +76,7 @@ class _ReadinessPageState extends State<ReadinessPage>{
  ],
  if(widget.kind=='platform')...[
  const Text('معلومات الخدمة للقراءة فقط. لا يوفر العقد الحالي عملية لتعديل إعدادات المنصة.'),
- if(data!=null)for(final f in const {'name':'اسم الخدمة','version':'الإصدار','utcTime':'وقت الخادم UTC'}.entries)ListTile(title:Text(f.value),subtitle:Text(textValue(data![f.key]))),
+ if(data!=null)for(final f in const {'name':'اسم الخدمة','version':'الإصدار','utcTime':'وقت الخادم'}.entries)ListTile(title:Text(f.value),subtitle:Text(f.key=='utcTime'?dateText(data![f.key]):textValue(data![f.key]))),
  ],
  if(widget.kind=='privacyInfo')...[
  const Text('ملخص وظيفي مؤقت — ليس نص الشروط أو سياسة الخصوصية القانونية المعتمدة.',style:TextStyle(fontWeight:FontWeight.bold)),

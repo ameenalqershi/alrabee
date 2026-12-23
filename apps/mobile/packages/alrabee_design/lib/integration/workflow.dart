@@ -95,7 +95,7 @@ class _WorkflowDetailState extends State<WorkflowDetail>{
  if(busy)const Center(child:CircularProgressIndicator()),
  if(error!=null)...[Text(error!),TextButton(onPressed:load,child:const Text('إعادة التحميل'))],
  if(d!=null)...[
- for(final f in fields.entries)Card(child:ListTile(title:Text(f.value),subtitle:Text(label(d[f.key])))),
+ for(final f in fields.entries)Card(child:ListTile(title:Text(f.value),subtitle:Text(f.key.endsWith('At')?dateText(d[f.key]):label(d[f.key])))),
  for(final command in actions)Padding(padding:const EdgeInsets.only(bottom:8),child:action(commandLabel(command),()=>run(command))),
  if(widget.kind==WorkflowKind.staffing&&(api.role==AppRole.employer||api.hasPermission('ReviewStaffing')))action('المراسلات',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffingMessagesPage(api:api,requestId:widget.id,readOnly:const ['Rejected','Cancelled'].contains(d['status']))))),
  if(widget.kind==WorkflowKind.staffing&&d['status']=='Approved'&&api.hasPermission('PrepareJob'))action('إعداد إعلان وظيفة',()=>edit(true)),
@@ -105,7 +105,7 @@ class _WorkflowDetailState extends State<WorkflowDetail>{
  if(widget.kind==WorkflowKind.application&&api.role==AppRole.candidate)action('المقابلات',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InterviewPage(api:api,applicationId:widget.id,applicationStatus:textValue(d['status']))))),
  if(widget.kind==WorkflowKind.job&&const ['Draft','Pending','Published'].contains(d['status'])&&api.hasPermission('EditJob'))action('تعديل الإعلان',()=>edit(false)),
  ],
- ]),()=>Navigator.pop(context),subtitle:d==null?null:textValue(d['title']??d['id']))));
+ ]),()=>Navigator.pop(context),subtitle:d==null?null:textValue(d['title']??d['jobTitle']??(d['job'] is Map?(d['job'] as Map)['title']:null)??'رقم الطلب: ${d['id']}'))));
  }
 }
 class TransitionPage extends StatefulWidget{
@@ -268,7 +268,7 @@ class _NotificationPageState extends State<NotificationPage>{
  @override Widget build(BuildContext context){final content=ListView(padding:EdgeInsets.zero,children:[
  SwitchListTile(title:Text('غير المقروء فقط (${unreadCount??0})'),value:unreadOnly,onChanged:busy?null:(v){setState(()=>unreadOnly=v);load();}),
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),if(!busy&&items.isEmpty&&error==null)const Text('لا توجد إشعارات'),
- for(final n in items)Card(child:ListTile(title:Text(textValue(n['body'])),subtitle:Text(textValue(n['createdAt'])),trailing:n['readAt']==null?TextButton(onPressed:busy?null:()=>mark(n),child:const Text('كمقروء')):const Icon(Icons.done))),
+ for(final n in items)Card(child:ListTile(title:Text(textValue(n['body'])),subtitle:Text(dateText(n['createdAt'])),trailing:n['readAt']==null?TextButton(onPressed:busy?null:()=>mark(n),child:const Text('تعليم كمقروء')):const Icon(Icons.done))),
  if(cursor!=null)TextButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
  TextButton(onPressed:busy?null:()=>load(),child:const Text('تحديث')),
  ]);final back=()=>Navigator.pop(context);return Scaffold(body:FigmaViewport(child:widget.api.role==AppRole.employer?employerFrame('employerNotifications',content,back):operationFrame('notifications',content,back)));}
