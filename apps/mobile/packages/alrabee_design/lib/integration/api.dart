@@ -109,8 +109,8 @@ class MobileApi {
     if((res.headers['content-type']??'').contains('application/pdf'))return res.bodyBytes;
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
-  Future<Json> jobs({String? term,List<String> modes=const[],Json? cursor}) async => (await call('SearchPublicJobs',query:{
-    if(term!=null&&term.trim().isNotEmpty)'q':term.trim(),if(modes.isNotEmpty)'workMode':modes,'limit':'20',
+  Future<Json> jobs({String? term,List<String> modes=const[],List<String> cities=const[],List<String> categories=const[],List<String> employment=const[],int? experienceYears,String? publishedSince,Json? cursor}) async => (await call('SearchPublicJobs',query:{
+    if(term!=null&&term.trim().isNotEmpty)'q':term.trim(),if(modes.isNotEmpty)'workMode':modes,if(cities.isNotEmpty)'city':cities,if(categories.isNotEmpty)'category':categories,if(employment.isNotEmpty)'employmentType':employment,if(experienceYears!=null)'experienceYears':experienceYears.toString(),if(publishedSince!=null)'publishedSince':publishedSince,'limit':'20',
     if(cursor!=null)'beforePublishedAt':cursor['publishedAt'],if(cursor!=null)'beforeId':cursor['id'],
   })) as Json;
 }

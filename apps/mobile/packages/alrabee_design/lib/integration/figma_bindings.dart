@@ -40,6 +40,9 @@ import '../generated/admin_a34.dart' as staffCandidateDetail;
 import '../generated/admin_a35.dart' as staffApplicationDecision;
 import '../generated/admin_a36.dart' as staffInterview;
 import '../generated/candidate_c17.dart' as candidateInterview;
+import '../generated/candidate_c19.dart' as experience;
+import '../generated/candidate_c20.dart' as education;
+import '../generated/candidate_c21.dart' as skills;
 export '../generated/job_card.g.dart';
 
 typedef Slots = Map<String,Widget>;
@@ -186,4 +189,14 @@ Widget recruitmentFrame(String kind,Widget content,VoidCallback back,{String? su
  return candidateInterview.AlrabeeCandidateScreenC17(slots:{...s,'24:194':slot(194,552,content),'140:194':hidden,'256:194':hidden,for(final y in [252,372,492,650])'24:$y':hidden});
  default:throw ArgumentError.value(kind);
  }
+}
+
+Widget profileSectionFrame(String kind,Widget content,VoidCallback back){
+ final Slots slots={'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,542])'24:$y':hidden,'0:766':bottom(back)};
+ return switch(kind){
+ 'experience'=>experience.AlrabeeCandidateScreenC19(slots:slots),
+ 'education'=>education.AlrabeeCandidateScreenC20(slots:slots),
+ 'skills'=>skills.AlrabeeCandidateScreenC21(slots:slots),
+ _=>throw ArgumentError.value(kind),
+ };
 }
