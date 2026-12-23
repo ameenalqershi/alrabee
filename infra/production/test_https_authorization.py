@@ -27,8 +27,8 @@ class HttpsAuthorizationTests(unittest.TestCase):
 
     def test_inventory_and_unique_routes(self):
         rows = smoke["operations"](self.contract)
-        self.assertEqual(176, len(rows))
-        self.assertEqual(176, len({(method, route) for method, route, _ in rows}))
+        self.assertEqual(182, len(rows))
+        self.assertEqual(182, len({(method, route) for method, route, _ in rows}))
         self.assertTrue(all("{" not in route and "}" not in route for _, route, _ in rows))
 
     def test_contract_cannot_silently_remove_protection(self):

@@ -59,6 +59,8 @@ builder.Services.AddRuntimeDependencies(builder.Configuration);
 builder.Services.AddAlRabeePersistence();
 builder.Services.AddCentralAuthorization();
 builder.Services.AddCandidateProfiles();
+if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("CvScanner:DevelopmentHeuristic"))
+    builder.Services.AddSingleton<AlRabee.Application.Candidates.ICvScanner, DevelopmentCvScanner>();
 builder.Services.AddOrganizations();
 builder.Services.AddStaffingRequests();
 builder.Services.AddScoped<AlRabee.Application.Metrics.IRecruitmentDashboard, AlRabee.Infrastructure.Metrics.EfRecruitmentDashboard>();
@@ -66,6 +68,8 @@ builder.Services.AddStaffJobs();
 builder.Services.AddNotifications();
 builder.Services.AddPrivacy();
 builder.Services.AddOperations();
+builder.Services.AddScoped<AlRabee.Application.Directories.IPublicOrganizationDirectory, AlRabee.Infrastructure.Directories.EfPublicOrganizationDirectory>();
+builder.Services.AddScoped<AlRabee.Application.Directories.IAdministrationDirectory, AlRabee.Infrastructure.Directories.EfAdministrationDirectory>();
 builder.Services.AddScoped<AlRabee.Application.Coordination.ICoordination, AlRabee.Infrastructure.Coordination.EfCoordination>();
 if (builder.Configuration.GetValue<bool>("Telemetry:Enabled"))
 {
@@ -134,6 +138,7 @@ app.MapModeration();
 app.MapPrivacy();
 app.MapOperations();
 app.MapCoordination();
+app.MapDirectories();
 app.Run();
 
 public partial class Program { }

@@ -25,6 +25,10 @@ internal sealed class OrganizationRecordConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.ContactPhone).HasMaxLength(16);
         builder.Property(x => x.City).HasMaxLength(120);
         builder.Property(x => x.Website).HasMaxLength(500);
+        builder.Property(x => x.Sector).HasMaxLength(80);
+        builder.Property(x => x.Summary).HasMaxLength(600);
+        builder.Property(x => x.PublicListing).HasDefaultValue(false);
+        builder.HasIndex(x => new { x.Status, x.PublicListing, x.Name });
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Status).HasMaxLength(24).IsRequired();

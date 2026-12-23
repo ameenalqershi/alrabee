@@ -110,7 +110,7 @@ public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : I
         if (!await Staff(actor, session, ct)) return new(OrganizationOutcome.Forbidden);
         if (row.Version != version || version == long.MaxValue || !OrganizationReviewPolicy.Allows(row.Status, status))
             return new(OrganizationOutcome.Conflict);
-        if (status == "Verified" && OrganizationDetails.Create(row.Name, row.ContactEmail, row.ContactPhone, row.City, row.Website).IsFailure)
+        if (status == "Verified" && OrganizationDetails.Create(row.Name, row.ContactEmail, row.ContactPhone, row.City, row.Website, row.Sector, row.Summary, row.PublicListing).IsFailure)
             return new(OrganizationOutcome.Invalid);
         Decision(actor, row, status, reason.Trim());
         row.Status = status;
@@ -148,7 +148,8 @@ public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : I
     {
         row.Name = details.Name; row.ContactEmail = details.Email; row.ContactPhone = details.Phone;
         row.City = details.City; row.Website = details.Website;
+        row.Sector = details.Sector; row.Summary = details.Summary; row.PublicListing = details.PublicListing;
     }
     private static OrganizationSnapshot Snapshot(OrganizationRecord row) => new(row.Id, row.Name, row.Status,
-        row.Version, row.ContactEmail, row.ContactPhone, row.City, row.Website, row.CreatedAt);
+        row.Version, row.ContactEmail, row.ContactPhone, row.City, row.Website, row.CreatedAt, row.Sector, row.Summary, row.PublicListing);
 }

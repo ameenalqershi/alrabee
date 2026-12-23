@@ -16,7 +16,8 @@ public sealed class FinalSecurityTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         "GetServiceInfo","RegisterAccount","ConfirmEmail","ResendVerification","LoginPublicAccount","RefreshPublicSession",
         "RequestPasswordRecovery","CompletePasswordRecovery","GetWebSessionCsrf","LoginWebSession","RefreshWebSession","LogoutWebSession",
-        "LoginStaff","GetStaffWebCsrf","LoginStaffWeb","LogoutStaffWeb","SearchPublicJobs","ReadPublicJob"
+        "LoginStaff","GetStaffWebCsrf","LoginStaffWeb","LogoutStaffWeb","SearchPublicJobs","ReadPublicJob",
+        "ListPublicOrganizations","ReadPublicOrganization"
     };
 
     [Fact]
@@ -32,7 +33,7 @@ public sealed class FinalSecurityTests(ApiFactory factory) : IClassFixture<ApiFa
             .SelectMany(p => p.Value.EnumerateObject().Where(m => m.Name is "get" or "post" or "put" or "delete" or "patch").Select(m => m.Name + " " + p.Name.TrimEnd('/') + " " + m.Value.GetProperty("operationId").GetString())).Order(StringComparer.Ordinal).ToArray();
         Assert.True(Operations(published).SequenceEqual(Operations(live)), string.Join("\n", Operations(published).Except(Operations(live)).Select(x => "Published only: " + x).Concat(Operations(live).Except(Operations(published)).Select(x => "Live only: " + x))));
         var routes = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Where(e => e.RoutePattern.RawText?.StartsWith("/api/v1/") == true).ToArray();
-        Assert.Equal(194, routes.Sum(e => e.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Count));
+        Assert.Equal(202, routes.Sum(e => e.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Count));
         var publicNames = new HashSet<string>(StringComparer.Ordinal);
         int challenged = 0;
         foreach (var route in routes)
@@ -58,7 +59,7 @@ public sealed class FinalSecurityTests(ApiFactory factory) : IClassFixture<ApiFa
             }
         }
         Assert.Equal(PublicOperations.Order(StringComparer.Ordinal), publicNames.Order(StringComparer.Ordinal));
-        Assert.Equal(176, challenged);
+        Assert.Equal(182, challenged);
     }
 
     [Fact]
