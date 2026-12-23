@@ -92,11 +92,21 @@ class MobileApi {
     });
     final url=base.resolve(route).replace(queryParameters:query.isEmpty?null:query);
     final req=http.Request(op.method,url)..followRedirects=false;
-    req.headers.addAll({'Accept':'application/json',...headers,if(op.scope!='anonymous')'Authorization':'Bearer $_access'});
+    final document=const ['DownloadCandidateCv','DownloadStaffCv','DownloadApplicationCv'].contains(id);
+    req.headers.addAll({'Accept':document?'application/pdf':'application/json',...headers,if(op.scope!='anonymous')'Authorization':'Bearer $_access'});
     if(body!=null){req.headers['Content-Type']='application/json';req.bodyBytes=utf8.encode(jsonEncode(body));}
     if(pdf!=null){req.headers['Content-Type']='application/pdf';req.bodyBytes=pdf;}
     http.Response res;
-    try{res=await _client.send(req).then(http.Response.fromStream).timeout(const Duration(seconds:20));}
+    try{res=await _client.send(req).then((response)async{
+      if(!document)return http.Response.fromStream(response);
+      const limit=5*1024*1024;
+      final bytes=<int>[];
+      await for(final chunk in response.stream){
+        if(bytes.length+chunk.length>limit)throw const FormatException('Document exceeds limit');
+        bytes.addAll(chunk);
+      }
+      return http.Response.bytes(bytes,response.statusCode,headers:response.headers,request:response.request);
+    }).timeout(const Duration(seconds:20));}
     on TimeoutException{throw const ApiFailure(0);} on http.ClientException{throw const ApiFailure(0);}
     if(op.scope!='anonymous'&&epoch!=_epoch)throw const ApiFailure(401);
     if(res.statusCode==401&&op.scope=='public'&&retryAuth&&_refresh!=null){
@@ -105,6 +115,7 @@ class MobileApi {
     }
     if(res.statusCode==401&&op.scope!='anonymous'&&sentToken==_access)clearSession();
     if(!op.success.contains(res.statusCode))throw ApiFailure(res.statusCode);
+    if(document){if((res.headers['content-type']??'').split(';').first.trim().toLowerCase()!='application/pdf'||res.bodyBytes.length<5||String.fromCharCodes(res.bodyBytes.take(5))!='%PDF-')throw const FormatException('Invalid document');return res.bodyBytes;}
     if(res.bodyBytes.isEmpty)return null;
     if((res.headers['content-type']??'').contains('application/pdf'))return res.bodyBytes;
     return jsonDecode(utf8.decode(res.bodyBytes));
