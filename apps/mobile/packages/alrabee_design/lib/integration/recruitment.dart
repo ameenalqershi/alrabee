@@ -81,6 +81,7 @@ class _StaffCandidatePageState extends State<StaffCandidatePage>{
  for(final f in [('الاسم',c['displayName']),('المدينة',c['city']),('المسمى',d['headline']),('الحالة',label(c['status'])),('رسالة التقديم',d['coverLetter'])])Card(child:ListTile(title:Text(f.$1),subtitle:Text(textValue(f.$2)))),
  Text(d['hasConsentedCv']==true?'يوجد مستند سيرة بموافقة المرشح':'لا توجد موافقة متاحة على السيرة'),
  if(d['hasConsentedCv']==true&&api.hasPermission('ReadCandidateDocuments'))const Text('معاينة المستند الآمنة قيد التأهيل.'),
+ if(api.hasPermission('ManageApplications'))action('التقييمات الداخلية',()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffEvaluationsPage(api:api,jobId:widget.jobId,applicationId:widget.applicationId,candidate:c)));if(mounted)await load();}),
  const Text('سجل القرارات الداخلي'),
  if(history.isEmpty)const Text('لا توجد قرارات مسجلة'),
  for(final h in history)Card(child:ListTile(title:Text(label(h['status']??h['toStatus'])),subtitle:Text(textValue(h['reason'])))),
@@ -199,4 +200,58 @@ class _InviteInterviewPageState extends State<InviteInterviewPage>{
  action(conflict?'عودة وتحديث':pending==null?'إرسال الدعوة':'إعادة إرسال الدعوة نفسها',busy?null:conflict?()=>Navigator.pop(context):submit),
  TextButton(onPressed:busy?null:()=>Navigator.pop(context),child:const Text('عودة')),
  ]),()=>Navigator.pop(context),subtitle:'دعوة من إدارة الربيع')));
+}
+
+
+bool canEvaluate(Json candidate)=>const ['Review','Interview'].contains(candidate['status']);
+Json evaluationPayload(Json candidate,String id,String note){
+ final rev=candidate['revision'],value=note.trim();
+ if(!canEvaluate(candidate)||rev is! int||rev<0||value.isEmpty||value.length>2000||value.runes.any((r)=>(r<32&&![9,10,13].contains(r))||(r>=127&&r<=159)||r==0xad||r==0x61c||(r>=0x200b&&r<=0x200f)||(r>=0x202a&&r<=0x202e)||(r>=0x2060&&r<=0x206f)||r==0xfeff))throw const FormatException('Evaluation');
+ return {'evaluationId':id,'revision':rev,'note':value};
+}
+class StaffEvaluationsPage extends StatefulWidget{
+ final MobileApi api;final String jobId,applicationId;final Json candidate;
+ const StaffEvaluationsPage({super.key,required this.api,required this.jobId,required this.applicationId,required this.candidate});
+ @override State<StaffEvaluationsPage> createState()=>_StaffEvaluationsPageState();
+}
+class _StaffEvaluationsPageState extends State<StaffEvaluationsPage>{
+ final note=TextEditingController();List<Json> items=[];Json? pending;
+ bool busy=false,conflict=false;String? error;
+ bool get permitted=>widget.api.role==AppRole.admin&&widget.api.signedIn&&widget.api.hasPermission('ManageApplications');
+ Map<String,String> get path=>{'job':widget.jobId,'application':widget.applicationId};
+ @override void initState(){super.initState();load();}
+ @override void dispose(){note.dispose();super.dispose();}
+ Future<void> load()async{
+ if(busy||!permitted)return;setState((){busy=true;error=null;});
+ try{final rows=records(await widget.api.call('ListStaffEvaluations',path:path));if(mounted)setState(()=>items=rows);}
+ catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> save()async{
+ if(busy||conflict||!permitted||!canEvaluate(widget.candidate))return;
+ try{pending??=evaluationPayload(widget.candidate,messageUuid(),note.text);}
+ catch(_){setState(()=>error='أدخل ملاحظة داخلية صالحة حتى 2000 حرف');return;}
+ setState((){busy=true;error=null;});
+ try{
+ final receipt=await widget.api.call('SaveStaffEvaluation',path:path,body:pending) as Json;
+ if(receipt['id']!=pending!['evaluationId']||receipt['applicationRevision']!=pending!['revision']||receipt['note']!=pending!['note'])throw const FormatException('Evaluation receipt');
+ if(mounted)setState((){pending=null;note.clear();});
+ }catch(e){if(mounted)setState((){error=msg(e);if(e is ApiFailure&&e.status==400)pending=null;if(e is ApiFailure&&e.status==409)conflict=true;});return;}
+ finally{if(mounted)setState(()=>busy=false);}
+ if(mounted)await load();
+ }
+ @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:recruitmentFrame('staffApplicationDecision',ListView(padding:EdgeInsets.zero,children:[
+ const Text('التقييمات الداخلية للطلب'),
+ if(!permitted)const Text('لا تملك صلاحية الوصول'),
+ if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
+ if(permitted)...[
+ for(final e in items)Card(child:ListTile(title:Text(textValue(e['note'])),subtitle:Text(textValue(e['createdAt'])))),
+ if(items.isEmpty&&!busy&&error==null)const Text('لا توجد تقييمات'),
+ if(canEvaluate(widget.candidate))...[
+ const Text('ملاحظة داخلية يكتبها الموظف؛ لا ترسل للباحث ولا تغير حالة الطلب.'),
+ TextField(controller:note,maxLength:2000,maxLines:3,enabled:!busy&&pending==null&&!conflict,decoration:const InputDecoration(labelText:'ملاحظة التقييم')),
+ action(conflict?'عودة لتحميل أحدث نسخة':pending==null?'حفظ التقييم':'إعادة إرسال التقييم نفسه',busy?null:conflict?()=>Navigator.pop(context):save),
+ ],
+ TextButton(onPressed:busy?null:load,child:const Text('تحديث التقييمات')),
+ ],
+ ]),()=>Navigator.pop(context),subtitle:'سجل داخلي مستقل عن قرار الطلب')));
 }
