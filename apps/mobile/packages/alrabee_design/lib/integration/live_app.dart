@@ -11,6 +11,7 @@ import 'cv.dart';
 import 'employer.dart';
 import 'job_filters.dart';
 import 'settings.dart';
+import 'admin_console.dart';
 
 List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
 
@@ -73,9 +74,11 @@ class _RoleHomeState extends State<RoleHome>{
    nav('الإشعارات',Icons.notifications,NotificationPage(api:api)),
   ],
   if(api.signedIn&&api.role==AppRole.admin)...[
+   for(final item in [('dashboard','لوحة الإدارة',Icons.dashboard),('organizations','إدارة جهات العمل',Icons.business),('verification','طابور التحقق',Icons.verified),('reports','البلاغات',Icons.flag),('audit','سجل التدقيق',Icons.history),('statistics','الإحصاءات',Icons.bar_chart),('operations','مؤشرات التشغيل',Icons.monitor_heart),('privacyQueue','طلبات الخصوصية',Icons.privacy_tip),('cancellations','طلبات إلغاء الاحتياج',Icons.cancel)])
+    if(consoleAllowed(api,item.$1))nav(item.$2,item.$3,AdminConsolePage(api:api,kind:item.$1)),
    if(api.hasPermission('ReviewStaffing'))nav('الرسائل الواردة',Icons.mail,StaffInboxPage(api:api)),
-   nav('طلبات الاحتياج الوظيفي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListStaffStaffing',kind:'staffing')),
-   nav('الإعلانات',Icons.work,RecordsPage(api:api,title:'الإعلانات',operation:'ListStaffJobs',kind:'staffjobs')),
+   if(api.hasPermission('ReviewStaffing'))nav('طلبات الاحتياج الوظيفي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListStaffStaffing',kind:'staffing')),
+   if(['PrepareJob','PublishJob','EditJob','CloseJob'].any(api.hasPermission))nav('الإعلانات',Icons.work,RecordsPage(api:api,title:'الإعلانات',operation:'ListStaffJobs',kind:'staffjobs')),
   ],
  ]);
 }

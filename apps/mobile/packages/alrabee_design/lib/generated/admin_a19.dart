@@ -2,6 +2,9 @@
 import 'package:flutter/material.dart';
 
 class AlrabeeAdminScreenA19 extends StatelessWidget {
+  final Map<String, Widget> slots;
+  const AlrabeeAdminScreenA19({super.key, this.slots = const {}});
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -20,6 +23,7 @@ class AlrabeeAdminScreenA19 extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              if (slots.containsKey('0:0')) slots['0:0']! else
               Positioned(
                 left: 0,
                 top: 0,
@@ -212,6 +216,7 @@ class AlrabeeAdminScreenA19 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:112')) slots['24:112']! else
               Positioned(
                 left: 24,
                 top: 112,
@@ -233,6 +238,7 @@ class AlrabeeAdminScreenA19 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:152')) slots['24:152']! else
               Positioned(
                 left: 24,
                 top: 152,
@@ -254,6 +260,7 @@ class AlrabeeAdminScreenA19 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:212')) slots['24:212']! else
               Positioned(
                 left: 24,
                 top: 212,
@@ -318,6 +325,7 @@ class AlrabeeAdminScreenA19 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('201:212')) slots['201:212']! else
               Positioned(
                 left: 201,
                 top: 212,
@@ -382,6 +390,7 @@ class AlrabeeAdminScreenA19 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:322')) slots['24:322']! else
               Positioned(
                 left: 24,
                 top: 322,
@@ -446,6 +455,7 @@ class AlrabeeAdminScreenA19 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('201:322')) slots['201:322']! else
               Positioned(
                 left: 201,
                 top: 322,
@@ -510,6 +520,7 @@ class AlrabeeAdminScreenA19 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:450')) slots['24:450']! else
               Positioned(
                 left: 24,
                 top: 450,
@@ -679,6 +690,7 @@ class AlrabeeAdminScreenA19 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:688')) slots['24:688']! else
               Positioned(
                 left: 24,
                 top: 688,
@@ -717,6 +729,7 @@ class AlrabeeAdminScreenA19 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('0:766')) slots['0:766']! else
               Positioned(
                 left: 0,
                 top: 766,
