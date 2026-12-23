@@ -76,6 +76,11 @@ import '../generated/admin_a02.dart' as accountReview02;
 import '../generated/admin_a03.dart' as accountReview03;
 import '../generated/admin_a04.dart' as accountReview04;
 import '../generated/admin_a22.dart' as accountReview22;
+import '../generated/admin_a15.dart' as ready0;
+import '../generated/admin_a16.dart' as ready1;
+import '../generated/admin_a20.dart' as ready2;
+import '../generated/shared_s05.dart' as ready3;
+import '../generated/shared_s06.dart' as ready4;
 export '../generated/job_card.g.dart';
 
 typedef Slots = Map<String,Widget>;
@@ -299,6 +304,19 @@ Widget accountReviewFrame(String kind,Widget content,VoidCallback back){
  'accountDetail'=>accountReview03.AlrabeeAdminScreenA03(slots:{...common,'24:194':slot(194,552,content),'140:194':hidden,'256:194':hidden,for(final y in [252,372,492,650])'24:$y':hidden}),
  'accountDecision'=>accountReview04.AlrabeeAdminScreenA04(slots:{...common,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,462])'24:$y':hidden}),
  'privacyDecision'=>accountReview22.AlrabeeAdminScreenA22(slots:{...common,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,462])'24:$y':hidden}),
+ _=>throw ArgumentError.value(kind),
+ };
+}
+
+Widget readinessFrame(String kind,Widget content,VoidCallback back){
+ final common={'24:152':hidden,'0:766':bottom(back)};
+ final details={...common,'24:194':slot(194,552,content),'140:194':hidden,'256:194':hidden,for(final y in [252,372,492,650])'24:$y':hidden};
+ return switch(kind){
+ 'permissions'=>ready0.AlrabeeAdminScreenA15(slots:details),
+ 'staffEnrollment'=>ready1.AlrabeeAdminScreenA16(slots:{...common,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,542])'24:$y':hidden}),
+ 'platform'=>ready2.AlrabeeAdminScreenA20(slots:details),
+ 'privacyInfo'=>ready3.AlrabeeSharedScreenS05(slots:details),
+ 'help'=>ready4.AlrabeeSharedScreenS06(slots:{...common,'24:192':slot(194,552,content),for(final x in [24,110,196])'$x:258':hidden,for(final y in [310,426,542,678])'24:$y':hidden}),
  _=>throw ArgumentError.value(kind),
  };
 }
