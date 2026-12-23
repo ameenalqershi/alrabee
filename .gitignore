@@ -15,3 +15,4 @@
 *.user
 .idea/
 .DS_Store
+.dev/

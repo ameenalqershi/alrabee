@@ -15214,6 +15214,571 @@
           }
         }
       }
+    },
+    "/api/v1/organizations": {
+      "get": {
+        "operationId": "ListPublicOrganizations",
+        "tags": [
+          "PublicOrganizations"
+        ],
+        "description": "Verified organizations whose employer explicitly opted into the public directory. Contact data is never returned.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "city",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicOrganizationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}": {
+      "get": {
+        "operationId": "ReadPublicOrganization",
+        "tags": [
+          "PublicOrganizations"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicOrganizationProfile"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/accounts": {
+      "get": {
+        "operationId": "ListStaffDirectoryAccounts",
+        "tags": [
+          "StaffAccounts"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires ManageUsers.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Candidate",
+                "Employer"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Active",
+                "Suspended",
+                "Unconfirmed"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAccountPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/accounts/{id}": {
+      "get": {
+        "operationId": "ReadStaffDirectoryAccount",
+        "tags": [
+          "StaffAccounts"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires ManageUsers. Staff and unknown identifiers return 404.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAccountDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/members": {
+      "get": {
+        "operationId": "ListStaffMembers",
+        "tags": [
+          "StaffMembers"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "description": "Requires ManageStaff.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffMemberSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/web/accounts": {
+      "get": {
+        "operationId": "ListWebStaffDirectoryAccounts",
+        "tags": [
+          "StaffAccounts"
+        ],
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "description": "Requires ManageUsers.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Candidate",
+                "Employer"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Active",
+                "Suspended",
+                "Unconfirmed"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAccountPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/web/accounts/{id}": {
+      "get": {
+        "operationId": "ReadWebStaffDirectoryAccount",
+        "tags": [
+          "StaffAccounts"
+        ],
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "description": "Requires ManageUsers. Staff and unknown identifiers return 404.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAccountDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/web/members": {
+      "get": {
+        "operationId": "ListWebStaffMembers",
+        "tags": [
+          "StaffMembers"
+        ],
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "description": "Requires ManageStaff.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffMemberSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -15864,6 +16429,21 @@
             "maxLength": 500,
             "nullable": true,
             "format": "uri"
+          },
+          "sector": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 600,
+            "nullable": true
+          },
+          "publicListing": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Explicit employer consent to list the verified organization in the public company directory. Defaults to false."
           }
         }
       },
@@ -15905,6 +16485,21 @@
             "maxLength": 500,
             "nullable": true,
             "format": "uri"
+          },
+          "sector": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 600,
+            "nullable": true
+          },
+          "publicListing": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Explicit employer consent to list the verified organization in the public company directory. Defaults to false."
           }
         }
       },
@@ -15989,6 +16584,21 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "sector": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 600,
+            "nullable": true
+          },
+          "publicListing": {
+            "type": "boolean",
+            "nullable": false,
+            "description": "Explicit employer consent to list the verified organization in the public company directory. Defaults to false."
           }
         }
       },
@@ -18507,6 +19117,281 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "PublicOrganizationSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "openJobs"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 120,
+            "nullable": true
+          },
+          "sector": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true
+          },
+          "openJobs": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "PublicOrganizationPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicOrganizationSummary"
+            }
+          },
+          "next": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "PublicOrganizationJob": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "city",
+          "employmentType",
+          "publishedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "employmentType": {
+            "type": "string"
+          },
+          "workMode": {
+            "type": "string",
+            "nullable": true
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PublicOrganizationProfile": {
+        "type": "object",
+        "required": [
+          "organization",
+          "jobs"
+        ],
+        "properties": {
+          "organization": {
+            "$ref": "#/components/schemas/PublicOrganizationSummary"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 600,
+            "nullable": true
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicOrganizationJob"
+            }
+          }
+        }
+      },
+      "StaffAccountSummary": {
+        "type": "object",
+        "required": [
+          "userId",
+          "displayName",
+          "kind",
+          "emailConfirmed",
+          "suspended",
+          "erased",
+          "createdAt"
+        ],
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "Candidate",
+              "Employer"
+            ]
+          },
+          "emailConfirmed": {
+            "type": "boolean"
+          },
+          "suspended": {
+            "type": "boolean"
+          },
+          "erased": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StaffAccountPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffAccountSummary"
+            }
+          },
+          "next": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "StaffAccountOrganization": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "StaffAccountDetail": {
+        "type": "object",
+        "required": [
+          "account",
+          "moderationRevision",
+          "organizations",
+          "applications",
+          "staffingRequests"
+        ],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/StaffAccountSummary"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "moderationRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffAccountOrganization"
+            }
+          },
+          "applications": {
+            "type": "integer"
+          },
+          "staffingRequests": {
+            "type": "integer"
+          }
+        }
+      },
+      "StaffMemberSummary": {
+        "type": "object",
+        "required": [
+          "userId",
+          "displayName",
+          "email",
+          "enabled",
+          "permissions",
+          "createdAt"
+        ],
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSignInAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       }

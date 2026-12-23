@@ -39,3 +39,10 @@
 لكل شاشة: سجل معرف Figma، operationId، حالة نجاح، empty/loading/error، فشل الصلاحيات، معالجة 409/429/503، نتيجة الاختبار على إصدار العقد ذاته، ومعرف PR ولقطة/تقرير visual diff. لا قبول جزئي كإصدار كامل. راجع design-handoff.md.
 
 BE-REMOTE: [WorkMode and combined search handoff](work-mode-search.md).
+
+## Web implementation (apps/web)
+
+The web application in `apps/web` implements every approved web screen against this contract; see
+`apps/web/README.md` for the route map, the browser security model (same-origin `/api` proxy, CSRF on all
+mutations, one-time idempotency keys) and the end-to-end journey test. The local stack is described in
+`infra/dev/README.md`.

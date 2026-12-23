@@ -1,6 +1,6 @@
 # Versioned API handoff — ALRABEE v1
 
-The canonical implemented transport contract is [openapi/v1.json](openapi/v1.json): 166 paths, 194 method/path operations, 102 component schemas after BE-20. Live development OpenAPI is served at /openapi/v1.json. CI compares the method, path and operation ID, and tests authentication metadata against the published security schemes. This is a transport contract, not proof of visual acceptance or all business journeys.
+The canonical implemented transport contract is [openapi/v1.json](openapi/v1.json): 174 paths, 202 method/path operations, 111 component schemas after the public company directory and staff account directory additions. Live development OpenAPI is served at /openapi/v1.json. CI compares the method, path and operation ID, and tests authentication metadata against the published security schemes. This is a transport contract, not proof of visual acceptance or all business journeys.
 
 ## Client generation
 Run `bash contracts/generate-clients.sh` on a Docker-capable host. The API contract generation workflow validates OpenAPI and builds TypeScript Fetch and Dart bindings, publishing artifacts. Use the exact revision of the API contract deployed to the target environment. The UI owners integrate the generated clients; the backend agent does not change UI code. Do not manually invent routes or DTO properties.

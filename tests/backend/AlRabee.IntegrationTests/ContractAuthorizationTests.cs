@@ -48,7 +48,7 @@ public sealed class ContractAuthorizationTests(ApiFactory factory) : IClassFixtu
                     errors.Add($"{name}: required web CSRF header missing");
             }
         }
-        Assert.Equal(194, operations.Count);
+        Assert.Equal(202, operations.Count);
         Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
     }
 }

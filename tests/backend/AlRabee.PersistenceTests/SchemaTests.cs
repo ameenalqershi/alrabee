@@ -52,7 +52,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         await VerifyUpgradePreservesLegacyJob(db, migrator);
-        Assert.Equal(26, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(27, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Contains("20261209194945_PublicAccountContact", await db.Database.GetAppliedMigrationsAsync());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
@@ -161,6 +161,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
             await CandidateProfileScenarios.VerifyAsync(options);
             await CandidateCvScenarios.VerifyAsync(options);
             await OrganizationScenarios.VerifyAsync(options);
+            await DirectoryScenarios.VerifyAsync(options);
             await StaffingLifecycleScenarios.VerifyAsync(options);
             await PublicJobSearchScenarios.VerifyAsync(options, candidate, other, output);
             await HttpRecruitmentScenarios.VerifyAsync(connection!, options, output);
@@ -184,7 +185,7 @@ public sealed class SchemaTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('recruitment.\"Users\"') IS NOT NULL AS \"Value\"").SingleAsync());
         await migrator.MigrateAsync();
-        Assert.Equal(26, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(27, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(0, await db.Users.CountAsync());
         Assert.Equal(0, await db.StaffingRequests.CountAsync());
         if (Environment.GetEnvironmentVariable("ALRABEE_SYNTHETIC_BACKUP_DRILL") == "1")

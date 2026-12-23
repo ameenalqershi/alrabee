@@ -11,8 +11,10 @@ namespace AlRabee.Api.Endpoints;
 
 internal static class OrganizationEndpoints
 {
-    public sealed record OrganizationInput(string? Name, string? ContactEmail, string? ContactPhone, string? City, string? Website);
-    public sealed record OrganizationUpdate(long Version, string? Name, string? ContactEmail, string? ContactPhone, string? City, string? Website);
+    public sealed record OrganizationInput(string? Name, string? ContactEmail, string? ContactPhone, string? City, string? Website,
+        string? Sector = null, string? Summary = null, bool? PublicListing = null);
+    public sealed record OrganizationUpdate(long Version, string? Name, string? ContactEmail, string? ContactPhone, string? City, string? Website,
+        string? Sector = null, string? Summary = null, bool? PublicListing = null);
     public sealed record ReviewInput(long Version, string? Status, string? Reason);
 
     public static IEndpointRouteBuilder MapOrganizationEndpoints(this IEndpointRouteBuilder endpoints)
@@ -74,7 +76,8 @@ internal static class OrganizationEndpoints
     {
         var actor = Actor(context);
         if (!await Mutation(context, antiforgery)) return Results.Problem(statusCode: 400);
-        var details = OrganizationDetails.Create(request.Name, request.ContactEmail, request.ContactPhone, request.City, request.Website);
+        var details = OrganizationDetails.Create(request.Name, request.ContactEmail, request.ContactPhone, request.City, request.Website,
+            request.Sector, request.Summary, request.PublicListing ?? false);
         if (details.IsFailure) return Results.Problem(statusCode: 400);
         return Response(await organizations.CreateAsync(actor, details.Value, ct), 201);
     }
@@ -85,7 +88,8 @@ internal static class OrganizationEndpoints
         var actor = Actor(context);
         if (!await Mutation(context, antiforgery) || request.Version <= 0 || request.Version == long.MaxValue)
             return Results.Problem(statusCode: 400);
-        var details = OrganizationDetails.Create(request.Name, request.ContactEmail, request.ContactPhone, request.City, request.Website);
+        var details = OrganizationDetails.Create(request.Name, request.ContactEmail, request.ContactPhone, request.City, request.Website,
+            request.Sector, request.Summary, request.PublicListing ?? false);
         if (details.IsFailure) return Results.Problem(statusCode: 400);
         return Response(await organizations.UpdateAsync(actor, id, request.Version, details.Value, ct));
     }

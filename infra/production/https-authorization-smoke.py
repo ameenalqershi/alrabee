@@ -13,6 +13,7 @@ PUBLIC = frozenset({
     "CompletePasswordRecovery", "GetWebSessionCsrf", "LoginWebSession",
     "RefreshWebSession", "LogoutWebSession", "LoginStaff", "GetStaffWebCsrf",
     "LoginStaffWeb", "LogoutStaffWeb", "SearchPublicJobs", "ReadPublicJob",
+    "ListPublicOrganizations", "ReadPublicOrganization",
 })
 METHODS = frozenset({"get", "post", "put", "patch", "delete"})
 SYNTHETIC_ID = "11111111-1111-4111-8111-111111111111"
@@ -44,7 +45,7 @@ def operations(contract):
             if "{" in route or "}" in route:
                 raise ValueError("Unresolved synthetic route")
             rows.append((verb.upper(), route, name))
-    if public != PUBLIC or len(names) != 194 or len(rows) != 176:
+    if public != PUBLIC or len(names) != 202 or len(rows) != 182:
         raise ValueError("Contract inventory changed; review expected public/private operations")
     return sorted(rows)
 

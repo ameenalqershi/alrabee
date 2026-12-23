@@ -10,5 +10,8 @@ public sealed class OrganizationRecord
     public string? ContactPhone { get; set; }
     public string? City { get; set; }
     public string? Website { get; set; }
+    public string? Sector { get; set; }
+    public string? Summary { get; set; }
+    public bool PublicListing { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }

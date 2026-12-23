@@ -3,7 +3,8 @@ using AlRabee.Domain.Organizations;
 namespace AlRabee.Application.Organizations;
 
 public sealed record OrganizationSnapshot(Guid Id, string Name, string Status, long Version, string? ContactEmail,
-    string? ContactPhone, string? City, string? Website, DateTimeOffset CreatedAt);
+    string? ContactPhone, string? City, string? Website, DateTimeOffset CreatedAt, string? Sector = null, string? Summary = null,
+    bool PublicListing = false);
 public enum OrganizationOutcome { Saved, Forbidden, NotFound, Conflict, Invalid, Quota }
 public sealed record OrganizationResult(OrganizationOutcome Outcome, OrganizationSnapshot? Organization = null);
 
