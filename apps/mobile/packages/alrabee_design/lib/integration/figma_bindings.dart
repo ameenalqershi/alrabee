@@ -31,6 +31,15 @@ import '../generated/shared_s02.dart' as recovery;
 import '../generated/shared_s03.dart' as reset;
 import '../generated/employer_r10.dart' as employerRegistration;
 import '../generated/candidate_c18.dart' as cv;
+import '../generated/employer_r07.dart' as employerMessages;
+import '../generated/employer_r08.dart' as organization;
+import '../generated/employer_r09.dart' as employerNotifications;
+import '../generated/admin_a37.dart' as staffMessages;
+import '../generated/admin_a33.dart' as staffCandidates;
+import '../generated/admin_a34.dart' as staffCandidateDetail;
+import '../generated/admin_a35.dart' as staffApplicationDecision;
+import '../generated/admin_a36.dart' as staffInterview;
+import '../generated/candidate_c17.dart' as candidateInterview;
 export '../generated/job_card.g.dart';
 
 typedef Slots = Map<String,Widget>;
@@ -146,3 +155,35 @@ Widget accountFrame(String kind,Widget form,VoidCallback back){
 }
 
 Widget cvFrame(Widget content,VoidCallback back)=>cv.AlrabeeCandidateScreenC18(slots:{'24:192':slot(192,564,content),'24:258':hidden,'110:258':hidden,'196:258':hidden,'24:310':hidden,'24:426':hidden,'24:542':hidden,'24:678':hidden,'0:766':bottom(back)});
+
+Widget employerFrame(String kind,Widget content,VoidCallback back,{String? subtitle}){
+ final Slots s={'0:766':bottom(back),if(subtitle!=null)'24:152':slot(152,40,line(subtitle,size:14))};
+ switch(kind){
+ case 'organization':
+ return organization.AlrabeeEmployerScreenR08(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,518,538,622])'24:$y':hidden});
+ case 'messages':
+ return employerMessages.AlrabeeEmployerScreenR07(slots:{...s,'24:214':slot(194,552,content),'24:334':hidden,'24:454':hidden,'24:620':hidden});
+ case 'staffMessages':
+ return staffMessages.AlrabeeAdminScreenA37(slots:{...s,'24:214':slot(194,552,content),'24:334':hidden,'24:454':hidden,'24:620':hidden});
+ case 'employerNotifications':
+ return employerNotifications.AlrabeeEmployerScreenR09(slots:{...s,'24:194':slot(194,552,content),for(final y in [266,386,506,650])'24:$y':hidden});
+ default:throw ArgumentError.value(kind);
+ }
+}
+
+Widget recruitmentFrame(String kind,Widget content,VoidCallback back,{String? subtitle}){
+ final Slots s={'0:766':bottom(back),if(subtitle!=null)'24:152':slot(152,40,line(subtitle,size:14))};
+ switch(kind){
+ case 'staffCandidates':
+ return staffCandidates.AlrabeeAdminScreenA33(slots:{...s,'24:194':slot(194,552,content),for(final y in [266,386,506,650])'24:$y':hidden});
+ case 'staffCandidateDetail':
+ return staffCandidateDetail.AlrabeeAdminScreenA34(slots:{...s,'24:214':slot(194,552,content),for(final y in [334,454,620])'24:$y':hidden});
+ case 'staffApplicationDecision':
+ return staffApplicationDecision.AlrabeeAdminScreenA35(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,542])'24:$y':hidden});
+ case 'staffInterview':
+ return staffInterview.AlrabeeAdminScreenA36(slots:{...s,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,438,458,518,538,622])'24:$y':hidden});
+ case 'candidateInterview':
+ return candidateInterview.AlrabeeCandidateScreenC17(slots:{...s,'24:194':slot(194,552,content),'140:194':hidden,'256:194':hidden,for(final y in [252,372,492,650])'24:$y':hidden});
+ default:throw ArgumentError.value(kind);
+ }
+}
