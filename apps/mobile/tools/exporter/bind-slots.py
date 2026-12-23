@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 root=Path(__file__).resolve().parents[2]
 generated=root/'packages/alrabee_design/lib/generated'
-names=['candidate_01','candidate_02','candidate_03','candidate_04','candidate_05','candidate_06','candidate_07','candidate_08','candidate_09','admin_a24','employer_r01','admin_a26','employer_r02','employer_r03','employer_r04','employer_r05','employer_r06','admin_a27','admin_a28','candidate_c16','candidate_c26','candidate_c22','admin_a29','admin_a30','admin_a31','admin_a32','candidate_10','shared_s01','shared_s02','shared_s03','employer_r10','candidate_c18']
+names=['candidate_01','candidate_02','candidate_03','candidate_04','candidate_05','candidate_06','candidate_07','candidate_08','candidate_09','admin_a24','employer_r01','admin_a26','employer_r02','employer_r03','employer_r04','employer_r05','employer_r06','admin_a27','admin_a28','candidate_c16','candidate_c26','candidate_c22','admin_a29','admin_a30','admin_a31','admin_a32','candidate_10','shared_s01','shared_s02','shared_s03','employer_r10','candidate_c18','employer_r07','employer_r08','employer_r09','admin_a37','admin_a33','admin_a34','admin_a35','admin_a36','candidate_c17','candidate_c19','candidate_c20','candidate_c21','candidate_c23','candidate_c24','candidate_c25','shared_s04','admin_a01','admin_a05','admin_a06','admin_a07','admin_a08','admin_a12','admin_a13','admin_a14','admin_a17','admin_a18','admin_a19','admin_a21','admin_a23','admin_a38','admin_a09','admin_a10','admin_a11','admin_a39','shared_s07','shared_s08','shared_s09','shared_s10','shared_s11','shared_s12','shared_s13','admin_a02','admin_a03','admin_a04','admin_a22','admin_a15','admin_a16','admin_a20','shared_s05','shared_s06']
 for name in names:
  p=generated/(name+'.dart');s=p.read_text()
  if 'final Map<String, Widget> slots;' in s: continue
@@ -18,6 +18,16 @@ for name in names:
   return f"              if (slots.containsKey('{key}')) slots['{key}']! else\n"+m[0]
  s,n=re.subn(pattern,slot,s);assert n>0,name
  p.write_text(s)
+# Hide mock system-status text in live frames only, keeping the original
+# coordinates and the unmodified appearance of the design-only catalog.
+for name in names:
+ p=generated/(name+'.dart');s=p.read_text()
+ if "../integration/live_chrome.dart" not in s:
+  s=s.replace("import 'package:flutter/material.dart';","import 'package:flutter/material.dart';\nimport '../integration/live_chrome.dart';",1)
+  for value in ('9:41','100%'):
+   assert s.count('"'+value+'"')<=1, (name,value)
+   s=s.replace('"'+value+'"', 'FigmaLiveChrome.statusText(context, "'+value+'")')
+  p.write_text(s)
 # Extract the exact generated job-card container, then parameterize its text and widen
 # the original fixed text widths to accommodate live titles. Keep original card chrome.
 p=generated/'candidate_02.dart';s=p.read_text()

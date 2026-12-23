@@ -10,3 +10,8 @@
 /tools/exporter/node_modules
 
 **/.flutter-plugins-dependencies
+
+**/.kotlin/
+
+# Linux desktop runners are generated locally for live tours (flutter create --platforms=linux .)
+/*/linux/

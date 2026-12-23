@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'display.dart';
 import 'figma_bindings.dart';
+import 'employer.dart';
+import 'recruitment.dart';
+import 'profile_sections.dart';
+import 'cv.dart';
+import 'workflow_history.dart';
 
 enum WorkflowKind { staffing, application, job }
 
@@ -65,7 +70,7 @@ class _WorkflowDetailState extends State<WorkflowDetail>{
  WorkflowKind.staffing=>api.role==AppRole.admin?'ReadStaffStaffing':'ReadEmployerStaffing',
  };
  String get frame=>switch(widget.kind){
- WorkflowKind.application=>'applicationDetail',WorkflowKind.job=>'jobPublish',
+ WorkflowKind.application=>'applicationDetail',WorkflowKind.job=>'jobReview',
  WorkflowKind.staffing=>api.role==AppRole.admin?'staffDetail':'employerDetail',
  };
  @override void initState(){super.initState();load();}
@@ -90,12 +95,17 @@ class _WorkflowDetailState extends State<WorkflowDetail>{
  if(busy)const Center(child:CircularProgressIndicator()),
  if(error!=null)...[Text(error!),TextButton(onPressed:load,child:const Text('إعادة التحميل'))],
  if(d!=null)...[
- for(final f in fields.entries)Card(child:ListTile(title:Text(f.value),subtitle:Text(label(d[f.key])))),
+ for(final f in fields.entries)Card(child:ListTile(title:Text(f.value),subtitle:Text(f.key.endsWith('At')?dateText(d[f.key]):label(d[f.key])))),
  for(final command in actions)Padding(padding:const EdgeInsets.only(bottom:8),child:action(commandLabel(command),()=>run(command))),
+ if(widget.kind==WorkflowKind.staffing&&(api.role==AppRole.employer||api.hasPermission('ReviewStaffing')))action('المراسلات',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffingMessagesPage(api:api,requestId:widget.id,readOnly:const ['Rejected','Cancelled'].contains(d['status']))))),
  if(widget.kind==WorkflowKind.staffing&&d['status']=='Approved'&&api.hasPermission('PrepareJob'))action('إعداد إعلان وظيفة',()=>edit(true)),
+ if(widget.kind==WorkflowKind.job&&api.hasPermission('ManageApplications'))action('المرشحون',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffCandidatesPage(api:api,jobId:widget.id)))),
+ for(final h in HistoryKind.values)
+ if(((h==HistoryKind.candidateApplication&&widget.kind==WorkflowKind.application)||(h==HistoryKind.staffing&&widget.kind==WorkflowKind.staffing)||(h==HistoryKind.job&&widget.kind==WorkflowKind.job))&&historyAllowed(api,h))action('سجل تغييرات الحالة',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>WorkflowHistoryPage(api:api,id:widget.id,kind:h)))),
+ if(widget.kind==WorkflowKind.application&&api.role==AppRole.candidate)action('المقابلات',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InterviewPage(api:api,applicationId:widget.id,applicationStatus:textValue(d['status']))))),
  if(widget.kind==WorkflowKind.job&&const ['Draft','Pending','Published'].contains(d['status'])&&api.hasPermission('EditJob'))action('تعديل الإعلان',()=>edit(false)),
  ],
- ]),()=>Navigator.pop(context),subtitle:d==null?null:textValue(d['title']??d['id']))));
+ ]),()=>Navigator.pop(context),subtitle:d==null?null:textValue(d['title']??d['jobTitle']??(d['job'] is Map?(d['job'] as Map)['title']:null)??'رقم الطلب: ${d['id']}'))));
  }
 }
 class TransitionPage extends StatefulWidget{
@@ -134,7 +144,7 @@ class _TransitionPageState extends State<TransitionPage>{
  }catch(e){if(mounted)setState((){error=msg(e);stale=e is ApiFailure&&e.status==409;});}
  finally{if(mounted)setState(()=>busy=false);}
  }
- String get frame=>widget.kind==WorkflowKind.application?'withdraw':widget.kind==WorkflowKind.job?(widget.command=='Close'?'jobClose':'jobPublish'):widget.api.role==AppRole.admin?'staffDecision':clarify?'clarify':'cancelRequest';
+ String get frame=>widget.kind==WorkflowKind.application?'withdraw':widget.kind==WorkflowKind.job?(widget.command=='Close'?'jobClose':widget.command=='SubmitForPublication'?'jobPublish':'jobReviewDecision'):widget.api.role==AppRole.admin?(widget.snapshot['status']=='CancellationRequested'?'cancelDecision':'staffDecision'):clarify?'clarify':'cancelRequest';
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:operationFrame(frame,ListView(padding:EdgeInsets.zero,children:[
  Text(commandLabel(widget.command),style:Theme.of(context).textTheme.titleLarge),
  if(clarify)...[
@@ -197,11 +207,21 @@ class _ProfilePageState extends State<ProfilePage>{
  Json? data;String? error;bool busy=true;
  @override void initState(){super.initState();load();}
  @override void dispose(){for(final c in [name,headline,city,summary])c.dispose();super.dispose();}
- void accept(Json d){data=d;name.text=d['displayName'] as String? ?? '';headline.text=d['headline'] as String? ?? '';city.text=d['city'] as String? ?? '';summary.text=d['summary'] as String? ?? '';}
+ void accept(Json d){data=Map<String,dynamic>.of(d);name.text=d['displayName'] as String? ?? '';headline.text=d['headline'] as String? ?? '';city.text=d['city'] as String? ?? '';summary.text=d['summary'] as String? ?? '';}
  Future<void> load()async{
  setState((){busy=true;error=null;data=null;});
  try{final d=await widget.api.call('ReadCandidateProfile');if(mounted)setState(()=>accept(d as Json));}
  catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> editCollection(String kind)async{
+ if(busy||data==null)return;
+ final result=await Navigator.push<List<Json>>(context,MaterialPageRoute(builder:(_)=>ProfileEntriesPage(kind:kind,entries:records(data![kind]))));
+ if(mounted&&result!=null)setState(()=>data![kind]=result);
+ }
+ Future<void> editSkills()async{
+ if(busy||data==null)return;
+ final result=await Navigator.push<Json>(context,MaterialPageRoute(builder:(_)=>ProfileSkillsPage(skills:(data!['skills'] as List).cast<String>(),preferences:Map<String,dynamic>.of(data!['preferences'] as Json))));
+ if(mounted&&result!=null)setState((){data!['skills']=result['skills'];data!['preferences']=result['preferences'];});
  }
  Future<void> save()async{
  if(busy||data==null)return;
@@ -217,6 +237,10 @@ class _ProfilePageState extends State<ProfilePage>{
  if(data!=null)...[
  for(final e in [(name,'الاسم',160),(headline,'المسمى',160),(city,'المدينة',120),(summary,'نبذة',4000)])TextField(controller:e.$1,enabled:!busy,maxLength:e.$3,decoration:InputDecoration(labelText:e.$2)),
  action('حفظ التعديلات',busy?null:save),
+ TextButton(onPressed:busy?null:()=>editCollection('experience'),child:const Text('الخبرات المهنية')),
+ TextButton(onPressed:busy?null:()=>editCollection('education'),child:const Text('التعليم والشهادات')),
+ TextButton(onPressed:busy?null:editSkills,child:const Text('المهارات وتفضيلات العمل')),
+ TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CvPage(api:widget.api))),child:const Text('إدارة السيرة الذاتية')),
  ],
  if(error!=null)...[Text(error!),if(data==null)TextButton(onPressed:busy?null:load,child:const Text('إعادة التحميل'))],
  ]),()=>Navigator.pop(context))));
@@ -226,12 +250,12 @@ class NotificationPage extends StatefulWidget{
  @override State<NotificationPage> createState()=>_NotificationPageState();
 }
 class _NotificationPageState extends State<NotificationPage>{
- List<Json> items=[];Json? cursor;bool busy=false;String? error;
+ List<Json> items=[];Json? cursor;bool busy=false,unreadOnly=false;int? unreadCount;String? error;
  @override void initState(){super.initState();load();}
  Future<void> load({bool more=false})async{
  if(busy)return;setState((){busy=true;error=null;if(!more){items=[];cursor=null;}});
- try{final d=await widget.api.call('ListNotifications',query:{'limit':'20',if(more&&cursor!=null)...{'before':cursor!['createdAt'],'beforeId':cursor!['id']}}) as Json;
- if(mounted)setState((){items.addAll(records(d));cursor=d['next'] as Json?;});}
+ try{final d=await widget.api.call('ListNotifications',query:{'limit':'20',if(unreadOnly)'unreadOnly':'true',if(more&&cursor!=null)...{'before':cursor!['createdAt'],'beforeId':cursor!['id']}}) as Json;
+ if(mounted)setState((){final seen=items.map((x)=>x['id']).toSet();items.addAll(records(d).where((x)=>seen.add(x['id'])));cursor=d['next'] as Json?;unreadCount=d['unreadCount'] as int?;});}
  catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
  }
  Future<void> mark(Json row)async{
@@ -241,10 +265,11 @@ class _NotificationPageState extends State<NotificationPage>{
  finally{if(mounted)setState(()=>busy=false);}
  if(mounted)await load();
  }
- @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:operationFrame('notifications',ListView(padding:EdgeInsets.zero,children:[
+ @override Widget build(BuildContext context){final content=ListView(padding:EdgeInsets.zero,children:[
+ SwitchListTile(title:Text('غير المقروء فقط (${unreadCount??0})'),value:unreadOnly,onChanged:busy?null:(v){setState(()=>unreadOnly=v);load();}),
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),if(!busy&&items.isEmpty&&error==null)const Text('لا توجد إشعارات'),
- for(final n in items)Card(child:ListTile(title:Text(textValue(n['body'])),subtitle:Text(textValue(n['createdAt'])),trailing:n['readAt']==null?TextButton(onPressed:busy?null:()=>mark(n),child:const Text('كمقروء')):const Icon(Icons.done))),
+ for(final n in items)Card(child:ListTile(title:Text(textValue(n['body'])),subtitle:Text(dateText(n['createdAt'])),trailing:n['readAt']==null?TextButton(onPressed:busy?null:()=>mark(n),child:const Text('تعليم كمقروء')):const Icon(Icons.done))),
  if(cursor!=null)TextButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
  TextButton(onPressed:busy?null:()=>load(),child:const Text('تحديث')),
- ]),()=>Navigator.pop(context))));
+ ]);final back=()=>Navigator.pop(context);return Scaffold(body:FigmaViewport(child:widget.api.role==AppRole.employer?employerFrame('employerNotifications',content,back):operationFrame('notifications',content,back)));}
 }
