@@ -110,7 +110,7 @@ class _AdminConsolePageState extends State<AdminConsolePage>{
  String subtitle(Json row)=>switch(kind){
  'organizations'||'verification'=>organizationStatus(row['status']),
  'reports'=>receiptStatus(row['status']),
- 'audit'=>textValue(row['occurredAt']),
+ 'audit'=>dateText(row['occurredAt']),
  'privacyQueue'=>textValue((row['request'] as Json)['id']),
  _=>label(row['status']),
  };
@@ -120,7 +120,7 @@ class _AdminConsolePageState extends State<AdminConsolePage>{
  const Text('حالة عمال الخلفية'),
  for(final w in records(d['workers']))Card(child:ListTile(title:Text(textValue(w['name'])),subtitle:Text('آخر نجاح: ${textValue(w['lastSuccess'])} · إخفاقات متتالية: ${textValue(w['consecutiveFailures'])}'))),
  ]else...[
- Text('وقت تحديث المؤشرات: ${textValue(d['asOf'])}'),
+ Text('وقت تحديث المؤشرات: ${dateText(d['asOf'])}'),
  for(final group in metricFields.entries)Card(child:Column(children:[for(final f in group.value.entries)ListTile(title:Text(f.value),trailing:Text(textValue(d[group.key] is Map?d[group.key][f.key]:null)))])),
  ],
  ]);
@@ -170,7 +170,7 @@ class _ConsoleDetailState extends State<ConsoleDetail>{
  return Scaffold(body:FigmaViewport(child:consoleFrame(k,ListView(padding:EdgeInsets.zero,children:[
  if(!allowed)const Text('لا تملك صلاحية الوصول'),
  if(allowed)...[
- for(final f in fields.entries)ListTile(title:Text(f.value),subtitle:Text(textValue(d[f.key]))),
+ for(final f in fields.entries)ListTile(title:Text(f.value),subtitle:Text(f.key.endsWith('At')?dateText(d[f.key]):f.key=='status'?(k=='organizationDetail'?organizationStatus(d[f.key]):label(d[f.key])):const {'contactPhone','contactEmail','website'}.contains(f.key)?ltr(d[f.key]):textValue(d[f.key]))),
  if(k=='reportDetail')...[
  const Text('سجل القرارات'),if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  for(final h in history)ListTile(title:Text(textValue(h['action'])),subtitle:Text(textValue(h['reason']))),
