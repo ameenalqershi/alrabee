@@ -1,0 +1,250 @@
+import 'package:flutter/material.dart';
+import 'api.dart';
+import 'display.dart';
+import 'figma_bindings.dart';
+
+enum WorkflowKind { staffing, application, job }
+
+/// Mirrors the documented state machine for UI affordances only.
+/// Authorization and transition validity remain enforced by the server.
+List<String> workflowCommands(WorkflowKind kind,AppRole role,String status){
+ if(kind==WorkflowKind.application){
+  return role==AppRole.candidate&&const ['Submitted','Review','Interview'].contains(status)?['Withdraw']:[];
+ }
+ if(kind==WorkflowKind.staffing){
+  if(role==AppRole.employer)return [if(status=='NeedsInformation')'Clarify',if(const ['Submitted','UnderReview','NeedsInformation','Approved'].contains(status))'RequestCancellation'];
+  if(role==AppRole.admin)return switch(status){
+   'Submitted'=>['BeginReview'],'UnderReview'=>['RequestInformation','Approve','Reject'],'CancellationRequested'=>['Cancel','BeginReview'],_=>[],
+  };
+  return [];
+ }
+ if(role!=AppRole.admin)return [];
+ return switch(status){
+ 'Draft'=>['SubmitForPublication','Close'],'Pending'=>['Publish','Reject','Close'],'Published'=>['Close'],_=>[],
+ };
+}
+String workflowOperation(WorkflowKind kind,AppRole role){
+ if(kind==WorkflowKind.application&&role==AppRole.candidate)return 'WithdrawCandidateApplication';
+ if(kind==WorkflowKind.staffing&&role==AppRole.employer)return 'ChangeEmployerStaffing';
+ if(kind==WorkflowKind.staffing&&role==AppRole.admin)return 'DecideStaffing';
+ if(kind==WorkflowKind.job&&role==AppRole.admin)return 'DecideStaffJob';
+ throw ArgumentError('Unsupported role');
+}
+String? commandPermission(WorkflowKind kind,String command){
+ if(kind==WorkflowKind.staffing)return 'ReviewStaffing';
+ if(kind==WorkflowKind.job)return switch(command){
+ 'SubmitForPublication'=>'PrepareJob','Publish'||'Reject'=>'PublishJob','Close'=>'CloseJob',_=>null};
+ return null;
+}
+String commandLabel(String cmd)=>const {
+ 'Withdraw':'سحب الطلب','Clarify':'استكمال الاحتياج','RequestCancellation':'طلب إلغاء الاحتياج',
+ 'BeginReview':'بدء المراجعة','RequestInformation':'طلب معلومات إضافية','Approve':'اعتماد','Reject':'رفض',
+ 'Cancel':'اعتماد الإلغاء','SubmitForPublication':'إرسال للمراجعة والنشر','Publish':'نشر الإعلان','Close':'إغلاق الإعلان',
+}[cmd]??cmd;
+Json transitionPayload(WorkflowKind kind,Json snapshot,String command,String reason,{Json? details}){
+ final revision=snapshot['revision'];
+ if(revision is! int||revision<0)throw const FormatException('Invalid revision');
+ if(kind==WorkflowKind.application)return {'revision':revision};
+ final trimmed=reason.trim();
+ if(trimmed.isEmpty||trimmed.length>(kind==WorkflowKind.job?1000:4000))throw const FormatException('Invalid reason');
+ if(command=='Clarify'&&details==null)throw const FormatException('Details required');
+ return {'revision':revision,'command':command,'reason':trimmed,if(command=='Clarify')'details':details};
+}
+
+class WorkflowDetail extends StatefulWidget{
+ final MobileApi api;final String id;final WorkflowKind kind;
+ const WorkflowDetail({super.key,required this.api,required this.id,required this.kind});
+ @override State<WorkflowDetail> createState()=>_WorkflowDetailState();
+}
+class _WorkflowDetailState extends State<WorkflowDetail>{
+ Json? data;String? error;bool busy=true;
+ MobileApi get api=>widget.api;
+ String get read=>switch(widget.kind){
+ WorkflowKind.application=>'ReadCandidateApplication',
+ WorkflowKind.job=>'ReadStaffJob',
+ WorkflowKind.staffing=>api.role==AppRole.admin?'ReadStaffStaffing':'ReadEmployerStaffing',
+ };
+ String get frame=>switch(widget.kind){
+ WorkflowKind.application=>'applicationDetail',WorkflowKind.job=>'jobPublish',
+ WorkflowKind.staffing=>api.role==AppRole.admin?'staffDetail':'employerDetail',
+ };
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{
+ setState((){busy=true;error=null;data=null;});
+ try{final result=await api.call(read,path:{'id':widget.id});if(mounted)setState(()=>data=result as Json);}
+ catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> run(String command)async{
+  await Navigator.push(context,MaterialPageRoute(builder:(_)=>TransitionPage(api:api,id:widget.id,kind:widget.kind,command:command,snapshot:data!)));
+  if(mounted)await load();
+ }
+ Future<void> edit(bool create)async{
+ await Navigator.push(context,MaterialPageRoute(builder:(_)=>JobEditor(api:api,snapshot:data!,create:create)));
+ if(mounted)await load();
+ }
+ @override Widget build(BuildContext context){
+ final d=data;
+ final actions=d==null?const <String>[]:workflowCommands(widget.kind,api.role,textValue(d['status'])).where((c)=>api.role!=AppRole.admin||api.hasPermission(commandPermission(widget.kind,c)??'')).toList();
+ final fields=widget.kind==WorkflowKind.application?const {'status':'الحالة','createdAt':'تاريخ التقديم','updatedAt':'آخر تحديث'}:widget.kind==WorkflowKind.staffing?const {'title':'المسمى','headcount':'العدد','city':'المدينة','employmentType':'نوع الدوام','workMode':'نمط العمل','requirements':'المتطلبات','status':'الحالة','clarificationMessage':'ملاحظات الإدارة'}:const {'title':'المسمى','status':'الحالة','description':'الوصف','city':'المدينة','employmentType':'نوع الدوام','workMode':'نمط العمل','expiresAt':'الانتهاء'};
+ return Scaffold(body:FigmaViewport(child:operationFrame(frame,ListView(padding:EdgeInsets.zero,children:[
+ if(busy)const Center(child:CircularProgressIndicator()),
+ if(error!=null)...[Text(error!),TextButton(onPressed:load,child:const Text('إعادة التحميل'))],
+ if(d!=null)...[
+ for(final f in fields.entries)Card(child:ListTile(title:Text(f.value),subtitle:Text(label(d[f.key])))),
+ for(final command in actions)Padding(padding:const EdgeInsets.only(bottom:8),child:action(commandLabel(command),()=>run(command))),
+ if(widget.kind==WorkflowKind.staffing&&d['status']=='Approved'&&api.hasPermission('PrepareJob'))action('إعداد إعلان وظيفة',()=>edit(true)),
+ if(widget.kind==WorkflowKind.job&&const ['Draft','Pending','Published'].contains(d['status'])&&api.hasPermission('EditJob'))action('تعديل الإعلان',()=>edit(false)),
+ ],
+ ]),()=>Navigator.pop(context),subtitle:d==null?null:textValue(d['title']??d['id']))));
+ }
+}
+class TransitionPage extends StatefulWidget{
+ final MobileApi api;final String id,command;final WorkflowKind kind;final Json snapshot;
+ const TransitionPage({super.key,required this.api,required this.id,required this.kind,required this.command,required this.snapshot});
+ @override State<TransitionPage> createState()=>_TransitionPageState();
+}
+class _TransitionPageState extends State<TransitionPage>{
+ final reason=TextEditingController();
+ late final TextEditingController title,count,city,requirements;
+ late String employment;
+ String? mode,error;bool busy=false,stale=false;
+ bool get clarify=>widget.command=='Clarify';
+ @override void initState(){super.initState();final d=widget.snapshot;
+ title=TextEditingController(text:d['title'] as String?);
+ count=TextEditingController(text:d['headcount']?.toString());
+ city=TextEditingController(text:d['city'] as String?);
+ requirements=TextEditingController(text:d['requirements'] as String?);
+ employment=d['employmentType'] as String? ?? 'FullTime';mode=d['workMode'] as String?;
+ }
+ @override void dispose(){for(final c in [reason,title,count,city,requirements])c.dispose();super.dispose();}
+ Future<void> submit()async{
+ if(busy||stale)return;
+ Json? details;
+ if(clarify){
+ final n=int.tryParse(count.text);
+ if(title.text.trim().isEmpty||n==null||n<1||n>1000||requirements.text.trim().isEmpty||(city.text.trim().isEmpty&&mode!='Remote')){setState(()=>error='تحقق من تفاصيل الاحتياج');return;}
+ details={'title':title.text.trim(),'headcount':n,'city':city.text.trim(),'requirements':requirements.text.trim(),'employmentType':employment,'workMode':mode};
+ }
+ if(widget.kind!=WorkflowKind.application&&reason.text.trim().isEmpty){setState(()=>error='سبب الإجراء مطلوب');return;}
+ setState((){busy=true;error=null;});
+ try{
+ final payload=transitionPayload(widget.kind,widget.snapshot,widget.command,reason.text,details:details);
+ await widget.api.call(workflowOperation(widget.kind,widget.api.role),path:{'id':widget.id},body:payload);
+ if(mounted)Navigator.pop(context,true);
+ }catch(e){if(mounted)setState((){error=msg(e);stale=e is ApiFailure&&e.status==409;});}
+ finally{if(mounted)setState(()=>busy=false);}
+ }
+ String get frame=>widget.kind==WorkflowKind.application?'withdraw':widget.kind==WorkflowKind.job?(widget.command=='Close'?'jobClose':'jobPublish'):widget.api.role==AppRole.admin?'staffDecision':clarify?'clarify':'cancelRequest';
+ @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:operationFrame(frame,ListView(padding:EdgeInsets.zero,children:[
+ Text(commandLabel(widget.command),style:Theme.of(context).textTheme.titleLarge),
+ if(clarify)...[
+ for(final entry in [(title,'المسمى',200),(count,'العدد',4),(city,'المدينة',120),(requirements,'المتطلبات',16000)])TextField(controller:entry.$1,maxLength:entry.$3,enabled:!busy&&!stale,decoration:InputDecoration(labelText:entry.$2)),
+ employmentPicker(employment,!busy&&!stale?(v)=>setState(()=>employment=v!):null),
+ modePicker(mode,!busy&&!stale?(v)=>setState(()=>mode=v):null),
+ ],
+ if(widget.kind!=WorkflowKind.application)TextField(controller:reason,maxLength:widget.kind==WorkflowKind.job?1000:4000,enabled:!busy&&!stale,decoration:const InputDecoration(labelText:'سبب الإجراء')),
+ if(error!=null)Text(error!),
+ action(stale?'العودة لتحميل أحدث نسخة':busy?'جارٍ التنفيذ':'تأكيد الإجراء',stale?()=>Navigator.pop(context):busy?null:submit),
+ if(!busy)TextButton(onPressed:()=>Navigator.pop(context),child:const Text('إلغاء')),
+ ]),()=>Navigator.pop(context),subtitle:commandLabel(widget.command))));
+}
+const _employment=['FullTime','PartTime','Contract','Internship','Temporary'];
+const _modes=['OnSite','Remote','Hybrid'];
+Widget employmentPicker(String value,ValueChanged<String?>? change)=>DropdownButtonFormField<String>(initialValue:value,decoration:const InputDecoration(labelText:'نوع الدوام'),items:[for(final x in _employment)DropdownMenuItem(value:x,child:Text(label(x)))],onChanged:change);
+Widget modePicker(String? value,ValueChanged<String?>? change)=>DropdownButtonFormField<String>(initialValue:value??'',decoration:const InputDecoration(labelText:'نمط العمل'),items:[const DropdownMenuItem(value:'',child:Text('غير مصنف')),for(final x in _modes)DropdownMenuItem(value:x,child:Text(label(x)))],onChanged:change==null?null:(v)=>change(v==''?null:v));
+
+class JobEditor extends StatefulWidget{
+ final MobileApi api;final Json snapshot;final bool create;
+ const JobEditor({super.key,required this.api,required this.snapshot,required this.create});
+ @override State<JobEditor> createState()=>_JobEditorState();
+}
+class _JobEditorState extends State<JobEditor>{
+ late final TextEditingController title,description,city,category,experience,expiry;
+ final reason=TextEditingController();
+ late String employment;String? mode,error;bool busy=false,stale=false;
+ @override void initState(){super.initState();final d=widget.snapshot;
+ title=TextEditingController(text:d['title'] as String?);description=TextEditingController(text:(d['description']??d['requirements']) as String?);
+ city=TextEditingController(text:d['city'] as String?);category=TextEditingController(text:d['category'] as String?);
+ experience=TextEditingController(text:d['minimumExperienceYears']?.toString());expiry=TextEditingController(text:d['expiresAt'] as String?);
+ employment=d['employmentType'] as String? ?? 'FullTime';mode=d['workMode'] as String?;
+ }
+ @override void dispose(){for(final c in [title,description,city,category,experience,expiry,reason])c.dispose();super.dispose();}
+ Future<void> submit()async{
+ if(busy||stale)return;
+ final years=int.tryParse(experience.text),end=DateTime.tryParse(expiry.text);
+ if(title.text.trim().isEmpty||description.text.trim().isEmpty||reason.text.trim().isEmpty||(city.text.trim().isEmpty&&mode!='Remote')||experience.text.isNotEmpty&&(years==null||years<0||years>50)||expiry.text.isNotEmpty&&(end==null||!end.isUtc)){setState(()=>error='تحقق من البيانات؛ تاريخ الانتهاء اختياري ويجب أن يكون بتوقيت UTC');return;}
+ final details={'title':title.text.trim(),'description':description.text.trim(),'city':city.text.trim(),'employmentType':employment,'category':category.text.trim().isEmpty?null:category.text.trim(),'minimumExperienceYears':years,'workMode':mode,'expiresAt':end?.toIso8601String()};
+ setState((){busy=true;error=null;});
+ try{
+ await widget.api.call(widget.create?'CreateStaffJob':'EditStaffJob',path:widget.create?{}:{'id':widget.snapshot['id']},body:{if(widget.create)'staffingRequestId':widget.snapshot['id'] else 'revision':widget.snapshot['revision'],'details':details,'reason':reason.text.trim()});
+ if(mounted)Navigator.pop(context,true);
+ }catch(e){if(mounted)setState((){error=msg(e);stale=e is ApiFailure&&e.status==409;});}finally{if(mounted)setState(()=>busy=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:operationFrame(widget.create?'jobCreate':'jobEdit',ListView(padding:EdgeInsets.zero,children:[
+ for(final e in [(title,'عنوان الإعلان',200),(description,'الوصف والمتطلبات',16000),(city,'المدينة',120),(category,'التصنيف (اختياري)',120),(experience,'سنوات الخبرة (اختياري)',2),(expiry,'تاريخ الانتهاء UTC (اختياري)',40),(reason,'سبب الإجراء',1000)])TextField(controller:e.$1,enabled:!busy&&!stale,maxLength:e.$3,decoration:InputDecoration(labelText:e.$2)),
+ employmentPicker(employment,!busy&&!stale?(v)=>setState(()=>employment=v!):null),
+ modePicker(mode,!busy&&!stale?(v)=>setState(()=>mode=v):null),
+ if(error!=null)Text(error!),action(stale?'عودة لتحديث البيانات':busy?'جارٍ الحفظ':widget.create?'حفظ مسودة الإعلان':'حفظ التعديل',stale?()=>Navigator.pop(context):busy?null:submit),
+ ]),()=>Navigator.pop(context))));
+}
+
+class ProfilePage extends StatefulWidget{
+ final MobileApi api;const ProfilePage({super.key,required this.api});
+ @override State<ProfilePage> createState()=>_ProfilePageState();
+}
+class _ProfilePageState extends State<ProfilePage>{
+ final name=TextEditingController(),headline=TextEditingController(),city=TextEditingController(),summary=TextEditingController();
+ Json? data;String? error;bool busy=true;
+ @override void initState(){super.initState();load();}
+ @override void dispose(){for(final c in [name,headline,city,summary])c.dispose();super.dispose();}
+ void accept(Json d){data=d;name.text=d['displayName'] as String? ?? '';headline.text=d['headline'] as String? ?? '';city.text=d['city'] as String? ?? '';summary.text=d['summary'] as String? ?? '';}
+ Future<void> load()async{
+ setState((){busy=true;error=null;data=null;});
+ try{final d=await widget.api.call('ReadCandidateProfile');if(mounted)setState(()=>accept(d as Json));}
+ catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> save()async{
+ if(busy||data==null)return;
+ if(name.text.trim().isEmpty){setState(()=>error='الاسم مطلوب');return;}
+ setState((){busy=true;error=null;});
+ try{
+ final d=await widget.api.call('UpdateCandidateProfile',body:{'version':data!['version'],'displayName':name.text.trim(),'headline':headline.text.trim(),'city':city.text.trim(),'summary':summary.text.trim(),'experience':data!['experience'],'education':data!['education'],'skills':data!['skills'],'preferences':data!['preferences']});
+ if(mounted){setState(()=>accept(d as Json));ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم الحفظ')));}
+ }catch(e){if(mounted)setState((){error=msg(e);if(e is ApiFailure&&e.status==409)data=null;});}finally{if(mounted)setState(()=>busy=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:operationFrame('profile',ListView(padding:EdgeInsets.zero,children:[
+ if(busy)const LinearProgressIndicator(),
+ if(data!=null)...[
+ for(final e in [(name,'الاسم',160),(headline,'المسمى',160),(city,'المدينة',120),(summary,'نبذة',4000)])TextField(controller:e.$1,enabled:!busy,maxLength:e.$3,decoration:InputDecoration(labelText:e.$2)),
+ action('حفظ التعديلات',busy?null:save),
+ ],
+ if(error!=null)...[Text(error!),if(data==null)TextButton(onPressed:busy?null:load,child:const Text('إعادة التحميل'))],
+ ]),()=>Navigator.pop(context))));
+}
+class NotificationPage extends StatefulWidget{
+ final MobileApi api;const NotificationPage({super.key,required this.api});
+ @override State<NotificationPage> createState()=>_NotificationPageState();
+}
+class _NotificationPageState extends State<NotificationPage>{
+ List<Json> items=[];Json? cursor;bool busy=false;String? error;
+ @override void initState(){super.initState();load();}
+ Future<void> load({bool more=false})async{
+ if(busy)return;setState((){busy=true;error=null;if(!more){items=[];cursor=null;}});
+ try{final d=await widget.api.call('ListNotifications',query:{'limit':'20',if(more&&cursor!=null)...{'before':cursor!['createdAt'],'beforeId':cursor!['id']}}) as Json;
+ if(mounted)setState((){items.addAll(records(d));cursor=d['next'] as Json?;});}
+ catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> mark(Json row)async{
+ if(busy)return;setState(()=>busy=true);
+ try{await widget.api.call('MarkNotification',path:{'id':row['id']},body:{'read':true});}
+ catch(e){if(mounted)setState(()=>error=msg(e));return;}
+ finally{if(mounted)setState(()=>busy=false);}
+ if(mounted)await load();
+ }
+ @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:operationFrame('notifications',ListView(padding:EdgeInsets.zero,children:[
+ if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),if(!busy&&items.isEmpty&&error==null)const Text('لا توجد إشعارات'),
+ for(final n in items)Card(child:ListTile(title:Text(textValue(n['body'])),subtitle:Text(textValue(n['createdAt'])),trailing:n['readAt']==null?TextButton(onPressed:busy?null:()=>mark(n),child:const Text('كمقروء')):const Icon(Icons.done))),
+ if(cursor!=null)TextButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
+ TextButton(onPressed:busy?null:()=>load(),child:const Text('تحديث')),
+ ]),()=>Navigator.pop(context))));
+}

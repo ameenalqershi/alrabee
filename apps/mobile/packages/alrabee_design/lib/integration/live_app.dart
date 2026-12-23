@@ -1,0 +1,269 @@
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import '../catalog.dart';
+import 'api.dart';
+import 'figma_bindings.dart';
+import 'display.dart';
+import 'workflow.dart';
+import 'account.dart';
+import 'cv.dart';
+
+List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
+
+
+class LiveApp extends StatefulWidget {
+ final AppRole role; final String title; final List<DesignScreen> designs; final MobileApi? api;
+ const LiveApp({super.key,required this.role,required this.title,required this.designs,this.api});
+ @override State<LiveApp> createState()=>_LiveAppState();
+}
+class _LiveAppState extends State<LiveApp>{
+ MobileApi? api;
+ @override void initState(){super.initState();api=widget.api;
+  const origin=String.fromEnvironment('ALRABEE_API_ORIGIN');
+  if(api==null&&!kIsWeb&&origin.isNotEmpty){try{api=MobileApi(Uri.parse(origin),widget.role);}catch(_){}}
+ }
+ @override void dispose(){if(widget.api==null)api?.close();super.dispose();}
+ @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,
+ theme:ThemeData(fontFamily:'packages/alrabee_design/Tajawal',colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xffea580c)),scaffoldBackgroundColor:const Color(0xfffaf8f4),appBarTheme:const AppBarTheme(backgroundColor:Colors.white,foregroundColor:Color(0xff202124))),
+ builder:(context,child)=>Directionality(textDirection:TextDirection.rtl,child:child!),
+ home:Builder(builder:(context)=>Scaffold(appBar:AppBar(title:Text(widget.title),actions:[if(kDebugMode)IconButton(tooltip:'معاينة Figma',icon:const Icon(Icons.design_services),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Scaffold(appBar:AppBar(title:const Text('معاينة التصميم فقط')),body:ListView(children:[for(final d in visibleDesigns(widget.designs))ListTile(title:Text(d.title),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DesignPreview(screen:d))))])))))]),
+ body:api==null?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('لم يُضبط عنوان HTTPS لخادم الاختبار. معاينات Figma متاحة من شريط العنوان.'))):RoleHome(api:api!))));
+}
+class RoleHome extends StatefulWidget{
+ final MobileApi api; const RoleHome({super.key,required this.api});
+ @override State<RoleHome> createState()=>_RoleHomeState();
+}
+class _RoleHomeState extends State<RoleHome>{
+ MobileApi get api=>widget.api;
+ bool busy=false;
+ Future<void> login()async{await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>LoginPage(api:api)));if(mounted)setState((){});}
+ Future<void> logout()async{setState(()=>busy=true);try{await api.logout();}catch(_){}finally{if(mounted)setState(()=>busy=false);}}
+ Future<void> open(Widget page)async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>page));if(mounted)setState((){});}
+ Widget nav(String title,IconData icon,Widget page)=>Card(child:ListTile(leading:Icon(icon),title:Text(title),trailing:const Icon(Icons.chevron_left),onTap:()=>open(page)));
+ @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[
+  if(!api.signedIn)FilledButton(onPressed:login,child:const Text('تسجيل الدخول'))else OutlinedButton(onPressed:busy?null:logout,child:const Text('تسجيل الخروج')),
+  if(!api.signedIn&&api.role!=AppRole.admin)...[
+   nav('إنشاء حساب',Icons.person_add,AccountPage(api:api,mode:AccountMode.register)),
+   nav('تأكيد الحساب',Icons.mark_email_read,AccountPage(api:api,mode:AccountMode.confirm)),
+   nav('استعادة كلمة المرور',Icons.lock_reset,AccountPage(api:api,mode:AccountMode.recover)),
+  ],
+  if(api.role==AppRole.candidate)...[
+   nav('الرئيسية',Icons.home,JobsPage(api:api,isHome:true)),
+   nav('استكشاف الوظائف',Icons.search,JobsPage(api:api)),
+   if(api.signedIn)...[
+    nav('المحفوظة',Icons.bookmark,RecordsPage(api:api,title:'المحفوظة',operation:'ListSavedJobs',kind:'saved')),
+    nav('طلباتي',Icons.assignment,RecordsPage(api:api,title:'طلباتي',operation:'ListCandidateApplications',kind:'applications')),
+    nav('الملف الشخصي',Icons.person,ProfilePage(api:api)),
+    nav('الإشعارات',Icons.notifications,NotificationPage(api:api)),
+    nav('السير الذاتية',Icons.description,CvPage(api:api)),
+   ],
+  ],
+  if(api.signedIn&&api.role==AppRole.employer)...[
+   nav('طلباتي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListEmployerStaffing',kind:'staffing')),
+   nav('طلب احتياج جديد',Icons.add,StaffingForm(api:api)),
+   nav('جهات العمل',Icons.business,RecordsPage(api:api,title:'جهات العمل',operation:'ListEmployerOrganizations',kind:'organizations')),
+  ],
+  if(api.signedIn&&api.role==AppRole.admin)...[
+   nav('طلبات الاحتياج الوظيفي',Icons.assignment,RecordsPage(api:api,title:'طلبات الاحتياج',operation:'ListStaffStaffing',kind:'staffing')),
+   nav('الإعلانات',Icons.work,RecordsPage(api:api,title:'الإعلانات',operation:'ListStaffJobs',kind:'staffjobs')),
+  ],
+ ]);
+}
+class LoginPage extends StatefulWidget{
+ final MobileApi api;const LoginPage({super.key,required this.api});
+ @override State<LoginPage> createState()=>_LoginPageState();
+}
+class _LoginPageState extends State<LoginPage>{
+ final email=TextEditingController(),password=TextEditingController(),code=TextEditingController();
+ bool busy=false;String? error;
+ @override void dispose(){email.dispose();password.dispose();code.dispose();super.dispose();}
+ Future<void> submit()async{
+ if(email.text.trim().isEmpty||password.text.isEmpty||widget.api.role==AppRole.admin&&!RegExp(r'^[0-9]{6}$').hasMatch(code.text)){setState(()=>error='تحقق من بيانات الدخول');return;}
+ setState((){busy=true;error=null;});
+ try{await widget.api.login(email.text.trim(),password.text,code:widget.api.role==AppRole.admin?code.text:null);if(mounted)Navigator.pop(context,true);}
+ catch(e){if(mounted)setState(()=>error=msg(e));}
+ finally{if(mounted){password.clear();code.clear();setState(()=>busy=false);}}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:loginFrame(
+ isStaff:widget.api.role==AppRole.admin,
+ email:input(email,widget.api.role==AppRole.admin?'البريد المهني':'البريد الإلكتروني',key:const Key('email'),enabled:!busy,keyboard:TextInputType.emailAddress),
+ password:input(password,'كلمة المرور',key:const Key('password'),secret:true,enabled:!busy),
+ code:input(code,'رمز التحقق من 6 أرقام',key:const Key('mfa'),secret:true,enabled:!busy,keyboard:TextInputType.number),
+ submit:action(busy?'جارٍ التحقق':'تسجيل الدخول',busy?null:submit),
+ error:error==null?const SizedBox.shrink():Text(error!,style:const TextStyle(color:Colors.red)),back:()=>Navigator.pop(context),
+ )));
+}
+class JobsPage extends StatefulWidget{
+ final MobileApi api;final bool isHome;const JobsPage({super.key,required this.api,this.isHome=false});
+ @override State<JobsPage> createState()=>_JobsPageState();
+}
+class _JobsPageState extends State<JobsPage>{
+ final search=TextEditingController();final modes=<String>{};
+ List<Json> items=[];Json? cursor;bool busy=false;String? error;String term='';List<String> filters=[];
+ @override void initState(){super.initState();load();}
+ @override void dispose(){search.dispose();super.dispose();}
+ Future<void> load({bool more=false})async{
+ if(busy)return;
+ if(!more&&search.text.trim().length==1){setState(()=>error='أدخل حرفين على الأقل');return;}
+ setState((){busy=true;error=null;if(!more){items=[];cursor=null;term=search.text.trim();filters=modes.toList();}});
+ try{final data=await widget.api.jobs(term:term,modes:filters,cursor:more?cursor:null);if(mounted)setState((){items.addAll(records(data));cursor=data['next'] as Json?;});}
+ catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:jobsFrame(
+ isHome:widget.isHome,
+ search:widget.isHome?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Text('اعثر على الوظيفة المناسبة'),input(search,'المسمى الوظيفي أو المهارة',key:const Key('search'),onSubmit:(_)=>load())]):input(search,'المسمى الوظيفي أو المهارة',key:const Key('search'),onSubmit:(_)=>load()),
+ filters:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final m in ['OnSite','Remote','Hybrid'])Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:FilterChip(label:Text(label(m)),selected:modes.contains(m),onSelected:busy?null:(v)=>setState(()=>v?modes.add(m):modes.remove(m)))),TextButton(onPressed:busy?null:()=>load(),child:const Text('بحث'))])),
+ results:ListView(padding:EdgeInsets.zero,children:[
+ if(busy)const Center(child:CircularProgressIndicator()),
+ if(error!=null)...[Text(error!),TextButton(onPressed:busy?null:()=>load(),child:const Text('إعادة المحاولة'))],
+ if(!busy&&error==null&&items.isEmpty)const Text('لا توجد نتائج'),
+ for(final job in items)Padding(padding:const EdgeInsets.only(bottom:12),child:FigmaJobCard(title:textValue(job['title']),subtitle:confidential,metadata:[if((job['city']??'')!='')textValue(job['city']),label(job['employmentType']),label(job['workMode'])].join(' • '),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>JobPage(api:widget.api,id:job['id']))))),
+ if(cursor!=null)OutlinedButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
+ ]),
+ back:()=>Navigator.pop(context),
+ )));
+}
+class JobPage extends StatefulWidget{
+ final MobileApi api;final String id;const JobPage({super.key,required this.api,required this.id});
+ @override State<JobPage> createState()=>_JobPageState();
+}
+class _JobPageState extends State<JobPage>{
+ Json? data;bool busy=true,writing=false;String? error;
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{
+ setState((){busy=true;error=null;data=null;});
+ try{final x=await widget.api.call('ReadPublicJob',path:{'id':widget.id});if(mounted)setState(()=>data=x as Json);}
+ catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> save()async{
+ setState(()=>writing=true);
+ try{await widget.api.call('SaveJob',path:{'id':widget.id});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم الحفظ')));}
+ catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(msg(e))));}
+ finally{if(mounted)setState(()=>writing=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:detailFrame(
+ title:busy?'جارٍ التحميل':error!=null?'الوظيفة غير متاحة':textValue(data!['title']),
+ subtitle:confidential,type:data==null?'':label(data!['employmentType']),
+ description:Card(child:Padding(padding:const EdgeInsets.all(12),child:busy?const Center(child:CircularProgressIndicator()):error!=null?Column(children:[Text(error!),TextButton(onPressed:load,child:const Text('إعادة المحاولة'))]):ListView(padding:EdgeInsets.zero,children:[Text(label(data!['workMode'])),Text(textValue(data!['city'])),const Divider(),Text(textValue(data!['description']))]))),
+ applyButton:action('قدّم الآن',data!=null&&widget.api.signedIn?()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ApplyPage(api:widget.api,jobId:widget.id))):null),
+ saveButton:action(widget.api.signedIn?'حفظ الوظيفة':'سجّل الدخول أولاً',data!=null&&widget.api.signedIn&&!writing?save:null,secondary:true),
+ back:()=>Navigator.pop(context),
+ )));
+}
+class ApplyPage extends StatefulWidget{
+ final MobileApi api;final String jobId;const ApplyPage({super.key,required this.api,required this.jobId});
+ @override State<ApplyPage> createState()=>_ApplyPageState();
+}
+class _ApplyPageState extends State<ApplyPage>{
+ List<Json> cvs=[];String? selected,error;bool consent=false,busy=true,submitting=false;Json? receipt;
+ final letter=TextEditingController();
+ @override void initState(){super.initState();load();}
+ @override void dispose(){letter.dispose();super.dispose();}
+ Future<void> load()async{
+ setState((){busy=true;error=null;});
+ try{final x=records(await widget.api.call('ListCandidateCvs'));if(mounted)setState(()=>cvs=x.where((c)=>c['status']=='Clean').toList());}
+ catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> submit()async{
+ if(!consent||selected==null||submitting)return;
+ setState((){submitting=true;error=null;});
+ try{final r=await widget.api.call('SubmitApplication',path:{'id':widget.jobId},body:{'documentId':selected,'consentVersion':'cv-sharing-v1','coverLetter':letter.text.trim().isEmpty?null:letter.text.trim()});if(mounted)setState(()=>receipt=r as Json);}
+ catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>submitting=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:receipt!=null?receiptFrame(textValue(receipt!['id']),()=>Navigator.pop(context)):applicationFrame(back:()=>Navigator.pop(context),form:ListView(padding:EdgeInsets.zero,children:[
+ if(busy)const CircularProgressIndicator(),if(!busy&&cvs.isEmpty)const Text('لا توجد سيرة ذاتية مفحوصة وجاهزة.'),
+ TextButton(onPressed:busy||submitting?null:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>CvPage(api:widget.api)));if(mounted){setState(()=>selected=null);await load();}},child:const Text('رفع وإدارة السير الذاتية')),
+ for(final c in cvs)ListTile(title:Text(textValue(c['name'])),trailing:Icon(selected==c['id']?Icons.radio_button_checked:Icons.radio_button_off),onTap:submitting?null:()=>setState(()=>selected=c['id'] as String)),
+ TextField(controller:letter,maxLength:8000,maxLines:3,enabled:!submitting,decoration:const InputDecoration(labelText:'رسالة التقديم (اختياري)')),
+ CheckboxListTile(value:consent,onChanged:submitting?null:(v)=>setState(()=>consent=v??false),title:const Text('أوافق على مشاركة السيرة مع إدارة الربيع لمعالجة طلبي')),
+ FilledButton(onPressed:!busy&&!submitting&&consent&&selected!=null?submit:null,child:const Text('إرسال الطلب')),
+ if(error!=null)Text(error!),
+ ]))));
+}
+class ObjectPage extends StatefulWidget{
+ final MobileApi api;final String title,operation;final Map<String,String> fields,path;
+ const ObjectPage({super.key,required this.api,required this.title,required this.operation,required this.fields,this.path=const{}});
+ @override State<ObjectPage> createState()=>_ObjectPageState();
+}
+class _ObjectPageState extends State<ObjectPage>{
+ late Future<dynamic> future;
+ @override void initState(){super.initState();future=widget.api.call(widget.operation,path:widget.path);}
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.title)),body:FutureBuilder(future:future,builder:(context,s){
+ if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
+ if(s.hasError)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(msg(s.error!)),TextButton(onPressed:()=>setState(()=>future=widget.api.call(widget.operation,path:widget.path)),child:const Text('إعادة المحاولة'))]));
+ final data=s.data as Json;return ListView(padding:const EdgeInsets.all(16),children:[for(final f in widget.fields.entries)ListTile(title:Text(f.value),subtitle:Text(label(data[f.key])))]);
+ }));
+}
+class RecordsPage extends StatefulWidget{
+ final MobileApi api;final String title,operation,kind;
+ const RecordsPage({super.key,required this.api,required this.title,required this.operation,required this.kind});
+ @override State<RecordsPage> createState()=>_RecordsPageState();
+}
+class _RecordsPageState extends State<RecordsPage>{
+ List<Json> items=[];Map<String,dynamic>? next;bool busy=false;String? error;
+ @override void initState(){super.initState();load();}
+ Future<void> load({bool more=false})async{
+ if(busy)return;setState((){busy=true;error=null;if(!more){items=[];next=null;}});
+ try{final x=await widget.api.call(widget.operation,query:more?next??{}:{});final list=records(x);Map<String,dynamic>? n;
+ if(x is Json&&x['next'] is Json){final c=x['next'] as Json;n=widget.kind=='saved'?{'beforeSavedAt':c['savedAt'],'beforeJobId':c['jobId']}:{'beforeCreatedAt':c['createdAt'],'beforeId':c['id']};}
+ if(x is List&&list.length==50&&['staffing','staffjobs'].contains(widget.kind))n={'after':list.last['id']};
+ if(mounted)setState((){items.addAll(list);next=n;});}
+ catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> remove(String id)async{
+ if(busy)return;setState(()=>busy=true);
+ try{await widget.api.call('RemoveSavedJob',path:{'id':id});if(mounted)setState(()=>items.removeWhere((r)=>r['jobId']==id));}
+ catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> open(Json row)async{
+ final k=widget.kind;Widget? page;
+ if(k=='saved'&&row['job']!=null){page=JobPage(api:widget.api,id:row['jobId']);}
+ if(k=='staffing'){page=WorkflowDetail(api:widget.api,id:row['id'],kind:WorkflowKind.staffing);}
+ if(k=='applications'){page=WorkflowDetail(api:widget.api,id:row['id'],kind:WorkflowKind.application);}
+ if(k=='staffjobs'){page=WorkflowDetail(api:widget.api,id:row['id'],kind:WorkflowKind.job);}
+ if(page!=null){await Navigator.push(context,MaterialPageRoute(builder:(_)=>page!));if(mounted)await load();}
+ }
+ @override Widget build(BuildContext context){
+ final content=ListView(padding:const EdgeInsets.all(4),children:[
+ if(busy)const Center(child:CircularProgressIndicator()),if(error!=null)Text(error!),if(!busy&&error==null&&items.isEmpty)const Text('لا توجد نتائج'),
+ for(final r in items)Card(child:ListTile(title:Text(textValue(widget.kind=='saved'?((r['job'] as Json?)?['title']??'وظيفة غير متاحة'):(r['title']??r['jobTitle']??r['name']??'طلب'))),subtitle:Text(label(r['status']??r['availability'])),onTap:()=>open(r),trailing:widget.kind=='saved'?IconButton(onPressed:busy?null:()=>remove(r['jobId']),icon:const Icon(Icons.delete_outline)):null)),
+ if(next!=null)OutlinedButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
+ TextButton(onPressed:busy?null:()=>load(),child:const Text('تحديث')),
+]);
+ if(['saved','applications','staffing'].contains(widget.kind)){
+  final k=widget.kind=='staffing'?(widget.api.role==AppRole.admin?'admin':'employer'):widget.kind;
+  return Scaffold(body:FigmaViewport(child:recordsFrame(k,content,()=>Navigator.pop(context),create:k=='employer'?()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffingForm(api:widget.api))):null)));
+ }
+ return Scaffold(appBar:AppBar(title:Text(widget.title)),body:content);
+ }
+}
+class StaffingForm extends StatefulWidget{
+ final MobileApi api;const StaffingForm({super.key,required this.api});
+ @override State<StaffingForm> createState()=>_StaffingFormState();
+}
+class _StaffingFormState extends State<StaffingForm>{
+ final title=TextEditingController(),count=TextEditingController(text:'1'),city=TextEditingController(),req=TextEditingController();
+ List<Json> orgs=[];String? org,error;String type='FullTime',mode='OnSite';bool busy=true,submitting=false;Json? receipt,pending;String? key;
+ @override void initState(){super.initState();load();}
+ @override void dispose(){title.dispose();count.dispose();city.dispose();req.dispose();super.dispose();}
+ Future<void> load()async{try{final list=records(await widget.api.call('ListEmployerOrganizations'));if(mounted)setState(()=>orgs=list.where((x)=>const ['Pending','Verified'].contains(x['status'])).toList());}catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}}
+ Future<void> send()async{
+ if(submitting)return;final n=int.tryParse(count.text);
+ if(pending==null){if(org==null||title.text.trim().isEmpty||n==null||n<1||n>1000||req.text.trim().isEmpty||(city.text.trim().isEmpty&&mode!='Remote')){setState(()=>error='تحقق من حقول الاحتياج');return;}
+ pending={'organizationId':org,'details':{'title':title.text.trim(),'headcount':n,'city':city.text.trim(),'employmentType':type,'requirements':req.text.trim(),'workMode':mode}};
+ final r=Random.secure();key=List.generate(24,(_)=>r.nextInt(256).toRadixString(16).padLeft(2,'0')).join();}
+ setState((){submitting=true;error=null;});
+ try{final data=await widget.api.call('SubmitStaffing',body:pending,headers:{'Idempotency-Key':key!});if(mounted)setState(()=>receipt=data as Json);}
+ catch(e){if(mounted)setState((){error=msg(e);if(e is ApiFailure&&e.status==400){pending=null;key=null;}});}
+ finally{if(mounted)setState(()=>submitting=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:receipt!=null?operationFrame('staffingReceipt',const SizedBox.shrink(),()=>Navigator.pop(context,true),subtitle:'رقم الطلب: '+textValue(receipt!['id'])):operationFrame('staffingForm',ListView(padding:EdgeInsets.zero,children:[
+ if(busy)const CircularProgressIndicator(),if(!busy&&orgs.isEmpty)const Text('لا توجد جهة عمل مؤهلة'),
+ DropdownButton<String>(value:org,hint:const Text('جهة العمل'),items:[for(final o in orgs)DropdownMenuItem(value:o['id'] as String,child:Text(textValue(o['name'])))],onChanged:pending!=null?null:(v)=>setState(()=>org=v)),
+ for(final entry in [(title,'المسمى',200),(count,'العدد',4),(city,'المدينة',120),(req,'المتطلبات',16000)])TextField(controller:entry.$1,maxLength:entry.$3,enabled:pending==null,decoration:InputDecoration(labelText:entry.$2)),
+ DropdownButton<String>(value:type,items:[for(final t in ['FullTime','PartTime','Contract','Internship','Temporary'])DropdownMenuItem(value:t,child:Text(label(t)))],onChanged:pending!=null?null:(v)=>setState(()=>type=v!)),
+ DropdownButton<String>(value:mode,items:[for(final m in ['OnSite','Remote','Hybrid'])DropdownMenuItem(value:m,child:Text(label(m)))],onChanged:pending!=null?null:(v)=>setState(()=>mode=v!)),
+ if(error!=null)Text(error!),FilledButton(onPressed:busy||submitting?null:send,child:Text(pending==null?'إرسال الاحتياج':'إعادة إرسال نفس الطلب')),
+ ]),()=>Navigator.pop(context))));
+}
