@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../catalog.dart';
@@ -17,6 +18,7 @@ import 'account_review.dart';
 import 'readiness.dart';
 import 'interview_queue.dart';
 import 'workflow_history.dart';
+import 'record_paging.dart';
 
 List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
 
@@ -28,16 +30,30 @@ class LiveApp extends StatefulWidget {
 }
 class _LiveAppState extends State<LiveApp>{
  MobileApi? api;
+ GlobalKey<NavigatorState> navigatorKey=GlobalKey<NavigatorState>();
+ StreamSubscription<SessionChange>? sessionSubscription;
+ int sessionGeneration=0;
  @override void initState(){super.initState();api=widget.api;
   const origin=String.fromEnvironment('ALRABEE_API_ORIGIN');
   if(api==null&&!kIsWeb&&origin.isNotEmpty){try{api=MobileApi(Uri.parse(origin),widget.role);}catch(_){}}
+  sessionSubscription=api?.sessionChanges.listen(onSessionChange);
  }
- @override void dispose(){if(widget.api==null)api?.close();super.dispose();}
- @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,
+ void onSessionChange(SessionChange change){
+ if(!mounted)return;
+ if(change==SessionChange.signedOut){
+ // Discard the entire private route stack, not just the visible page.
+ setState((){
+ sessionGeneration++;
+ navigatorKey=GlobalKey<NavigatorState>();
+ });
+ }else{setState((){});}
+ }
+ @override void dispose(){unawaited(sessionSubscription?.cancel());if(widget.api==null)api?.close();super.dispose();}
+ @override Widget build(BuildContext context)=>MaterialApp(navigatorKey:navigatorKey,debugShowCheckedModeBanner:false,
  theme:ThemeData(fontFamily:'packages/alrabee_design/Tajawal',colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xffea580c)),scaffoldBackgroundColor:const Color(0xfffaf8f4),appBarTheme:const AppBarTheme(backgroundColor:Colors.white,foregroundColor:Color(0xff202124))),
  builder:(context,child)=>Directionality(textDirection:TextDirection.rtl,child:child!),
  home:Builder(builder:(context)=>Scaffold(appBar:AppBar(title:Text(widget.title),actions:[if(kDebugMode)IconButton(tooltip:'معاينة Figma',icon:const Icon(Icons.design_services),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Scaffold(appBar:AppBar(title:const Text('معاينة التصميم فقط')),body:ListView(children:[for(final d in visibleDesigns(widget.designs))ListTile(title:Text(d.title),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DesignPreview(screen:d))))])))))]),
- body:api==null?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('لم يُضبط عنوان HTTPS لخادم الاختبار. معاينات Figma متاحة من شريط العنوان.'))):RoleHome(api:api!))));
+ body:api==null?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('لم يُضبط عنوان HTTPS لخادم الاختبار. معاينات Figma متاحة من شريط العنوان.'))):RoleHome(key:ValueKey(sessionGeneration),api:api!))));
 }
 class RoleHome extends StatefulWidget{
  final MobileApi api; const RoleHome({super.key,required this.api});
@@ -140,20 +156,21 @@ class _LoginPageState extends State<LoginPage>{
  bool busy=false;String? error;
  @override void dispose(){email.dispose();password.dispose();code.dispose();super.dispose();}
  Future<void> submit()async{
+ if(busy)return;
  if(email.text.trim().isEmpty||password.text.isEmpty||widget.api.role==AppRole.admin&&!RegExp(r'^[0-9]{6}$').hasMatch(code.text)){setState(()=>error='تحقق من بيانات الدخول');return;}
  setState((){busy=true;error=null;});
  try{await widget.api.login(email.text.trim(),password.text,code:widget.api.role==AppRole.admin?code.text:null);if(mounted)Navigator.pop(context,true);}
  catch(e){if(mounted)setState(()=>error=msg(e));}
  finally{if(mounted){password.clear();code.clear();setState(()=>busy=false);}}
  }
- @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:loginFrame(
+ @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(body:FigmaViewport(child:loginFrame(
  isStaff:widget.api.role==AppRole.admin,
  email:input(email,widget.api.role==AppRole.admin?'البريد المهني':'البريد الإلكتروني',key:const Key('email'),enabled:!busy,keyboard:TextInputType.emailAddress),
  password:input(password,'كلمة المرور',key:const Key('password'),secret:true,enabled:!busy),
  code:input(code,'رمز التحقق من 6 أرقام',key:const Key('mfa'),secret:true,enabled:!busy,keyboard:TextInputType.number),
  submit:action(busy?'جارٍ التحقق':'تسجيل الدخول',busy?null:submit),
- error:error==null?const SizedBox.shrink():Text(error!,style:const TextStyle(color:Colors.red)),back:()=>Navigator.pop(context),
- )));
+ error:error==null?const SizedBox.shrink():Text(error!,style:const TextStyle(color:Colors.red)),back:(){if(!busy)Navigator.pop(context);},
+ ))));
 }
 class JobsPage extends StatefulWidget{
  final MobileApi api;final bool isHome;const JobsPage({super.key,required this.api,this.isHome=false});
@@ -270,15 +287,20 @@ class RecordsPage extends StatefulWidget{
  @override State<RecordsPage> createState()=>_RecordsPageState();
 }
 class _RecordsPageState extends State<RecordsPage>{
- List<Json> items=[];Map<String,dynamic>? next;bool busy=false;String? error;
+ List<Json> items=[];Map<String,dynamic>? next;bool busy=false;String? error,status;bool failedMore=false;
  @override void initState(){super.initState();load();}
  Future<void> load({bool more=false})async{
- if(busy)return;setState((){busy=true;error=null;if(!more){items=[];next=null;}});
- try{final x=await widget.api.call(widget.operation,query:more?next??{}:{});final list=records(x);Map<String,dynamic>? n;
- if(x is Json&&x['next'] is Json){final c=x['next'] as Json;n=widget.kind=='saved'?{'beforeSavedAt':c['savedAt'],'beforeJobId':c['jobId']}:{'beforeCreatedAt':c['createdAt'],'beforeId':c['id']};}
- if(x is List&&list.length==50&&['staffing','staffjobs'].contains(widget.kind))n={'after':list.last['id']};
- if(mounted)setState((){items.addAll(list);next=n;});}
- catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
+ if(busy||more&&next==null)return;
+ final cursor=more?next:null;
+ setState((){busy=true;error=null;failedMore=false;if(!more){items=[];next=null;}});
+ try{
+ final x=await widget.api.call(widget.operation,query:recordQuery(widget.kind,status,cursor));
+ final n=recordNext(widget.kind,x);
+ if(cursor!=null&&n!=null&&mapEquals(cursor,n))throw const FormatException('Repeated cursor');
+ final updated=mergeRecordPages(widget.kind,items,records(x));
+ if(mounted)setState((){items=updated;next=n;});
+ }catch(e){if(mounted)setState((){error=msg(e);failedMore=more;});}
+ finally{if(mounted)setState(()=>busy=false);}
  }
  Future<void> remove(String id)async{
  if(busy)return;setState(()=>busy=true);
@@ -295,14 +317,15 @@ class _RecordsPageState extends State<RecordsPage>{
  }
  @override Widget build(BuildContext context){
  final content=ListView(padding:const EdgeInsets.all(4),children:[
- if(busy)const Center(child:CircularProgressIndicator()),if(error!=null)Text(error!),if(!busy&&error==null&&items.isEmpty)const Text('لا توجد نتائج'),
- for(final r in items)Card(child:ListTile(title:Text(textValue(widget.kind=='saved'?((r['job'] as Json?)?['title']??'وظيفة غير متاحة'):(r['title']??r['jobTitle']??r['name']??'طلب'))),subtitle:Text(label(r['status']??r['availability'])),onTap:()=>open(r),trailing:widget.kind=='saved'?IconButton(onPressed:busy?null:()=>remove(r['jobId']),icon:const Icon(Icons.delete_outline)):null)),
+ if(widget.kind=='applications')DropdownButtonFormField<String>(initialValue:status??'',decoration:const InputDecoration(labelText:'حالة الطلب'),items:[const DropdownMenuItem(value:'',child:Text('جميع الحالات')),for(final value in candidateApplicationStatuses)DropdownMenuItem(value:value,child:Text(label(value)))],onChanged:busy?null:(v){setState(()=>status=v==''?null:v);load();}),
+ if(busy)const Center(child:CircularProgressIndicator()),if(error!=null)...[Text(error!),TextButton(onPressed:busy?null:()=>load(more:failedMore),child:const Text('إعادة المحاولة'))],if(!busy&&error==null&&items.isEmpty)const Text('لا توجد نتائج'),
+ for(final r in items)Card(child:ListTile(title:Text(textValue(widget.kind=='saved'?((r['job'] as Json?)?['title']??'وظيفة غير متاحة'):(r['title']??r['jobTitle']??r['name']??'طلب'))),subtitle:Text(label(r['status']??r['availability'])),onTap:busy?null:()=>open(r),trailing:widget.kind=='saved'?IconButton(onPressed:busy?null:()=>remove(r['jobId']),icon:const Icon(Icons.delete_outline)):null)),
  if(next!=null)OutlinedButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
  TextButton(onPressed:busy?null:()=>load(),child:const Text('تحديث')),
 ]);
  if(['saved','applications','staffing','staffjobs'].contains(widget.kind)){
   final k=widget.kind=='staffing'?(widget.api.role==AppRole.admin?'admin':'employer'):widget.kind;
-  return Scaffold(body:FigmaViewport(child:recordsFrame(k,content,()=>Navigator.pop(context),create:k=='employer'?()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffingForm(api:widget.api))):null)));
+  return Scaffold(body:FigmaViewport(child:recordsFrame(k,content,()=>Navigator.pop(context),create:k=='employer'&&!busy?()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffingForm(api:widget.api)));if(mounted)await load();}:null)));
  }
  return Scaffold(appBar:AppBar(title:Text(widget.title)),body:content);
  }
