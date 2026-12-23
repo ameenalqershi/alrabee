@@ -2,6 +2,9 @@
 import 'package:flutter/material.dart';
 
 class AlrabeeSharedScreenS08 extends StatelessWidget {
+  final Map<String, Widget> slots;
+  const AlrabeeSharedScreenS08({super.key, this.slots = const {}});
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -20,6 +23,7 @@ class AlrabeeSharedScreenS08 extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              if (slots.containsKey('0:0')) slots['0:0']! else
               Positioned(
                 left: 0,
                 top: 0,
@@ -212,6 +216,7 @@ class AlrabeeSharedScreenS08 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:112')) slots['24:112']! else
               Positioned(
                 left: 24,
                 top: 112,
@@ -233,6 +238,7 @@ class AlrabeeSharedScreenS08 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:152')) slots['24:152']! else
               Positioned(
                 left: 24,
                 top: 152,
@@ -254,6 +260,7 @@ class AlrabeeSharedScreenS08 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('155:220')) slots['155:220']! else
               Positioned(
                 left: 155,
                 top: 220,
@@ -266,6 +273,7 @@ class AlrabeeSharedScreenS08 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('155:238')) slots['155:238']! else
               Positioned(
                 left: 155,
                 top: 238,
@@ -287,6 +295,7 @@ class AlrabeeSharedScreenS08 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:332')) slots['24:332']! else
               Positioned(
                 left: 24,
                 top: 332,
@@ -308,6 +317,7 @@ class AlrabeeSharedScreenS08 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:378')) slots['24:378']! else
               Positioned(
                 left: 24,
                 top: 378,
@@ -329,6 +339,7 @@ class AlrabeeSharedScreenS08 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('24:560')) slots['24:560']! else
               Positioned(
                 left: 24,
                 top: 560,
@@ -367,6 +378,7 @@ class AlrabeeSharedScreenS08 extends StatelessWidget {
                   ),
                 ),
               ),
+              if (slots.containsKey('0:766')) slots['0:766']! else
               Positioned(
                 left: 0,
                 top: 766,
