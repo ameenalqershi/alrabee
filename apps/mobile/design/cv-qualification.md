@@ -1,0 +1,3 @@
+# MOB-04 — candidate CV selection and upload
+Stacked on MOB-10 f01a016 (which depends on MOB-00). C18 uses original generated slots; native file_selector 1.1.0 PDF picker, bounded 5 MiB stream and filename/signature validation, raw PDF upload/replace, rescan and deletion confirmation. Scan status remains authoritative server response; only Clean may be selected for application. Application can navigate to C18 and refresh after return.
+Five CV tests and 25 previous tests passed (30/30). Mock HTTP and synthetic file bytes; no real CVs. Native picker OS behavior, actual scanner, live HTTP and real device builds still require qualification. No backend/web modifications.
