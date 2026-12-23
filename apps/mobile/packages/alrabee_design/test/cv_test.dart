@@ -51,7 +51,7 @@ void main(){
  final requests=<http.Request>[];
  final api=MobileApi(Uri.parse('https://example.invalid'),AppRole.candidate,client:MockClient((r)async{
  requests.add(r);
- if(r.url.path.endsWith('/login'))return http.Response(jsonEncode({'accessToken':'synthetic','refreshToken':'synthetic-refresh','session':{'accountKind':'Candidate'}}),200);
+ if(r.url.path.endsWith('/login'))return http.Response(jsonEncode({'accessToken':'synthetic','refreshToken':'synthetic-refresh','tokenType':'Bearer','session':{'accountKind':'Candidate','sessionId':'00000000-0000-4000-8000-000000000001','userId':'00000000-0000-4000-8000-000000000002','expiresAt':DateTime.now().toUtc().add(const Duration(days:1)).toIso8601String(),'accessExpiresAt':DateTime.now().toUtc().add(const Duration(minutes:10)).toIso8601String()}}),200);
  return http.Response(jsonEncode({'id':id,'status':'Clean'}),201);
  }));addTearDown(api.close);
  await api.login('test@example.invalid','synthetic-example');

@@ -52,7 +52,7 @@ class _WorkflowHistoryPageState extends State<WorkflowHistoryPage>{
  if(!busy&&error==null&&rows.isEmpty)const Text('لا توجد أحداث مسجلة'),
  for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
  Text('${r['fromStatus']==null?'البداية':label(r['fromStatus'])} ← ${label(r['toStatus'])}'),
- Text(textValue(r['occurredAt'])),
+ Text(dateText(r['occurredAt'])),
  if(r['revision']!=null)Text('الإصدار: ${r['revision']}'),
  if(widget.kind!=HistoryKind.candidateApplication)...[
  if(r['action']!=null)Text('الإجراء: ${textValue(r['action'])}'),
