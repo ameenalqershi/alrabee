@@ -9,6 +9,7 @@ import 'workflow.dart';
 import 'account.dart';
 import 'cv.dart';
 import 'employer.dart';
+import 'job_filters.dart';
 
 List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
 
@@ -102,21 +103,25 @@ class JobsPage extends StatefulWidget{
  @override State<JobsPage> createState()=>_JobsPageState();
 }
 class _JobsPageState extends State<JobsPage>{
- final search=TextEditingController();final modes=<String>{};
- List<Json> items=[];Json? cursor;bool busy=false;String? error;String term='';List<String> filters=[];
+ final search=TextEditingController();JobFilters draft=JobFilters(),applied=JobFilters();
+ List<Json> items=[];Json? cursor;bool busy=false;String? error;String term='';
  @override void initState(){super.initState();load();}
  @override void dispose(){search.dispose();super.dispose();}
  Future<void> load({bool more=false})async{
  if(busy)return;
- if(!more&&search.text.trim().length==1){setState(()=>error='أدخل حرفين على الأقل');return;}
- setState((){busy=true;error=null;if(!more){items=[];cursor=null;term=search.text.trim();filters=modes.toList();}});
- try{final data=await widget.api.jobs(term:term,modes:filters,cursor:more?cursor:null);if(mounted)setState((){items.addAll(records(data));cursor=data['next'] as Json?;});}
+ if(!more&&(search.text.trim().length==1||search.text.trim().length>100)){setState(()=>error='أدخل من حرفين إلى 100 حرف للبحث');return;}
+ if(more&&cursor==null)return;
+ setState((){busy=true;error=null;if(!more){items=[];cursor=null;term=search.text.trim();applied=draft;}});
+ try{final data=await widget.api.jobs(term:term,modes:applied.modes,cities:applied.cities,categories:applied.categories,employment:applied.employment,experienceYears:applied.experienceYears,publishedSince:applied.publishedSince,cursor:more?cursor:null);if(mounted)setState((){final seen=items.map((x)=>x['id']).toSet();items.addAll(records(data).where((x)=>seen.add(x['id'])));cursor=data['next'] as Json?;});}
  catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
  }
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:jobsFrame(
  isHome:widget.isHome,
  search:widget.isHome?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Text('اعثر على الوظيفة المناسبة'),input(search,'المسمى الوظيفي أو المهارة',key:const Key('search'),onSubmit:(_)=>load())]):input(search,'المسمى الوظيفي أو المهارة',key:const Key('search'),onSubmit:(_)=>load()),
- filters:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final m in ['OnSite','Remote','Hybrid'])Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:FilterChip(label:Text(label(m)),selected:modes.contains(m),onSelected:busy?null:(v)=>setState(()=>v?modes.add(m):modes.remove(m)))),TextButton(onPressed:busy?null:()=>load(),child:const Text('بحث'))])),
+ filters:Row(children:[Expanded(child:OutlinedButton.icon(onPressed:busy?null:()async{
+ final next=await showDialog<JobFilters>(context:context,builder:(_)=>JobFiltersDialog(initial:draft));
+ if(mounted&&next!=null){setState(()=>draft=next);await load();}
+ },icon:const Icon(Icons.tune),label:Text('تصفية (${draft.count})'))),const SizedBox(width:8),Expanded(child:action('بحث',busy?null:()=>load()))]),
  results:ListView(padding:EdgeInsets.zero,children:[
  if(busy)const Center(child:CircularProgressIndicator()),
  if(error!=null)...[Text(error!),TextButton(onPressed:busy?null:()=>load(),child:const Text('إعادة المحاولة'))],
