@@ -3,6 +3,7 @@ import 'api.dart';
 import 'display.dart';
 import 'figma_bindings.dart';
 import 'employer.dart';
+import 'interview_queue.dart';
 
 const applicationStatuses=['Submitted','Review','Interview','Accepted','Rejected','Withdrawn'];
 List<String> staffApplicationCommands(String status)=>switch(status){
@@ -169,6 +170,7 @@ class _InterviewPageState extends State<InterviewPage>{
  if(!busy&&error==null&&items.isEmpty&&permitted)const Text('لا توجد مقابلات'),
  for(final i in items)Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
  Text(interviewStatus(i['status'])),Text('الموعد: ${textValue(i['startsAt'])} · ${textValue(i['timeZone'])}'),Text('المدة: ${textValue(i['durationMinutes'])} دقيقة'),Text(i['mode']=='Remote'?'عن بعد':'حضوري'),Text(textValue(i['instructions'])),
+ TextButton(onPressed:busy||!permitted?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InterviewHistoryPage(api:api,applicationId:widget.applicationId,interviewId:i['id']))),child:const Text('سجل المقابلة')),
  for(final c in interviewCommands(api.role,i,widget.applicationStatus,DateTime.now()))TextButton(onPressed:busy||!permitted?null:()=>decide(i,c),child:Text(recruitmentCommand(c))),
  ]))),
  if(staff&&permitted&&widget.applicationStatus=='Interview'&&!items.any((i)=>const ['Invited','Confirmed'].contains(i['status'])))action('إرسال دعوة مقابلة',busy?null:invite),
