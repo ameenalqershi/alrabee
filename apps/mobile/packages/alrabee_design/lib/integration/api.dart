@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 part 'operations.g.dart';
 typedef Json = Map<String, dynamic>;
 enum AppRole { candidate, employer, admin }
+enum SessionChange { signedIn, signedOut }
 
 class Operation {
   final String method, path, scope, role, bodyKind;
@@ -28,6 +29,9 @@ class MobileApi {
   final Uri base;
   final AppRole role;
   final http.Client _client;
+  final _sessionChanges=StreamController<SessionChange>.broadcast();
+  Stream<SessionChange> get sessionChanges=>_sessionChanges.stream;
+  bool _closed=false;
   String? _access, _refresh;
   Future<void>? _refreshing;
   int _epoch=0;
@@ -36,7 +40,7 @@ class MobileApi {
   bool get signedIn => _access != null;
   MobileApi(this.base,this.role,{http.Client? client,bool allowLoopbackHttp=false}):_client=client??http.Client(){
     final local=base.host=='127.0.0.1'||base.host=='localhost'||base.host=='::1';
-    if(base.userInfo.isNotEmpty||base.hasQuery||base.hasFragment||!base.hasAuthority||
+    if(base.userInfo.isNotEmpty||(base.path.isNotEmpty&&base.path!='/')||base.hasQuery||base.hasFragment||!base.hasAuthority||
       (base.scheme!='https'&&!(allowLoopbackHttp&&local&&base.scheme=='http'))){
       throw ArgumentError('HTTPS API origin required');
     }
@@ -48,6 +52,7 @@ class MobileApi {
     final response=await call(staff?'LoginStaff':'LoginPublicAccount',body:{'email':email,'password':password,if(staff)'code':code});
     if(epoch!=_epoch)throw const ApiFailure(401);
     _setSession(response);
+    if(!_closed)_sessionChanges.add(SessionChange.signedIn);
   }
   void _setSession(dynamic response){
     final data=response as Json;
@@ -57,14 +62,23 @@ class MobileApi {
     }
     final access=data['accessToken'];
     if(access is! String||access.isEmpty)throw const FormatException('Invalid session');
+    if(role!=AppRole.admin&&(data['refreshToken'] is! String||(data['refreshToken'] as String).isEmpty))throw const FormatException('Invalid session');
     _permissions=role==AppRole.admin?(session['permissions'] as List? ?? const []).whereType<String>().toSet():{};
     _access=access; _refresh=role==AppRole.admin?null:data['refreshToken'] as String?;
   }
-  void clearSession(){_epoch++;_access=null;_refresh=null;_permissions={};}
-  void close(){clearSession();_client.close();}
+  void clearSession(){
+    final wasSignedIn=signedIn;
+    _epoch++;_access=null;_refresh=null;_permissions={};_refreshing=null;
+    if(wasSignedIn&&!_closed)_sessionChanges.add(SessionChange.signedOut);
+  }
+  void close(){
+    if(_closed)return;
+    _closed=true;clearSession();_client.close();unawaited(_sessionChanges.close());
+  }
   Future<void> logout() async {
+    final epoch=_epoch;
     try {if(signedIn) await call(role==AppRole.admin?'LogoutStaff':'LogoutPublicSession');}
-    finally {clearSession();}
+    finally {if(epoch==_epoch)clearSession();}
   }
   Future<void> _renew() async {
     final existing=_refreshing;
@@ -74,9 +88,10 @@ class MobileApi {
     final epoch=_epoch;
     final f=()async{try{final next=await call('RefreshPublicSession',body:{'refreshToken':token});if(epoch!=_epoch)throw const ApiFailure(401);_setSession(next);}catch(_){if(epoch==_epoch)clearSession();rethrow;}}();
     _refreshing=f;
-    try{await f;}finally{_refreshing=null;}
+    try{await f;}finally{if(identical(_refreshing,f))_refreshing=null;}
   }
   Future<dynamic> call(String id,{Map<String,String> path=const{},Map<String,dynamic> query=const{},Json? body,Map<String,String> headers=const{},List<int>? pdf,bool retryAuth=true}) async {
+    if(_closed)throw const ApiFailure(401);
     final op=operations[id];
     if(op==null)throw ArgumentError('Unknown contract operation');
     if(op.role!='any'&&op.role!=role.name || op.scope=='staff'&&role!=AppRole.admin || op.scope=='public'&&role==AppRole.admin || role==AppRole.admin&&['LoginPublicAccount','RegisterAccount','RefreshPublicSession','ConfirmEmail','ResendVerification','RequestPasswordRecovery','CompletePasswordRecovery'].contains(id) || role!=AppRole.admin&&id=='LoginStaff')throw const ApiFailure(403);
@@ -111,6 +126,7 @@ class MobileApi {
     if(op.scope!='anonymous'&&epoch!=_epoch)throw const ApiFailure(401);
     if(res.statusCode==401&&op.scope=='public'&&retryAuth&&_refresh!=null){
       if(sentToken==_access)await _renew();
+      if(epoch!=_epoch||!signedIn)throw const ApiFailure(401);
       return call(id,path:path,query:query,body:body,headers:headers,pdf:pdf,retryAuth:false);
     }
     if(res.statusCode==401&&op.scope!='anonymous'&&sentToken==_access)clearSession();
