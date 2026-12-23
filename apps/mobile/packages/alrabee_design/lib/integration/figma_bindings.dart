@@ -72,6 +72,10 @@ import '../generated/shared_s10.dart' as state10;
 import '../generated/shared_s11.dart' as state11;
 import '../generated/shared_s12.dart' as state12;
 import '../generated/shared_s13.dart' as state13;
+import '../generated/admin_a02.dart' as accountReview02;
+import '../generated/admin_a03.dart' as accountReview03;
+import '../generated/admin_a04.dart' as accountReview04;
+import '../generated/admin_a22.dart' as accountReview22;
 export '../generated/job_card.g.dart';
 
 typedef Slots = Map<String,Widget>;
@@ -285,5 +289,16 @@ Widget systemFrame(SystemState state,VoidCallback back,{VoidCallback? proceed,St
  SystemState.loading=>state11.AlrabeeSharedScreenS11(slots:{'24:202':slot(202,100,const Center(child:CircularProgressIndicator())),'24:328':hidden,'24:454':hidden,'24:580':hidden,'0:766':bottom(back)}),
  SystemState.success=>state12.AlrabeeSharedScreenS12(slots:slots),
  SystemState.expired=>state13.AlrabeeSharedScreenS13(slots:slots),
+ };
+}
+
+Widget accountReviewFrame(String kind,Widget content,VoidCallback back){
+ final common={'24:152':hidden,'0:766':bottom(back)};
+ return switch(kind){
+ 'accountLookup'=>accountReview02.AlrabeeAdminScreenA02(slots:{...common,'24:192':slot(194,552,content),for(final x in [24,110,196,282])'$x:258':hidden,for(final y in [310,426,542,678])'24:$y':hidden}),
+ 'accountDetail'=>accountReview03.AlrabeeAdminScreenA03(slots:{...common,'24:194':slot(194,552,content),'140:194':hidden,'256:194':hidden,for(final y in [252,372,492,650])'24:$y':hidden}),
+ 'accountDecision'=>accountReview04.AlrabeeAdminScreenA04(slots:{...common,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,462])'24:$y':hidden}),
+ 'privacyDecision'=>accountReview22.AlrabeeAdminScreenA22(slots:{...common,'24:198':slot(194,552,content),for(final y in [218,278,298,358,378,462])'24:$y':hidden}),
+ _=>throw ArgumentError.value(kind),
  };
 }

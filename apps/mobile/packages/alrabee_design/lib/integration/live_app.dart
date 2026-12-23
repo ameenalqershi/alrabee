@@ -13,6 +13,7 @@ import 'job_filters.dart';
 import 'settings.dart';
 import 'admin_console.dart';
 import 'system_states.dart';
+import 'account_review.dart';
 
 List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
 
@@ -107,6 +108,7 @@ class _RoleHomeState extends State<RoleHome>{
  nav('جهات العمل',Icons.business,OrganizationsPage(api:api)),
  ],
  if(active==MobileSection.administration&&api.signedIn)...[
+ if(api.hasPermission('ManageUsers'))nav('إدارة المستخدمين',Icons.manage_accounts,AccountLookupPage(api:api)),
  for(final item in [('dashboard','لوحة الإدارة',Icons.dashboard),('organizations','إدارة جهات العمل',Icons.business),('verification','طابور التحقق',Icons.verified),('reports','البلاغات',Icons.flag),('audit','سجل التدقيق',Icons.history),('statistics','الإحصاءات',Icons.bar_chart),('operations','مؤشرات التشغيل',Icons.monitor_heart),('privacyQueue','طلبات الخصوصية',Icons.privacy_tip),('cancellations','طلبات إلغاء الاحتياج',Icons.cancel)])
  if(consoleAllowed(api,item.$1))nav(item.$2,item.$3,AdminConsolePage(api:api,kind:item.$1)),
  if(api.hasPermission('ReviewStaffing'))...[
