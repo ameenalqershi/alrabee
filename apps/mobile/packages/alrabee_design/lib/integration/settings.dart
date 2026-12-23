@@ -166,7 +166,7 @@ class _SessionsPageState extends State<SessionsPage>{
  }
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:settingsFrame('sessions',ListView(padding:EdgeInsets.zero,children:[
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
- for(final row in items)Card(child:ListTile(title:Text(row['sessionId']==current?['sessionId']?'الجلسة الحالية':'جلسة أخرى'),subtitle:Text('تنتهي: ${textValue(row['expiresAt'])}'),trailing:staff?null:TextButton(onPressed:busy?null:()=>revoke(id:row['sessionId']),child:const Text('إنهاء')))),
+ for(final row in items)Card(child:ListTile(title:Text(row['sessionId']==current?['sessionId']?'الجلسة الحالية':'جلسة أخرى'),subtitle:Text('تنتهي: ${dateText(row['expiresAt'])}'),trailing:staff?null:TextButton(onPressed:busy?null:()=>revoke(id:row['sessionId']),child:const Text('إنهاء')))),
  if(!staff&&current!=null)action('إنهاء جميع الجلسات بما فيها الحالية',busy?null:()=>revoke(all:true),secondary:true),
  TextButton(onPressed:busy?null:load,child:const Text('تحديث')),
  ]),()=>Navigator.pop(context))));
