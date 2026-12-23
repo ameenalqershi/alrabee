@@ -63,7 +63,7 @@ class _InterviewQueuePageState extends State<InterviewQueuePage>{
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  if(!busy&&error==null&&rows.isEmpty)const Text('لا توجد مقابلات مطابقة'),
  for(final row in rows)Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
- Text(interviewStatus(row['status'])),Text(textValue(row['startsAt'])),Text(textValue(row['timeZone'])),
+ Text(interviewStatus(row['status'])),Text(dateText(row['startsAt'],keepOffset:true)),Text(textValue(row['timeZone'])),
  Text('معرّف الطلب: ${textValue(row['applicationId'])}'),
  TextButton(onPressed:busy?null:()=>open(row),child:const Text('سجل المقابلة')),
  if(api.hasPermission('ManageApplications'))TextButton(onPressed:busy?null:()=>openApplication(row),child:const Text('إدارة مقابلات الطلب')),
@@ -98,7 +98,7 @@ class _InterviewHistoryPageState extends State<InterviewHistoryPage>{
  if(!allowed)const Text('لا تملك صلاحية الوصول')else...[
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  if(!busy&&error==null&&rows.isEmpty)const Text('لا توجد أحداث مسجلة'),
- for(final row in rows)Card(child:ListTile(title:Text(interviewStatus(row['status'])),subtitle:Text('${textValue(row['occurredAt'])} · ${row['actorRole']=='Staff'?'الإدارة':row['actorRole']=='Candidate'?'الباحث':textValue(row['actorRole'])}'),trailing:Text('#${textValue(row['revision'])}'))),
+ for(final row in rows)Card(child:ListTile(title:Text(interviewStatus(row['status'])),subtitle:Text('${dateText(row['occurredAt'])} · ${row['actorRole']=='Staff'?'الإدارة':row['actorRole']=='Candidate'?'الباحث':textValue(row['actorRole'])}'),trailing:Text('#${textValue(row['revision'])}'))),
  TextButton(onPressed:busy?null:load,child:const Text('تحديث السجل')),
  ],
  ]),()=>Navigator.pop(context),subtitle:'سجل تغييرات المقابلة')));

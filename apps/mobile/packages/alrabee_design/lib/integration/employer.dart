@@ -137,7 +137,7 @@ class _StaffingMessagesPageState extends State<StaffingMessagesPage>{
  if(error!=null)Text(error!),
  Expanded(child:ListView(padding:EdgeInsets.zero,children:[
  if(!busy&&items.isEmpty&&error==null&&permitted)const Text('لا توجد رسائل'),
- for(final m in items)Card(child:ListTile(title:Text(textValue(m['body'])),subtitle:Text('${m['senderRole']=='Employer'?'جهة العمل':'إدارة الربيع'} · ${textValue(m['createdAt'])}'))),
+ for(final m in items)Card(child:ListTile(title:Text(textValue(m['body'])),subtitle:Text('${m['senderRole']=='Employer'?'جهة العمل':'إدارة الربيع'} · ${dateText(m['createdAt'])}'))),
  if(cursor!=null)TextButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
  TextButton(onPressed:busy||!permitted?null:()=>load(),child:const Text('تحديث الرسائل')),
  ])),
@@ -185,7 +185,7 @@ class _StaffInboxPageState extends State<StaffInboxPage>{
  if(busy)const LinearProgressIndicator(),
  if(error!=null)Text(error!),
  if(permitted&&!busy&&items.isEmpty&&error==null)const Text('لا توجد رسائل واردة'),
- for(final m in items)Card(child:ListTile(title:Text(textValue(m['body'])),subtitle:Text(textValue(m['createdAt'])),onTap:busy?null:()=>open(m))),
+ for(final m in items)Card(child:ListTile(title:Text(textValue(m['body'])),subtitle:Text(dateText(m['createdAt'])),onTap:busy?null:()=>open(m))),
  if(cursor!=null)TextButton(onPressed:busy?null:()=>load(more:true),child:const Text('عرض المزيد')),
  TextButton(onPressed:busy||!permitted?null:()=>load(),child:const Text('تحديث')),
  ]),()=>Navigator.pop(context),subtitle:'الرسائل الواردة من جهات العمل')));

@@ -170,7 +170,7 @@ class _InterviewPageState extends State<InterviewPage>{
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  if(!busy&&error==null&&items.isEmpty&&permitted)const Text('لا توجد مقابلات'),
  for(final i in items)Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
- Text(interviewStatus(i['status'])),Text('الموعد: ${textValue(i['startsAt'])} · ${textValue(i['timeZone'])}'),Text('المدة: ${textValue(i['durationMinutes'])} دقيقة'),Text(i['mode']=='Remote'?'عن بعد':'حضوري'),Text(textValue(i['instructions'])),
+ Text(interviewStatus(i['status'])),Text('الموعد: ${dateText(i['startsAt'],keepOffset:true)} · ${textValue(i['timeZone'])}'),Text('المدة: ${textValue(i['durationMinutes'])} دقيقة'),Text(i['mode']=='Remote'?'عن بعد':'حضوري'),Text(textValue(i['instructions'])),
  TextButton(onPressed:busy||!permitted?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InterviewHistoryPage(api:api,applicationId:widget.applicationId,interviewId:i['id']))),child:const Text('سجل المقابلة')),
  for(final c in interviewCommands(api.role,i,widget.applicationStatus,DateTime.now()))TextButton(onPressed:busy||!permitted?null:()=>decide(i,c),child:Text(recruitmentCommand(c))),
  ]))),
@@ -247,7 +247,7 @@ class _StaffEvaluationsPageState extends State<StaffEvaluationsPage>{
  if(!permitted)const Text('لا تملك صلاحية الوصول'),
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  if(permitted)...[
- for(final e in items)Card(child:ListTile(title:Text(textValue(e['note'])),subtitle:Text(textValue(e['createdAt'])))),
+ for(final e in items)Card(child:ListTile(title:Text(textValue(e['note'])),subtitle:Text(dateText(e['createdAt'])))),
  if(items.isEmpty&&!busy&&error==null)const Text('لا توجد تقييمات'),
  if(canEvaluate(widget.candidate))...[
  const Text('ملاحظة داخلية يكتبها الموظف؛ لا ترسل للباحث ولا تغير حالة الطلب.'),

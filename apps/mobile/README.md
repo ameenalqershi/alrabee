@@ -15,3 +15,10 @@ Refer to docs/design-handoff.md and docs/ui-api-integration.md at repository roo
 ## Reproduce diagnostic images
 
 After regeneration, run from this directory: `(cd design && node ../tools/exporter/render-references.mjs decoded.json /tmp/alrabee-mobile-refs)`. For each role run `flutter test --no-pub --concurrency=1 --dart-define=EXPORT_DESIGN_EVIDENCE=true` inside the app; PNGs are written to each app build/design-evidence. Run `node tools/exporter/compare-visuals.mjs /tmp/alrabee-mobile-refs`. The report is diagnostic only, using reconstructed Figma glyph outlines and geometry; no official screenshot calibration or independent acceptance is implied.
+
+## Live verification against a development backend
+
+Two opt-in checks run the real apps and API layer against a local development backend (never production). Both are skipped unless their settings are given, so offline `flutter test` runs are unaffected. Use synthetic accounts only.
+
+1. API journey (package): `ALRABEE_LIVE_API=https://127.0.0.1:8443 ALRABEE_LIVE_CA=<dev ca.crt> ALRABEE_LIVE_MAILPIT=http://127.0.0.1:8025 ALRABEE_LIVE_ADMIN=<json with email, password, seed> flutter test --no-pub test/live` in `packages/alrabee_design`. It registers an employer and a candidate, verifies an organization, approves a staffing request, publishes a job, uploads a CV, applies, evaluates, schedules and confirms an interview, accepts, and signs every role out.
+2. UI tour (each app): generate a Linux runner once (`flutter create --platforms=linux .`), trust the dev CA in the system store, start an X server (for example `Xvfb :99`), then run `DISPLAY=:99 flutter test integration_test -d linux --dart-define=ALRABEE_API_ORIGIN=https://127.0.0.1:8443 --dart-define=TOUR_EMAIL=… --dart-define=TOUR_PASSWORD=…` (staff also `--dart-define=TOUR_TOTP_SEED=…`; add `--dart-define=TOUR_SHOTS=/tmp/shots` for screenshots, which needs ImageMagick `import`). The tour signs in, opens every navigation entry of the role and the first record of each list, fails on any uncaught exception or load-failure message, then signs out.
