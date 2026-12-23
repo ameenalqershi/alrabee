@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 root=Path(__file__).resolve().parents[2]
 generated=root/'packages/alrabee_design/lib/generated'
-names=['candidate_01','candidate_02','candidate_03','candidate_04','candidate_05','candidate_06','candidate_07','candidate_08','candidate_09','admin_a24','employer_r01','admin_a26','employer_r02','employer_r03','employer_r04','employer_r05','employer_r06','admin_a27','admin_a28','candidate_c16','candidate_c26','candidate_c22','admin_a29','admin_a30','admin_a31','admin_a32']
+names=['candidate_01','candidate_02','candidate_03','candidate_04','candidate_05','candidate_06','candidate_07','candidate_08','candidate_09','admin_a24','employer_r01','admin_a26','employer_r02','employer_r03','employer_r04','employer_r05','employer_r06','admin_a27','admin_a28','candidate_c16','candidate_c26','candidate_c22','admin_a29','admin_a30','admin_a31','admin_a32','candidate_10','shared_s01','shared_s02','shared_s03','employer_r10','candidate_c18']
 for name in names:
  p=generated/(name+'.dart');s=p.read_text()
  if 'final Map<String, Widget> slots;' in s: continue

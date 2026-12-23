@@ -79,7 +79,7 @@ class MobileApi {
   Future<dynamic> call(String id,{Map<String,String> path=const{},Map<String,dynamic> query=const{},Json? body,Map<String,String> headers=const{},List<int>? pdf,bool retryAuth=true}) async {
     final op=operations[id];
     if(op==null)throw ArgumentError('Unknown contract operation');
-    if(op.role!='any'&&op.role!=role.name || op.scope=='staff'&&role!=AppRole.admin || op.scope=='public'&&role==AppRole.admin || role==AppRole.admin&&['LoginPublicAccount','RegisterAccount','RefreshPublicSession'].contains(id) || role!=AppRole.admin&&id=='LoginStaff')throw const ApiFailure(403);
+    if(op.role!='any'&&op.role!=role.name || op.scope=='staff'&&role!=AppRole.admin || op.scope=='public'&&role==AppRole.admin || role==AppRole.admin&&['LoginPublicAccount','RegisterAccount','RefreshPublicSession','ConfirmEmail','ResendVerification','RequestPasswordRecovery','CompletePasswordRecovery'].contains(id) || role!=AppRole.admin&&id=='LoginStaff')throw const ApiFailure(403);
     if(op.scope!='anonymous'&&_access==null)throw const ApiFailure(401);
     if(query.keys.any((k)=>!op.query.contains(k)))throw ArgumentError('Unknown query parameter');
     if(op.requiredHeaders.any((k)=>!headers.containsKey(k)||headers[k]!.isEmpty))throw ArgumentError('Missing contract header');

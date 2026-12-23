@@ -25,6 +25,12 @@ import '../generated/admin_a29.dart' as jobCreate;
 import '../generated/admin_a30.dart' as jobPublish;
 import '../generated/admin_a31.dart' as jobEdit;
 import '../generated/admin_a32.dart' as jobClose;
+import '../generated/candidate_10.dart' as registration;
+import '../generated/shared_s01.dart' as confirmation;
+import '../generated/shared_s02.dart' as recovery;
+import '../generated/shared_s03.dart' as reset;
+import '../generated/employer_r10.dart' as employerRegistration;
+import '../generated/candidate_c18.dart' as cv;
 export '../generated/job_card.g.dart';
 
 typedef Slots = Map<String,Widget>;
@@ -122,3 +128,21 @@ Widget operationFrame(String kind,Widget content,VoidCallback back,{String? subt
  default:throw ArgumentError.value(kind);
  }
 }
+
+Widget accountFrame(String kind,Widget form,VoidCallback back){
+ switch(kind){
+ case 'register':
+  return registration.AlrabeeCandidateScreen10(slots:{'24:207':slot(198,552,form),for(final y in [277,347,417,505])'24:$y':hidden,'0:766':bottom(back)});
+ case 'registerEmployer':
+  return employerRegistration.AlrabeeEmployerScreenR10(slots:{'24:198':slot(194,552,form),for(final y in [218,278,298,358,378,438,458,542])'24:$y':hidden});
+ case 'confirm':
+  return confirmation.AlrabeeSharedScreenS01(slots:{'24:198':slot(194,552,form),'24:218':hidden,'24:440':hidden});
+ case 'recover':
+  return recovery.AlrabeeSharedScreenS02(slots:{'24:198':slot(194,552,form),'24:218':hidden,'24:440':hidden});
+ case 'reset':
+  return reset.AlrabeeSharedScreenS03(slots:{'24:198':slot(194,552,form),for(final y in [218,278,298,440])'24:$y':hidden});
+ default:throw ArgumentError.value(kind);
+ }
+}
+
+Widget cvFrame(Widget content,VoidCallback back)=>cv.AlrabeeCandidateScreenC18(slots:{'24:192':slot(192,564,content),'24:258':hidden,'110:258':hidden,'196:258':hidden,'24:310':hidden,'24:426':hidden,'24:542':hidden,'24:678':hidden,'0:766':bottom(back)});

@@ -6,6 +6,8 @@ import 'api.dart';
 import 'figma_bindings.dart';
 import 'display.dart';
 import 'workflow.dart';
+import 'account.dart';
+import 'cv.dart';
 
 List<DesignScreen> visibleDesigns(List<DesignScreen> designs)=>designs.where((d)=>!const {'C14','C15','A25'}.contains(d.id)).toList(growable:false);
 
@@ -41,6 +43,11 @@ class _RoleHomeState extends State<RoleHome>{
  Widget nav(String title,IconData icon,Widget page)=>Card(child:ListTile(leading:Icon(icon),title:Text(title),trailing:const Icon(Icons.chevron_left),onTap:()=>open(page)));
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[
   if(!api.signedIn)FilledButton(onPressed:login,child:const Text('تسجيل الدخول'))else OutlinedButton(onPressed:busy?null:logout,child:const Text('تسجيل الخروج')),
+  if(!api.signedIn&&api.role!=AppRole.admin)...[
+   nav('إنشاء حساب',Icons.person_add,AccountPage(api:api,mode:AccountMode.register)),
+   nav('تأكيد الحساب',Icons.mark_email_read,AccountPage(api:api,mode:AccountMode.confirm)),
+   nav('استعادة كلمة المرور',Icons.lock_reset,AccountPage(api:api,mode:AccountMode.recover)),
+  ],
   if(api.role==AppRole.candidate)...[
    nav('الرئيسية',Icons.home,JobsPage(api:api,isHome:true)),
    nav('استكشاف الوظائف',Icons.search,JobsPage(api:api)),
@@ -49,7 +56,7 @@ class _RoleHomeState extends State<RoleHome>{
     nav('طلباتي',Icons.assignment,RecordsPage(api:api,title:'طلباتي',operation:'ListCandidateApplications',kind:'applications')),
     nav('الملف الشخصي',Icons.person,ProfilePage(api:api)),
     nav('الإشعارات',Icons.notifications,NotificationPage(api:api)),
-    nav('السير الذاتية',Icons.description,RecordsPage(api:api,title:'السير الذاتية',operation:'ListCandidateCvs',kind:'cvs')),
+    nav('السير الذاتية',Icons.description,CvPage(api:api)),
    ],
   ],
   if(api.signedIn&&api.role==AppRole.employer)...[
@@ -166,6 +173,7 @@ class _ApplyPageState extends State<ApplyPage>{
  }
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:receipt!=null?receiptFrame(textValue(receipt!['id']),()=>Navigator.pop(context)):applicationFrame(back:()=>Navigator.pop(context),form:ListView(padding:EdgeInsets.zero,children:[
  if(busy)const CircularProgressIndicator(),if(!busy&&cvs.isEmpty)const Text('لا توجد سيرة ذاتية مفحوصة وجاهزة.'),
+ TextButton(onPressed:busy||submitting?null:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>CvPage(api:widget.api)));if(mounted){setState(()=>selected=null);await load();}},child:const Text('رفع وإدارة السير الذاتية')),
  for(final c in cvs)ListTile(title:Text(textValue(c['name'])),trailing:Icon(selected==c['id']?Icons.radio_button_checked:Icons.radio_button_off),onTap:submitting?null:()=>setState(()=>selected=c['id'] as String)),
  TextField(controller:letter,maxLength:8000,maxLines:3,enabled:!submitting,decoration:const InputDecoration(labelText:'رسالة التقديم (اختياري)')),
  CheckboxListTile(value:consent,onChanged:submitting?null:(v)=>setState(()=>consent=v??false),title:const Text('أوافق على مشاركة السيرة مع إدارة الربيع لمعالجة طلبي')),
