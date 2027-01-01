@@ -45,7 +45,7 @@ export default function CandidateHome() {
           <div className="section-head"><h2 className="card-title">أحدث الطلبات</h2><Link href="/candidate/applications" className="small">عرض الكل</Link></div>
           {apps.items.length === 0 ? <Empty icon="📄" title="لم تقدّم على أي وظيفة بعد" action={<Link className="btn" href="/jobs">ابحث عن وظيفة</Link>} /> : (
             <div className="stack">{apps.items.slice(0, 4).map(a => (
-              <RecordCard key={a.id} href={`/candidate/applications/${a.id}`} title={a.jobTitle} meta={`آخر تحديث ${ago(a.updatedAt)}`} tag={<StatusBadge map={applicationStatus} value={a.status} />} />
+              <RecordCard key={a.id} href={`/candidate/applications/${a.id}`} title={a.jobTitle ?? 'إعلان لم يعد منشوراً'} meta={`آخر تحديث ${ago(a.updatedAt)}`} tag={<StatusBadge map={applicationStatus} value={a.status} />} />
             ))}</div>
           )}
         </section>

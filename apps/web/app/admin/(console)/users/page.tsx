@@ -38,7 +38,7 @@ export default function Users() {
               </tr>
             ))}</tbody>
           </table></div>
-          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} noun="مستخدم" />
+          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} />
         </>
       )}
     </>

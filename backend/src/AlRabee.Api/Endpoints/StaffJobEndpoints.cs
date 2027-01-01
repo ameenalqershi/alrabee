@@ -13,7 +13,8 @@ internal static class StaffJobEndpoints
     public sealed record CreateInput(Guid StaffingRequestId, DetailsInput? Details, string? Reason);
     public sealed record EditInput(long Revision, DetailsInput? Details, string? Reason);
     public sealed record DecisionInput(long Revision, string? Command, string? Reason);
-    private static readonly StaffPermission[] ReadGrants = [StaffPermission.PrepareJob, StaffPermission.EditJob, StaffPermission.PublishJob, StaffPermission.CloseJob];
+    // Applications are opened through their advertisement, so managing them includes reading it.
+    private static readonly StaffPermission[] ReadGrants = [StaffPermission.PrepareJob, StaffPermission.EditJob, StaffPermission.PublishJob, StaffPermission.CloseJob, StaffPermission.ManageApplications];
 
     public static IEndpointRouteBuilder MapStaffJobEndpoints(this IEndpointRouteBuilder endpoints)
     {

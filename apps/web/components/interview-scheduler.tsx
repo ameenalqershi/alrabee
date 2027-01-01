@@ -8,6 +8,8 @@ import { Alert, Confirm, Select, StatusBadge, Submit, TextArea, TextInput, useTo
 
 type Interview = Schemas['InterviewItem'];
 
+const ended = (i: Interview) => +new Date(i.startsAt) + i.durationMinutes * 60000 <= Date.now();
+
 /** A36 — schedule an interview and cancel / complete existing ones. */
 export function InterviewScheduler({ applicationId, interviews, canSchedule, onChange }: { applicationId: string; interviews: Interview[]; canSchedule: boolean; onChange: () => void }) {
   const toast = useToast();
@@ -54,7 +56,7 @@ export function InterviewScheduler({ applicationId, interviews, canSchedule, onC
           <div className="muted small">{i.durationMinutes} دقيقة · {i.timeZone}</div><p className="pre small">{i.instructions}</p>
           <div className="row">
             {(i.status === 'Invited' || i.status === 'Confirmed') && <button className="btn ghost small danger-text" onClick={() => setChange({ i, command: 'Cancel' })}>إلغاء</button>}
-            {i.status === 'Confirmed' && <button className="btn ghost small" onClick={() => setChange({ i, command: 'Complete' })}>تسجيل كمكتملة</button>}
+            {i.status === 'Confirmed' && (ended(i) ? <button className="btn ghost small" onClick={() => setChange({ i, command: 'Complete' })}>تسجيل كمكتملة</button> : <span className="muted small">تُسجَّل كمكتملة بعد انتهاء موعدها.</span>)}
           </div>
         </div>
       ))}

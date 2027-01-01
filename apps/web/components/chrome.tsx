@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { usePublicSession, useStaffSession, canAny } from '@/lib/session';
+import { usePublicSession, useStaffSession, canAny, canSeeTotals } from '@/lib/session';
 import { api, req } from '@/lib/api/client';
 import { Empty, Loading } from './ui';
 import { allStaffing, seenKey } from '@/lib/staffing';
@@ -148,9 +148,12 @@ export function EmployerShell({ children }: { children: ReactNode }) {
   const { session } = usePublicSession();
   useEffect(() => {
     if (session?.accountKind !== 'Employer') return;
-    // Employer alerts are request state changes since the notifications page was last opened.
+    // Employer alerts: request state changes since the notifications page was last opened, plus unread replies from staff.
     const seen = Number(localStorage.getItem(seenKey(session.userId)) ?? 0);
-    allStaffing(false, undefined, 2).then(rows => setUnread(rows.filter(r => +new Date(r.updatedAt) > seen).length)).catch(() => {});
+    Promise.all([
+      allStaffing(false, undefined, 2),
+      req(() => api.GET('/api/v1/web/notifications', { params: { query: { unreadOnly: true, limit: 1 } } })),
+    ]).then(([rows, inbox]) => setUnread(rows.filter(r => +new Date(r.updatedAt) > seen).length + (inbox.unreadCount ?? 0))).catch(() => {});
   }, [path, session]);
   return (
     <RequireAccount kind="Employer">
@@ -167,32 +170,34 @@ export function EmployerShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Administration shell; menu entries follow the staff member's current grants (the API re-checks every call). */
+/** Administration menu entries follow the staff member's current grants (the API re-checks every call). */
+export const adminNav = (s: ReturnType<typeof useStaffSession>['session']): NavItem[] => [
+  { href: '/admin', label: 'نظرة عامة', exact: true },
+  { href: '/admin/staffing', label: 'طلبات الاحتياج', show: canAny(s, 'ReviewStaffing') },
+  { href: '/admin/jobs', label: 'إدارة الإعلانات', show: canAny(s, 'PrepareJob', 'PublishJob', 'EditJob', 'CloseJob', 'ManageApplications') },
+  { href: '/admin/applications', label: 'طلبات التوظيف', show: canAny(s, 'ManageApplications') },
+  { href: '/admin/interviews', label: 'المقابلات', show: canAny(s, 'CoordinateInterviews') },
+  { href: '/admin/messages', label: 'المراسلات', show: canAny(s, 'ReviewStaffing') },
+  { href: '/admin/users', label: 'المستخدمون', show: canAny(s, 'ManageUsers') },
+  { href: '/admin/organizations', label: 'الشركات', show: canAny(s, 'ReviewOrganizations') },
+  { href: '/admin/verifications', label: 'طلبات التحقق', show: canAny(s, 'ReviewOrganizations') },
+  { href: '/admin/reports', label: 'البلاغات', show: canAny(s, 'ReviewReports') },
+  { href: '/admin/staff', label: 'الأدوار والصلاحيات', show: canAny(s, 'ManageStaff') },
+  { href: '/admin/audit', label: 'سجل التدقيق', show: canAny(s, 'ReadAudit') },
+  { href: '/admin/stats', label: 'الإحصاءات', show: canSeeTotals(s) },
+  { href: '/admin/privacy', label: 'الخصوصية', show: canAny(s, 'ManagePrivacy') },
+  { href: '/admin/settings', label: 'الإعدادات' },
+  { href: '/admin/health', label: 'صحة النظام', show: canAny(s, 'ReadAudit') },
+];
+
+/** Administration shell. */
 export function AdminShell({ children }: { children: ReactNode }) {
   const { session, ready, signOut } = useStaffSession();
   const router = useRouter();
   const path = usePathname();
   useEffect(() => { if (ready && !session) router.replace(`/admin/login?next=${encodeURIComponent(path)}`); }, [ready, session, router, path]);
   if (!ready || !session) return <div className="container"><Loading /></div>;
-  const s = session;
   return (
-    <Shell title="إدارة الربيع" crumb="إدارة المنصة" home="/admin" account="/admin/me" onSignOut={async () => { await signOut(); router.push('/admin/login'); }} nav={[
-      { href: '/admin', label: 'نظرة عامة', exact: true },
-      { href: '/admin/staffing', label: 'طلبات الاحتياج', show: canAny(s, 'ReviewStaffing') },
-      { href: '/admin/jobs', label: 'إدارة الإعلانات', show: canAny(s, 'PrepareJob', 'PublishJob', 'EditJob', 'CloseJob', 'ManageApplications') },
-      { href: '/admin/applications', label: 'طلبات التوظيف', show: canAny(s, 'ManageApplications') },
-      { href: '/admin/interviews', label: 'المقابلات', show: canAny(s, 'CoordinateInterviews') },
-      { href: '/admin/messages', label: 'المراسلات', show: canAny(s, 'ReviewStaffing') },
-      { href: '/admin/users', label: 'المستخدمون', show: canAny(s, 'ManageUsers') },
-      { href: '/admin/organizations', label: 'الشركات', show: canAny(s, 'ReviewOrganizations') },
-      { href: '/admin/verifications', label: 'طلبات التحقق', show: canAny(s, 'ReviewOrganizations') },
-      { href: '/admin/reports', label: 'البلاغات', show: canAny(s, 'ReviewReports') },
-      { href: '/admin/staff', label: 'الأدوار والصلاحيات', show: canAny(s, 'ManageStaff') },
-      { href: '/admin/audit', label: 'سجل التدقيق', show: canAny(s, 'ReadAudit') },
-      { href: '/admin/stats', label: 'الإحصاءات' },
-      { href: '/admin/privacy', label: 'الخصوصية', show: canAny(s, 'ManagePrivacy') },
-      { href: '/admin/settings', label: 'الإعدادات' },
-      { href: '/admin/health', label: 'صحة النظام', show: canAny(s, 'ReadAudit') },
-    ]}>{children}</Shell>
+    <Shell title="إدارة الربيع" crumb="إدارة المنصة" home="/admin" account="/admin/me" onSignOut={async () => { await signOut(); router.push('/admin/login'); }} nav={adminNav(session)}>{children}</Shell>
   );
 }

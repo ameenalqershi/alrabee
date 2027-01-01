@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { api, req, type Schemas } from '@/lib/api/client';
 import { usePaged } from '@/lib/hooks';
-import { cities, num } from '@/lib/format';
+import { cities, counted } from '@/lib/format';
 import { Empty, Failure, LoadMore, Loading, PageHead } from '@/components/ui';
 
 /** C14 — directory of verified employers that opted in to a public profile. */
@@ -38,12 +38,12 @@ export default function Companies() {
                   <span className="avatar" aria-hidden>{o.name.trim().charAt(0)}</span>
                   <div><h3 style={{ margin: 0 }}>{o.name}</h3><span className="org">{o.sector ?? 'جهة عمل موثقة'}</span></div>
                 </div>
-                <span className="meta">{o.city ?? '—'} · {o.openJobs ? `${num(o.openJobs)} وظيفة مفتوحة` : 'لا وظائف مفتوحة حالياً'}</span>
+                <span className="meta">{o.city ?? '—'} · {o.openJobs ? counted(o.openJobs, 'openJob') : 'لا وظائف مفتوحة حالياً'}</span>
                 <span className="more">عرض الملف ←</span>
               </Link>
             ))}
           </div>
-          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} noun="شركة" />
+          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} />
         </>
       )}
     </>

@@ -40,8 +40,8 @@ async function register(page: Page, who: { email: string; name: string }, kind: 
   await page.getByRole('checkbox', { name: /أوافق على/ }).check();
   await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
   await expect(page.getByText('كلمتا المرور غير متطابقتين.')).toBeVisible();
-  await expect(page.getByText(/أدخل رقماً صحيحاً/)).toBeVisible();
-  await page.getByLabel(L('رقم الهاتف (اختياري)')).fill('+967771234567');
+  await expect(page.getByText(/أدخل رقماً يمنياً/)).toBeVisible();
+  await page.getByLabel(L('رقم الهاتف (اختياري)')).fill('٧٧١ ٢٣٤ ٥٦٧'); // local number in Arabic digits
   await page.getByLabel(L('تأكيد كلمة المرور')).fill(password);
   const since = Date.now();
   await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
@@ -93,10 +93,16 @@ async function staffLogin(browser: Browser) {
 
 test('public pages render without errors', async ({ page }) => {
   const w = watch(page);
+  let refreshes = 0;
+  page.on('request', x => { if (x.url().endsWith('/sessions/refresh')) refreshes++; });
+  const checked = page.waitForResponse(x => x.url().endsWith('/sessions/refresh'));
+  await page.goto('/');
+  await checked;
   for (const path of ['/', '/jobs', '/companies', '/about', '/terms', '/help', '/login', '/register', '/forgot-password', '/reset-password', '/confirm-email', '/session-expired']) {
     await page.goto(path);
     await noAxeBasics(page);
   }
+  expect(refreshes).toBeLessThanOrEqual(1); // visitors must not spend the sign-in rate limit on every page
   await page.goto('/jobs/00000000-0000-0000-0000-000000000000');
   await expect(page.getByText(/غير موجود/).first()).toBeVisible();
   await page.goto('/no-such-page');
@@ -130,6 +136,10 @@ test('employer registers, adds organization and submits a staffing request', asy
   await page.getByLabel(L('الموقع الإلكتروني (اختياري)')).fill('https://example.test');
   await page.getByRole('button', { name: 'تسجيل جهة العمل' }).click();
   await expect(page.getByText('بانتظار التحقق')).toBeVisible();
+  await expect(page.getByText('ستظهر في الدليل بعد التوثيق')).toBeVisible();
+  await page.getByRole('button', { name: 'تعديل' }).click();
+  await page.getByRole('button', { name: 'حفظ بيانات التواصل' }).click();
+  await expect(page.getByText('لم يتغير شيء')).toBeVisible();
 
   await page.goto('/employer/requests/new');
   await page.getByRole('button', { name: 'إرسال طلب الاحتياج' }).click();
@@ -244,7 +254,9 @@ test('candidate finds the job, builds a profile, uploads a CV and applies', asyn
   await expect(page.getByText('الموافقة مطلوبة لإرسال الطلب.')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /أوافق على الاحتفاظ/ })).not.toBeChecked();
   await page.getByLabel(L('رفع سيرة ذاتية PDF')).setInputFiles({ name: 'not-a-cv.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-  await expect(page.getByText(/PDF/).first()).toBeVisible();
+  await expect(page.getByText('يُقبل ملف PDF فقط.')).toBeVisible();
+  await page.getByLabel(L('رفع سيرة ذاتية PDF')).setInputFiles({ name: 'renamed.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf at all') });
+  await expect(page.getByText(/محتوى الملف ليس PDF صالحاً/)).toBeVisible();
   await page.getByLabel(L('رفع سيرة ذاتية PDF')).setInputFiles({ name: 'synthetic-cv.pdf', mimeType: 'application/pdf', buffer: pdf() });
   await expect(page.getByRole('radio', { name: /synthetic-cv\.pdf/ })).toBeChecked();
   await page.getByLabel(/رسالة تعريفية/).fill('أتطلع للانضمام إلى فريقكم.');
@@ -253,6 +265,13 @@ test('candidate finds the job, builds a profile, uploads a CV and applies', asyn
   await expect(page.getByRole('heading', { name: 'تم إرسال طلبك بنجاح' })).toBeVisible();
   await page.getByRole('link', { name: 'متابعة طلباتي' }).click();
   await expect(page.getByText('تم استلام الطلب').first()).toBeVisible();
+
+  // One application per job: the advertisement and the form both point to the existing application.
+  await page.goto(`/jobs/${jobId}`);
+  await expect(page.getByText('سبق أن قدّمت على هذه الوظيفة.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'قدّم الآن' })).toHaveCount(0);
+  await page.goto(`/jobs/${jobId}/apply`);
+  await expect(page.getByRole('heading', { name: 'سبق أن قدّمت على هذه الوظيفة' })).toBeVisible();
 
   await page.goto(`/jobs/${jobId}/report`);
   await page.getByRole('button', { name: 'إرسال البلاغ' }).click();

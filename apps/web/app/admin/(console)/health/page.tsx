@@ -27,11 +27,11 @@ export default function Health() {
       </div>
       <section className="card"><h2 className="card-title">العمليات الخلفية</h2>
         {ops.workers.length === 0 ? <p className="muted">لم تُسجّل أي عملية خلفية بعد.</p> : (
-          <table className="table"><thead><tr><th>العملية</th><th>آخر نجاح</th><th>القفل حتى</th><th>إخفاقات متتالية</th></tr></thead>
+          <div className="table-wrap"><table className="table"><thead><tr><th>العملية</th><th>آخر نجاح</th><th>القفل حتى</th><th>إخفاقات متتالية</th></tr></thead>
             <tbody>{ops.workers.map(w => (
               <tr key={w.name}><td className="bold">{workerNames[w.name] ?? w.name}</td><td>{w.lastSuccess ? ago(w.lastSuccess) : '—'}</td><td className="muted">{w.leaseUntil ? dateTime(w.leaseUntil) : '—'}</td>
                 <td>{w.consecutiveFailures ? <span className="badge danger">{w.consecutiveFailures}</span> : <span className="badge ok">0</span>}</td></tr>
-            ))}</tbody></table>
+            ))}</tbody></table></div>
         )}
       </section>
     </>

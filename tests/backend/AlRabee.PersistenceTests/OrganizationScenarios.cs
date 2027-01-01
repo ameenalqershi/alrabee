@@ -70,14 +70,19 @@ internal static class OrganizationScenarios
             await using var db = new AlRabeeDbContext(options);
             return await new EfOrganizations(db, clock).ReviewAsync(staff, grant.Identity.SessionId, organization.Id, version, status, "Synthetic review", default);
         }
-        async Task<OrganizationResult> Update(long version)
+        var changed = OrganizationDetails.Create("شركة اختبار", "office@example.invalid", "+967777123457", "عدن", null).Value;
+        async Task<OrganizationResult> Update(long version, OrganizationDetails? values = null)
         {
             await using var db = new AlRabeeDbContext(options);
-            return await new EfOrganizations(db, clock).UpdateAsync(owner, organization.Id, version, details, default);
+            return await new EfOrganizations(db, clock).UpdateAsync(owner, organization.Id, version, values ?? changed, default);
         }
         var race = await Task.WhenAll(Review(1, "Verified"), Review(1, "Verified"));
         Assert.Single(race, x => x.Outcome == OrganizationOutcome.Saved);
         Assert.Single(race, x => x.Outcome == OrganizationOutcome.Conflict);
+        // Saving unchanged details keeps the verification; only a real change sends the organization back to review.
+        var untouched = await Update(2, details);
+        Assert.Equal(OrganizationOutcome.Saved, untouched.Outcome);
+        Assert.Equal(("Verified", 2L), (untouched.Organization!.Status, untouched.Organization.Version));
         Assert.Equal("Pending", (await Update(2)).Organization!.Status);
         Assert.Equal(OrganizationOutcome.Conflict, (await Update(2)).Outcome);
         Assert.Equal("Suspended", (await Review(3, "Suspended")).Organization!.Status);

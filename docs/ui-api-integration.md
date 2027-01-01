@@ -19,7 +19,7 @@
 | لوحة الشركة | /api/v1/employer/dashboard | مؤشرات الاحتياجات فقط |
 | مصادقة الإدارة | /api/v1/staff/sessions | MFA مستقل؛ لا حساب عام يتحول إلى موظف |
 | إدارة الاحتياجات | /api/v1/staff/staffing-requests | ReviewStaffing، القرارات والتاريخ والوارد |
-| الإعلانات | /api/v1/staff/jobs | PrepareJob/EditJob/PublishJob/CloseJob وفق العملية |
+| الإعلانات | /api/v1/staff/jobs | PrepareJob/EditJob/PublishJob/CloseJob وفق العملية؛ والقراءة متاحة أيضاً لـ ManageApplications |
 | المرشحون والتقييم | /api/v1/staff/jobs/{job}/candidates | ManageApplications؛ تنزيل CV يتطلب صلاحية إضافية |
 | قرارات الطلبات | /api/v1/staff/applications/{id}/decisions | ManageApplications، revision وسبب |
 | تنسيق المقابلات | /api/v1/staff/applications/{id}/interviews ، /api/v1/staff/applications/interview-queue | CoordinateInterviews |

@@ -39,10 +39,10 @@ void main(){
  await t.pumpWidget(app(ReadinessPage(api:api,kind:'platform')));await t.pumpAndSettle();
  expect(api.calls,['GetServiceInfo']);expect(find.text('Synthetic service'),findsOneWidget);expect(find.text('حفظ الإعدادات'),findsNothing);expect(t.takeException(),isNull);
  });
- testWidgets('offline provisioning policy does not display credential inputs',(t)async{
+ testWidgets('retired provisioning placeholder is no longer reachable',(t)async{
  size(t);final api=Fixture(AppRole.admin,true,grants:{'ManageStaff'});addTearDown(api.close);
  await t.pumpWidget(app(ReadinessPage(api:api,kind:'staffEnrollment')));await t.pumpAndSettle();
- expect(api.calls,isEmpty);expect(find.byType(TextField),findsNothing);expect(find.text('تأكيد الدعوة'),findsNothing);expect(t.takeException(),isNull);
+ expect(api.calls,isEmpty);expect(find.byType(TextField),findsNothing);expect(find.text('لا تملك صلاحية الوصول'),findsOneWidget);expect(t.takeException(),isNull);
  });
  testWidgets('candidate help is searchable local content without support submission',(t)async{
  size(t);final api=Fixture(AppRole.candidate,false);addTearDown(api.close);

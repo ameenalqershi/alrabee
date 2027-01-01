@@ -32,7 +32,7 @@ function Messages() {
         </nav>
         <section className="card">
           <div className="section-head"><h2 className="card-title">{ref('REQ', active.id)} · {active.title}</h2><Link className="small" href={`/employer/requests/${active.id}`}>تفاصيل الطلب</Link></div>
-          <MessageThread key={active.id} requestId={active.id} side="Employer" />
+          <MessageThread key={active.id} requestId={active.id} status={active.status} side="Employer" />
         </section>
       </div>
     </>

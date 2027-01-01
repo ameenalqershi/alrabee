@@ -61,6 +61,8 @@ public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : I
         var row = await LockOrganization(id, ct);
         if (row is null) return new(OrganizationOutcome.NotFound);
         if (row.Version != version || version == long.MaxValue || row.Status == "Suspended") return new(OrganizationOutcome.Conflict);
+        // Saving the form without a change must not hide a verified company's advertisements.
+        if (Same(row, details)) return new(OrganizationOutcome.Saved, Snapshot(row));
         if (row.Status == "Verified") Decision(owner, row, "Pending", "Contact details changed; administrative re-verification required.");
         Apply(row, details);
         row.Status = "Pending";
@@ -143,6 +145,11 @@ public sealed class EfOrganizations(AlRabeeDbContext db, TimeProvider clock) : I
             Action = action,
             OccurredAt = clock.GetUtcNow()
         });
+
+    private static bool Same(OrganizationRecord row, OrganizationDetails details) =>
+        row.Name == details.Name && row.ContactEmail == details.Email && row.ContactPhone == details.Phone &&
+        row.City == details.City && row.Website == details.Website &&
+        row.Sector == details.Sector && row.Summary == details.Summary && row.PublicListing == details.PublicListing;
 
     private static void Apply(OrganizationRecord row, OrganizationDetails details)
     {

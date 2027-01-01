@@ -35,7 +35,7 @@ export default function Saved() {
               </div>
             </div>
           ))}
-          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} noun="وظيفة" />
+          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} />
         </div>
       )}
     </>

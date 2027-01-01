@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'display.dart';
+import 'pickers.dart';
 
 class JobFilters {
  final List<String> cities,categories,employment,modes;
@@ -42,8 +43,8 @@ class _JobFiltersDialogState extends State<JobFiltersDialog>{
  }
  Widget chips(List<String> list,Set<String> chosen)=>Wrap(spacing:4,children:[for(final value in list)FilterChip(label:Text(label(value)),selected:chosen.contains(value),onSelected:(on)=>setState(()=>on?chosen.add(value):chosen.remove(value)))]);
  @override Widget build(BuildContext context)=>AlertDialog(title:const Text('تصفية الوظائف'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
- TextField(controller:city,decoration:const InputDecoration(labelText:'المدن (افصل بفاصلة)')),
- TextField(controller:category,decoration:const InputDecoration(labelText:'التصنيفات (افصل بفاصلة)')),
+ TextField(controller:city,decoration:InputDecoration(labelText:'المدن (افصل بفاصلة)',suffixIcon:suggestionButton(city,knownCities,append:true))),
+ TextField(controller:category,decoration:InputDecoration(labelText:'التصنيفات (افصل بفاصلة)',suffixIcon:suggestionButton(category,knownCategories,append:true))),
  const Text('نوع الدوام'),chips(['FullTime','PartTime','Contract','Internship','Temporary'],types),
  const Text('نمط العمل'),chips(['OnSite','Remote','Hybrid'],modes),
  const Text('الوظائف عن بعد دون مدينة تظهر عند عدم تحديد مدينة.'),

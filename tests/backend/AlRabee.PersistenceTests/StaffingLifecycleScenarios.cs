@@ -215,6 +215,21 @@ internal static class StaffingLifecycleScenarios
         Assert.Equal(5, await read.AuditEvents.CountAsync(a => a.TargetId == draft.Id && a.Action.StartsWith("Job.")));
         await read.StaffPermissions.Where(x => x.UserId == staff && x.Permission == (int)StaffPermission.CloseJob).ExecuteDeleteAsync();
         Assert.Equal(JobOutcome.Forbidden, (await Decide(staff, 4, JobCommand.Close)).Outcome);
+        // Managing applications includes reading their advertisement, but never changing it.
+        var grants = await read.StaffPermissions.AsNoTracking().Where(x => x.UserId == staff).ToListAsync();
+        await read.StaffPermissions.Where(x => x.UserId == staff).ExecuteDeleteAsync();
+        Assert.Null(await jobService.ReadAsync(staff, session, draft.Id, default));
+        await using (var granting = new AlRabeeDbContext(options))
+        {
+            granting.StaffPermissions.Add(new StaffPermissionRecord { UserId = staff, Permission = (int)StaffPermission.ManageApplications });
+            await granting.SaveChangesAsync();
+            Assert.NotNull(await jobService.ReadAsync(staff, session, draft.Id, default));
+            Assert.Equal(JobOutcome.Forbidden, (await Decide(staff, 4, JobCommand.Close)).Outcome);
+            await granting.StaffPermissions.Where(x => x.UserId == staff).ExecuteDeleteAsync();
+            granting.ChangeTracker.Clear();
+            granting.StaffPermissions.AddRange(grants);
+            await granting.SaveChangesAsync();
+        }
 
         await read.Organizations.Where(x => x.Id == org).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Suspended"));
         Assert.Equal(StaffingOutcome.Forbidden, (await Submit(employer, "request-2", details)).Outcome);

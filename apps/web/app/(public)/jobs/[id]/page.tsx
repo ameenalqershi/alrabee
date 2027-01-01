@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { publicGet, type PublicJobDetail } from '@/lib/server';
-import { date, jobMeta, isUuid } from '@/lib/format';
+import { date, experience, jobMeta, isUuid, workModes } from '@/lib/format';
 import JobActions from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -56,9 +56,9 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
             <dl className="kv">
               <dt>المدينة</dt><dd>{job.city}</dd>
               <dt>نوع الدوام</dt><dd>{jobMeta({ employmentType: job.employmentType })}</dd>
-              {job.workMode && <><dt>طريقة العمل</dt><dd>{jobMeta({ workMode: job.workMode, city: job.city }).split(' · ')[0]}</dd></>}
+              {job.workMode && <><dt>طريقة العمل</dt><dd>{workModes[job.workMode as keyof typeof workModes]}</dd></>}
               {job.category && <><dt>المجال</dt><dd>{job.category}</dd></>}
-              <dt>الخبرة المطلوبة</dt><dd>{job.minimumExperienceYears == null ? 'غير محددة' : job.minimumExperienceYears === 0 ? 'بدون خبرة' : `${job.minimumExperienceYears} سنوات على الأقل`}</dd>
+              <dt>الخبرة المطلوبة</dt><dd>{experience(job.minimumExperienceYears)}</dd>
               <dt>تاريخ النشر</dt><dd>{date(job.publishedAt)}</dd>
               <dt>جهة العمل</dt><dd>تُدار هذه الوظيفة مركزياً عبر إدارة الربيع، ويُحفظ اسم الجهة سرياً حتى مرحلة المقابلة.</dd>
             </dl>

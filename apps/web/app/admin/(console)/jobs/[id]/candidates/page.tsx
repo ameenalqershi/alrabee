@@ -36,7 +36,7 @@ export default function Candidates() {
               </tr>
             ))}</tbody>
           </table></div>
-          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} noun="متقدم" />
+          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} />
         </>
       )}
     </>

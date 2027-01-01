@@ -117,6 +117,10 @@ internal static class ApplicationSubmissionScenarios
             Assert.Equal(SubmissionOutcome.Replayed, (await Submit(candidate, session, visible[0], document, "خطاب")).Outcome);
             Assert.Equal(SubmissionOutcome.NotFound, (await Submit(other, otherSession, visible[0], foreign)).Outcome);
             await db.Jobs.Where(j => j.Id == visible[0]).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Published"));
+            // A withdrawn application is final: an identical resubmission is a conflict, not a replayed success.
+            await db.Applications.Where(a => a.Id == created.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Withdrawn"));
+            Assert.Equal(SubmissionOutcome.Conflict, (await Submit(candidate, session, visible[0], document, "خطاب")).Outcome);
+            await db.Applications.Where(a => a.Id == created.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Submitted"));
             // Competing close commits before the submission can acquire the locked job row.
             await using (var closer = new AlRabeeDbContext(options))
             await using (var tx = await closer.Database.BeginTransactionAsync())

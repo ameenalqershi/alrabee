@@ -30,7 +30,8 @@ public sealed class EfCandidateApplications(AlRabeeDbContext db, CvStorage stora
         {
             // The original submission is immutable; retries never create a new event or overwrite consent.
             var snapshot = await db.Set<ApplicationCvSnapshotRecord>().AsNoTracking().SingleOrDefaultAsync(s => s.ApplicationId == existing.Id, ct);
-            if (existing.DocumentId != input.DocumentId || existing.CoverLetter != input.CoverLetter ||
+            // A withdrawn application is final: answering with its receipt would read as a new submission.
+            if (existing.Status == "Withdrawn" || existing.DocumentId != input.DocumentId || existing.CoverLetter != input.CoverLetter ||
                 snapshot?.ConsentVersion != ApplicationSubmission.ConsentVersion)
                 return new(SubmissionOutcome.Conflict);
             await tx.CommitAsync(ct);

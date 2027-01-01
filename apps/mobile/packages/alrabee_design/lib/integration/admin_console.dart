@@ -29,9 +29,9 @@ List<String> organizationTransitions(String state)=>switch(state){
  'Pending'=>['Verified','Suspended'],'Verified'=>['Suspended'],'Suspended'=>['Pending'],_=>[],
 };
 List<String> reportTransitions(String state)=>switch(state){
- 'Submitted'=>['BeginReview'],'Review'=>['Resolve','Dismiss'],_=>[],
+ 'Submitted'=>['BeginReview','Dismiss'],'Review'=>['Resolve','Dismiss'],_=>[],
 };
-String decisionLabel(String value)=>const {'Verified':'توثيق','Suspended':'تعليق الجهة','Pending':'إعادة للمراجعة','BeginReview':'بدء المراجعة','Resolve':'معالجة البلاغ','Dismiss':'إغلاق البلاغ'}[value]??value;
+String decisionLabel(String value)=>const {'Verified':'توثيق','Suspended':'تعليق الجهة','Pending':'إعادة للمراجعة','BeginReview':'بدء المراجعة','Resolve':'معالجة البلاغ','Dismiss':'رفض البلاغ'}[value]??value;
 Json consoleDecision(String kind,Json row,String command,String reason){
  final org=kind=='organizationDecision';
  final version=row[org?'version':'revision'];
@@ -103,13 +103,13 @@ class _AdminConsolePageState extends State<AdminConsolePage>{
  String title(Json row)=>switch(kind){
  'organizations'||'verification'=>textValue(row['name']),
  'reports'=>reportCategories[row['category']]??textValue(row['category']),
- 'audit'=>textValue(row['action']),
+ 'audit'=>actionText(row['action']),
  'privacyQueue'=>'طلب محو حساب · ${receiptStatus((row['request'] as Json)['status'])}',
  _=>textValue(row['title']),
  };
  String subtitle(Json row)=>switch(kind){
  'organizations'||'verification'=>organizationStatus(row['status']),
- 'reports'=>receiptStatus(row['status']),
+ 'reports'=>'${receiptStatus(row['status'])} · ${dateText(row['createdAt'])}',
  'audit'=>dateText(row['occurredAt']),
  'privacyQueue'=>textValue((row['request'] as Json)['id']),
  _=>label(row['status']),
@@ -117,8 +117,8 @@ class _AdminConsolePageState extends State<AdminConsolePage>{
  Widget metrics(Json d)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
  if(kind=='operations')...[
  for(final f in {'pendingNotifications':'إشعارات معلقة','failedNotifications':'إشعارات فاشلة','expiredAdvertisements':'إعلانات منتهية'}.entries)ListTile(title:Text(f.value),trailing:Text(textValue(d[f.key]))),
- const Text('حالة عمال الخلفية'),
- for(final w in records(d['workers']))Card(child:ListTile(title:Text(textValue(w['name'])),subtitle:Text('آخر نجاح: ${textValue(w['lastSuccess'])} · إخفاقات متتالية: ${textValue(w['consecutiveFailures'])}'))),
+ const Text('العمليات الخلفية',style:TextStyle(fontWeight:FontWeight.w700)),if(records(d['workers']).isEmpty)const Text('لم تُسجّل أي عملية خلفية بعد.'),
+ for(final w in records(d['workers']))Card(child:ListTile(title:Text(const {'job-expiration':'إغلاق الإعلانات المنتهية'}[w['name']]??textValue(w['name'])),subtitle:Text('آخر نجاح: ${w['lastSuccess']==null?'لا يوجد':dateText(w['lastSuccess'])} · إخفاقات متتالية: ${textValue(w['consecutiveFailures'])}'))),
  ]else...[
  Text('وقت تحديث المؤشرات: ${dateText(d['asOf'])}'),
  for(final group in metricFields.entries)Card(child:Column(children:[for(final f in group.value.entries)ListTile(title:Text(f.value),trailing:Text(textValue(d[group.key] is Map?d[group.key][f.key]:null)))])),
@@ -162,7 +162,7 @@ class _ConsoleDetailState extends State<ConsoleDetail>{
  @override Widget build(BuildContext context){
  final d=widget.row,k=widget.kind;
  final fields=switch(k){
- 'organizationDetail'=>const {'name':'اسم الجهة','status':'الحالة','contactEmail':'البريد المهني','contactPhone':'الهاتف','city':'المدينة','website':'الموقع','createdAt':'تاريخ التسجيل'},
+ 'organizationDetail'=>const {'name':'اسم الجهة','status':'الحالة','contactEmail':'البريد المهني','contactPhone':'الهاتف','city':'المدينة','sector':'القطاع','summary':'النبذة','website':'الموقع','publicListing':'طلبت الظهور في الدليل','createdAt':'تاريخ التسجيل'},
  'reportDetail'=>const {'id':'رقم البلاغ','jobId':'معرف الإعلان','category':'التصنيف','description':'الوصف','status':'الحالة','createdAt':'تاريخ البلاغ'},
  _=>const {'id':'معرف الحدث','action':'الإجراء','actorUserId':'الفاعل','targetId':'الهدف','organizationId':'الجهة','occurredAt':'التاريخ'},
  };
@@ -170,10 +170,10 @@ class _ConsoleDetailState extends State<ConsoleDetail>{
  return Scaffold(body:FigmaViewport(child:consoleFrame(k,ListView(padding:EdgeInsets.zero,children:[
  if(!allowed)const Text('لا تملك صلاحية الوصول'),
  if(allowed)...[
- for(final f in fields.entries)ListTile(title:Text(f.value),subtitle:Text(f.key.endsWith('At')?dateText(d[f.key]):f.key=='status'?(k=='organizationDetail'?organizationStatus(d[f.key]):label(d[f.key])):const {'contactPhone','contactEmail','website'}.contains(f.key)?ltr(d[f.key]):textValue(d[f.key]))),
+ for(final f in fields.entries)ListTile(title:Text(f.value),subtitle:Text(f.key.endsWith('At')?dateText(d[f.key]):f.key=='status'?(k=='organizationDetail'?organizationStatus(d[f.key]):receiptStatus(d[f.key])):const {'contactPhone','contactEmail','website'}.contains(f.key)?ltr(d[f.key]):f.key=='category'?(reportCategories[d[f.key]]??textValue(d[f.key])):f.key=='action'?actionText(d[f.key]):f.key=='publicListing'?(d[f.key]==true?'نعم':'لا'):textValue(d[f.key]))),
  if(k=='reportDetail')...[
  const Text('سجل القرارات'),if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
- for(final h in history)ListTile(title:Text(textValue(h['action'])),subtitle:Text(textValue(h['reason']))),
+ for(final h in history)ListTile(title:Text(actionText(h['action'])),subtitle:Text('${textValue(h['reason'])} · ${dateText(h['occurredAt'])}')),
  ],
  for(final c in commands)action(decisionLabel(c),busy?null:()=>decide(c)),
  ],

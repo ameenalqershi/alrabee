@@ -5,6 +5,7 @@ import { useAsync } from '@/lib/hooks';
 import { allStaffing, seenKey } from '@/lib/staffing';
 import { usePublicSession } from '@/lib/session';
 import { staffingStatus, ago, ref } from '@/lib/format';
+import { NotificationsPage } from '@/components/notifications';
 import { Empty, Failure, Loading, PageHead, StatusBadge } from '@/components/ui';
 
 const titles: Record<string, string> = {
@@ -14,16 +15,16 @@ const titles: Record<string, string> = {
 
 /** R09 — alerts from AlRabee administration about the employer's requests (latest state change per request). */
 export default function EmployerNotifications() {
-  const { session } = usePublicSession();
+  const userId = usePublicSession().session?.userId;
   const list = useAsync(() => allStaffing(false), []);
   const [seen, setSeen] = useState<number>(0);
   const [q, setQ] = useState('');
   useEffect(() => {
-    if (!session) return;
-    const k = seenKey(session.userId);
+    if (!userId) return;
+    const k = seenKey(userId);
     setSeen(Number(localStorage.getItem(k) ?? 0));
     localStorage.setItem(k, String(Date.now()));
-  }, [session]);
+  }, [userId]);
   if (list.loading) return <Loading />;
   if (list.error) return <Failure error={list.error} retry={list.reload} />;
   const rows = list.data!.filter(r => !q.trim() || `${titles[r.status]} ${r.title} ${ref('REQ', r.id)}`.includes(q.trim()));
@@ -43,6 +44,7 @@ export default function EmployerNotifications() {
             </tr>); })}</tbody>
         </table></div>
       )}
+      <NotificationsPage section="ردود الإدارة" linkFor={() => '/employer/messages'} />
     </>
   );
 }

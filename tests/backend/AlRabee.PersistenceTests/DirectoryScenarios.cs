@@ -86,9 +86,10 @@ internal static class DirectoryScenarios
         var profile = (await directory.ReadAsync(second.Id, default))!;
         Assert.Equal("نطوّر منتجات رقمية.", profile.Summary);
         Assert.Null(await directory.ReadAsync(first.Id, default));
+        var relisted = OrganizationDetails.Create(second.Name, second.ContactEmail!, second.ContactPhone!, "تعز", null, second.Sector, second.Summary, publicListing: true).Value;
         // Any employer change returns the organization to review and removes it from the directory until re-verified.
         await using (var db = new AlRabeeDbContext(options))
-            Assert.Equal("Pending", (await new EfOrganizations(db, clock).UpdateAsync(owner, second.Id, second.Version, listed, default)).Organization!.Status);
+            Assert.Equal("Pending", (await new EfOrganizations(db, clock).UpdateAsync(owner, second.Id, second.Version, relisted, default)).Organization!.Status);
         Assert.Null(await directory.ReadAsync(second.Id, default));
 
         var admin = new EfAdministrationDirectory(read, clock);

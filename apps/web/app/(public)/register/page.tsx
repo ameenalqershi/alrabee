@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { api, req } from '@/lib/api/client';
 import { errorText } from '@/lib/hooks';
+import { normalizePhone, phoneHint, phoneOk } from '@/lib/format';
 import { AuthCard, PasswordInput, emailOk, passwordProblem, strength } from '@/components/auth';
 import { Alert, Submit, TextInput } from '@/components/ui';
 
@@ -22,11 +23,10 @@ function Register() {
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
 
   function validate(): Errors {
-    const phone = f.phone.replace(/[\s-]/g, '');
     return {
       displayName: f.displayName.trim().length < 2 ? (kind === 'Employer' ? 'أدخل اسم المسؤول (حرفان على الأقل).' : 'أدخل اسمك الكامل (حرفان على الأقل).') : undefined,
       email: emailOk(f.email) ? undefined : 'أدخل بريداً إلكترونياً صحيحاً.',
-      phone: phone && !/^\+?[0-9]{7,15}$/.test(phone) ? 'أدخل رقماً صحيحاً بالصيغة الدولية مثل ‎+967771234567.' : undefined,
+      phone: f.phone.trim() && !phoneOk(f.phone) ? phoneHint : undefined,
       password: passwordProblem(f.password),
       confirm: f.confirm !== f.password ? 'كلمتا المرور غير متطابقتين.' : undefined,
       terms: terms ? undefined : 'يجب الموافقة على الشروط وسياسة الخصوصية.',
@@ -38,11 +38,10 @@ function Register() {
     const v = validate(); setErrors(v);
     if (Object.values(v).some(Boolean)) return;
     setPending(true); setError(undefined);
-    const phone = f.phone.replace(/[\s-]/g, '');
     try {
       await req(() => api.POST('/api/v1/accounts/register', { body: {
         email: f.email.trim(), displayName: f.displayName.trim(), accountKind: kind, password: f.password,
-        phoneNumber: phone ? (phone.startsWith('+') ? phone : `+${phone}`) : undefined,
+        phoneNumber: normalizePhone(f.phone) || undefined,
       } }), { retry: false });
       router.push(`/confirm-email?email=${encodeURIComponent(f.email.trim())}&new=1`);
     } catch (err) { setError(errorText(err, { 400: 'تحقق من البيانات: البريد أو الهاتف أو كلمة المرور غير مقبولة.' })); }

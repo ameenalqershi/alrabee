@@ -5,6 +5,7 @@ import 'figma_bindings.dart';
 import 'employer.dart';
 import 'interview_queue.dart';
 import 'documents.dart';
+import 'pickers.dart';
 
 const applicationStatuses=['Submitted','Review','Interview','Accepted','Rejected','Withdrawn'];
 List<String> staffApplicationCommands(String status)=>switch(status){
@@ -86,7 +87,7 @@ class _StaffCandidatePageState extends State<StaffCandidatePage>{
  if(api.hasPermission('ManageApplications'))action('التقييمات الداخلية',()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffEvaluationsPage(api:api,jobId:widget.jobId,applicationId:widget.applicationId,candidate:c)));if(mounted)await load();}),
  const Text('سجل القرارات الداخلي'),
  if(history.isEmpty)const Text('لا توجد قرارات مسجلة'),
- for(final h in history)Card(child:ListTile(title:Text(label(h['status']??h['toStatus'])),subtitle:Text(textValue(h['reason'])))),
+ for(final h in history)Card(child:ListTile(title:Text(label(h['status']??h['toStatus'])),subtitle:Text('${h['reason']==null?'':'${textValue(h['reason'])} · '}${dateText(h['occurredAt'])}'))),
  for(final command in staffApplicationCommands(textValue(c['status'])))Padding(padding:const EdgeInsets.only(bottom:8),child:action(recruitmentCommand(command),()=>decision(c,command))),
  if(api.hasPermission('CoordinateInterviews'))action('المقابلات',()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>InterviewPage(api:api,applicationId:widget.applicationId,applicationStatus:textValue(c['status']))));if(mounted)await load();}),
  ],
@@ -170,7 +171,7 @@ class _InterviewPageState extends State<InterviewPage>{
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  if(!busy&&error==null&&items.isEmpty&&permitted)const Text('لا توجد مقابلات'),
  for(final i in items)Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
- Text(interviewStatus(i['status'])),Text('الموعد: ${dateText(i['startsAt'],keepOffset:true)} · ${textValue(i['timeZone'])}'),Text('المدة: ${textValue(i['durationMinutes'])} دقيقة'),Text(i['mode']=='Remote'?'عن بعد':'حضوري'),Text(textValue(i['instructions'])),
+ Text(interviewStatus(i['status'])),Text('الموعد: ${appointmentText(i['startsAt'],i['timeZone'])}'),Text('المدة: ${textValue(i['durationMinutes'])} دقيقة'),Text(i['mode']=='Remote'?'عن بعد':'حضوري'),Text(textValue(i['instructions'])),
  TextButton(onPressed:busy||!permitted?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InterviewHistoryPage(api:api,applicationId:widget.applicationId,interviewId:i['id']))),child:const Text('سجل المقابلة')),
  for(final c in interviewCommands(api.role,i,widget.applicationStatus,DateTime.now()))TextButton(onPressed:busy||!permitted?null:()=>decide(i,c),child:Text(recruitmentCommand(c))),
  ]))),
@@ -184,20 +185,32 @@ class InviteInterviewPage extends StatefulWidget{
  @override State<InviteInterviewPage> createState()=>_InviteInterviewPageState();
 }
 class _InviteInterviewPageState extends State<InviteInterviewPage>{
- final starts=TextEditingController(),zone=TextEditingController(),minutes=TextEditingController(text:'30'),instructions=TextEditingController();
+ final minutes=TextEditingController(text:'30'),instructions=TextEditingController();
+ DateTime? day;TimeOfDay time=const TimeOfDay(hour:10,minute:0);String zone='Asia/Aden';
  String mode='Remote';Json? pending;String? error;bool busy=false,conflict=false;
- @override void dispose(){for(final c in [starts,zone,minutes,instructions])c.dispose();super.dispose();}
+ @override void dispose(){for(final c in [minutes,instructions])c.dispose();super.dispose();}
+ Future<void> pickDay()async{
+ final today=DateUtils.dateOnly(DateTime.now());
+ final d=await showDatePicker(context:context,initialDate:day??today.add(const Duration(days:1)),firstDate:today,lastDate:today.add(const Duration(days:179)));
+ if(d!=null&&mounted)setState(()=>day=d);
+ }
+ Future<void> pickTime()async{
+ final t=await showTimePicker(context:context,initialTime:time);
+ if(t!=null&&mounted)setState(()=>time=t);
+ }
  Future<void> submit()async{
  if(busy||conflict||!widget.api.hasPermission('CoordinateInterviews'))return;
- if(pending==null){try{pending=invitePayload(id:messageUuid(),timestamp:starts.text,zone:zone.text,minutes:int.parse(minutes.text),mode:mode,instructions:instructions.text,now:DateTime.now());}catch(_){setState(()=>error='تحقق من الموعد المستقبلي، المنطقة الزمنية IANA والإزاحة، المدة والتعليمات.');return;}}
+ if(pending==null){try{pending=invitePayload(id:messageUuid(),timestamp:zonedTimestamp(day!,time,zone),zone:zone,minutes:int.parse(minutes.text),mode:mode,instructions:instructions.text,now:DateTime.now());}catch(_){setState(()=>error='اختر موعدًا في المستقبل خلال 180 يومًا، ومدة بين 15 و180 دقيقة، واكتب تعليمات اللقاء.');return;}}
  setState((){busy=true;error=null;});
  try{final r=await widget.api.call('InviteInterview',path:{'id':widget.applicationId},body:pending) as Json;if(r['id']!=pending!['id'])throw const FormatException('Invite receipt');if(mounted)Navigator.pop(context,true);}
  catch(e){if(mounted)setState((){error=msg(e);if(e is ApiFailure&&e.status==400)pending=null;if(e is ApiFailure&&e.status==409)conflict=true;});}
  finally{if(mounted)setState(()=>busy=false);}
  }
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:recruitmentFrame('staffInterview',ListView(padding:EdgeInsets.zero,children:[
- const Text('أدخل تاريخًا ووقتًا مع الإزاحة المناسبة، مثل 2027-01-10T10:00:00+03:00؛ يتحقق الخادم من تطابقها مع المنطقة الزمنية.'),
- for(final f in [(starts,'الموعد بصيغة ISO 8601',40),(zone,'المنطقة الزمنية مثل Asia/Aden',100),(minutes,'المدة بالدقائق (15–180)',3),(instructions,'تعليمات اللقاء للمرشح',1000)])TextField(controller:f.$1,maxLength:f.$3,enabled:!busy&&pending==null,decoration:InputDecoration(labelText:f.$2)),
+ pickerField(title:'تاريخ المقابلة',value:day==null?null:dayText(day!),onTap:busy||pending!=null?null:pickDay),
+ pickerField(title:'وقت المقابلة',value:timeText(time),onTap:busy||pending!=null?null:pickTime,icon:Icons.schedule),
+ DropdownButtonFormField<String>(initialValue:zone,decoration:const InputDecoration(labelText:'المنطقة الزمنية'),items:[for(final z in interviewZones.keys)DropdownMenuItem(value:z,child:Text(zoneText(z)))],onChanged:busy||pending!=null?null:(v)=>setState(()=>zone=v!)),
+ for(final f in [(minutes,'المدة بالدقائق (15–180)',3),(instructions,'تعليمات اللقاء للمرشح',1000)])TextField(controller:f.$1,maxLength:f.$3,enabled:!busy&&pending==null,decoration:InputDecoration(labelText:f.$2)),
  DropdownButtonFormField<String>(initialValue:mode,items:const [DropdownMenuItem(value:'Remote',child:Text('عن بعد')),DropdownMenuItem(value:'InPerson',child:Text('حضوري'))],onChanged:busy||pending!=null?null:(v)=>setState(()=>mode=v!)),
  if(error!=null)Text(error!),
  action(conflict?'عودة وتحديث':pending==null?'إرسال الدعوة':'إعادة إرسال الدعوة نفسها',busy?null:conflict?()=>Navigator.pop(context):submit),

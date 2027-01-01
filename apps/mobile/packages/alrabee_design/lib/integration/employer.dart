@@ -4,15 +4,18 @@ import 'api.dart';
 import 'display.dart';
 import 'figma_bindings.dart';
 import 'account.dart';
+import 'pickers.dart';
 
 String organizationStatus(dynamic v)=>switch(v){
  'Pending'=>'بانتظار مراجعة الإدارة','Verified'=>'موثقة','Suspended'=>'موقوفة',_=>textValue(v),
 };
-Json organizationPayload({required String name,required String email,required String phone,required String city,required String website,int? version}){
- name=name.trim();email=email.trim();phone=phone.trim();city=city.trim();website=website.trim();
+Json organizationPayload({required String name,required String email,required String phone,required String city,required String website,int? version,String? sector,String? summary,bool publicListing=false}){
+ name=name.trim();email=email.trim();phone=normalizePhone(phone);city=city.trim();website=website.trim();
+ sector=sector?.trim()??'';summary=summary?.trim()??'';
+ if(sector.length>80||summary.length>600)throw const FormatException('Organization');
  final url=website.isEmpty?null:Uri.tryParse(website);
  if(name.isEmpty||name.length>200||!validEmail(email)||!RegExp(r'^\+[1-9][0-9]{6,14}$').hasMatch(phone)||city.isEmpty||city.length>120||website.length>500||(website.isNotEmpty&&(url==null||url.scheme!='https'||url.host.isEmpty||url.userInfo.isNotEmpty))||(version!=null&&version<1))throw const FormatException('Organization');
- return {'name':name,'contactEmail':email,'contactPhone':phone,'city':city,'website':website.isEmpty?null:website,if(version!=null)'version':version};
+ return {'name':name,'contactEmail':email,'contactPhone':phone,'city':city,'website':website.isEmpty?null:website,'sector':sector.isEmpty?null:sector,'summary':summary.isEmpty?null:summary,'publicListing':publicListing,if(version!=null)'version':version};
 }
 String messageUuid(){
  final random=Random.secure();
@@ -53,7 +56,7 @@ class _OrganizationsPageState extends State<OrganizationsPage>{
  action('إضافة جهة عمل',busy?null:()=>edit()),
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  if(!busy&&items.isEmpty&&error==null)const Text('لا توجد جهات عمل مسجلة'),
- for(final item in items)Card(child:ListTile(title:Text(textValue(item['name'])),subtitle:Text(organizationStatus(item['status'])),trailing:TextButton(onPressed:busy||item['status']=='Suspended'?null:()=>edit(item),child:const Text('تعديل')))),
+ for(final item in items)Card(child:ListTile(title:Text(textValue(item['name'])),subtitle:Text([organizationStatus(item['status']),if(item['publicListing']==true)item['status']=='Verified'?'ظاهرة في الدليل':'ستظهر في الدليل بعد التوثيق'].join(' · ')),trailing:TextButton(onPressed:busy||item['status']=='Suspended'?null:()=>edit(item),child:const Text('تعديل')))),
  TextButton(onPressed:busy?null:load,child:const Text('تحديث')),
  ]),()=>Navigator.pop(context),subtitle:'جهات العمل الخاصة بحسابك')));
 }
@@ -63,16 +66,17 @@ class OrganizationEditor extends StatefulWidget{
  @override State<OrganizationEditor> createState()=>_OrganizationEditorState();
 }
 class _OrganizationEditorState extends State<OrganizationEditor>{
- final name=TextEditingController(),email=TextEditingController(),phone=TextEditingController(),city=TextEditingController(),website=TextEditingController();
+ final name=TextEditingController(),email=TextEditingController(),phone=TextEditingController(),city=TextEditingController(),website=TextEditingController(),sector=TextEditingController(),summary=TextEditingController();
+ bool publicListing=false;
  bool busy=false,stale=false,uncertain=false;String? error;
  @override void initState(){super.initState();final d=widget.item;
- name.text=d?['name']??'';email.text=d?['contactEmail']??'';phone.text=d?['contactPhone']??'';city.text=d?['city']??'';website.text=d?['website']??'';
+ name.text=d?['name']??'';email.text=d?['contactEmail']??'';phone.text=d?['contactPhone']??'';city.text=d?['city']??'';website.text=d?['website']??'';sector.text=d?['sector']??'';summary.text=d?['summary']??'';publicListing=d?['publicListing']==true;
  }
- @override void dispose(){for(final c in [name,email,phone,city,website])c.dispose();super.dispose();}
+ @override void dispose(){for(final c in [name,email,phone,city,website,sector,summary])c.dispose();super.dispose();}
  Future<void> save()async{
  if(busy||stale||uncertain)return;
  Json body;
- try{body=organizationPayload(name:name.text,email:email.text,phone:phone.text,city:city.text,website:website.text,version:widget.item?['version'] as int?);}
+ try{body=organizationPayload(name:name.text,email:email.text,phone:phone.text,city:city.text,website:website.text,sector:sector.text,summary:summary.text,publicListing:publicListing,version:widget.item?['version'] as int?);}
  catch(_){setState(()=>error='تحقق من الاسم والبريد والهاتف الدولي والمدينة ورابط HTTPS الاختياري.');return;}
  setState((){busy=true;error=null;});
  try{
@@ -82,8 +86,9 @@ class _OrganizationEditorState extends State<OrganizationEditor>{
  finally{if(mounted)setState(()=>busy=false);}
  }
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:employerFrame('organization',ListView(padding:EdgeInsets.zero,children:[
- if(widget.item?['status']=='Verified')const Text('قد يعيد تعديل بيانات التواصل الجهة إلى حالة المراجعة.'),
- for(final f in [(name,'اسم جهة العمل',200),(email,'البريد المهني',254),(phone,'الهاتف الدولي + رمز الدولة',16),(city,'المدينة',120),(website,'الموقع HTTPS (اختياري)',500)])TextField(controller:f.$1,maxLength:f.$3,enabled:!busy&&!stale&&!uncertain,decoration:InputDecoration(labelText:f.$2)),
+ if(widget.item?['status']=='Verified')const Text('أي تعديل يعيد الجهة إلى المراجعة، وتُخفى إعلاناتها المنشورة ويتوقف ظهورها في الدليل حتى يعاد توثيقها.'),
+ for(final f in [(name,'اسم جهة العمل',200),(sector,'القطاع (اختياري)',80),(email,'البريد المهني',254),(phone,'الهاتف الدولي + رمز الدولة',20),(city,'المدينة',120),(website,'الموقع HTTPS (اختياري)',500),(summary,'نبذة عن الجهة (اختياري)',600)])TextField(controller:f.$1,maxLength:f.$3,maxLines:f.$1==summary?3:1,enabled:!busy&&!stale&&!uncertain,decoration:InputDecoration(labelText:f.$2,suffixIcon:f.$1==city?suggestionButton(city,knownCities,enabled:!busy&&!stale&&!uncertain):null)),
+ SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('إظهار الجهة في دليل الشركات العام'),subtitle:const Text('يظهر الاسم والقطاع والمدينة والنبذة والإعلانات المفتوحة بعد توثيق الجهة.'),value:publicListing,onChanged:busy||stale||uncertain?null:(v)=>setState(()=>publicListing=v)),
  if(error!=null)Text(error!),
  if(stale||uncertain)...[const Text('أعد تحميل قائمة الجهات قبل أي محاولة جديدة.'),action('عودة وتحديث',()=>Navigator.pop(context))]else action(busy?'جارٍ الحفظ':'حفظ بيانات جهة العمل',busy?null:save),
  TextButton(onPressed:busy?null:()=>Navigator.pop(context),child:const Text('عودة')),

@@ -6,7 +6,9 @@ Json org({String name='Example organization',String phone='+12345678901',String 
 
 void main(){
  test('organization create and update fields match contract',(){
-  expect(org(),{'name':'Example organization','contactEmail':'example@example.invalid','contactPhone':'+12345678901','city':'Example city','website':null});
+  expect(org(),{'name':'Example organization','contactEmail':'example@example.invalid','contactPhone':'+12345678901','city':'Example city','website':null,'sector':null,'summary':null,'publicListing':false});
+  final full=organizationPayload(name:'N',email:'example@example.invalid',phone:'٧٧١ ٢٣٤ ٥٦٧',city:'C',website:'',sector:' Energy ',summary:'About',publicListing:true,version:2);
+  expect(full['contactPhone'],'+967771234567');expect(full['sector'],'Energy');expect(full['summary'],'About');expect(full['publicListing'],true);
   expect(org(version:3,website:'https://example.invalid')['version'],3);
  });
  test('invalid organization fields are rejected',(){

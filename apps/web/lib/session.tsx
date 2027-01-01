@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, req, resetCsrf, ApiError, type Schemas } from './api/client';
+import { api, req, resetCsrf, rememberSession, ApiError, type Schemas } from './api/client';
 
 type PublicSession = Schemas['SessionResponse'];
 type StaffSession = Schemas['StaffSessionResponse'];
@@ -10,7 +10,7 @@ const PublicCtx = createContext<Ctx<PublicSession>>({ session: null, ready: fals
 const StaffCtx = createContext<Ctx<StaffSession>>({ session: null, ready: false, refresh: async () => null, signOut: async () => {} });
 
 async function currentPublic(): Promise<PublicSession | null> {
-  try { return await req(() => api.GET('/api/v1/web/sessions/current')); }
+  try { const s = await req(() => api.GET('/api/v1/web/sessions/current')); rememberSession(true); return s; }
   catch (e) { if (e instanceof ApiError && (e.status === 401 || e.status === 503)) return null; throw e; }
 }
 async function currentStaff(): Promise<StaffSession | null> {
@@ -28,7 +28,7 @@ export function PublicSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refresh(); }, [refresh]);
   const signOut = useCallback(async () => {
     try { await req(() => api.POST('/api/v1/web/sessions/logout'), { retry: false }); } catch { /* already signed out */ }
-    resetCsrf('public'); setSession(null);
+    resetCsrf('public'); rememberSession(false); setSession(null);
   }, []);
   return <PublicCtx.Provider value={{ session, ready, refresh, signOut }}>{children}</PublicCtx.Provider>;
 }
@@ -51,4 +51,6 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
 export const usePublicSession = () => useContext(PublicCtx);
 export const useStaffSession = () => useContext(StaffCtx);
 export const can = (s: StaffSession | null, ...perms: string[]) => !!s && perms.every(p => (s.permissions as string[] | undefined)?.includes(p));
+/** The platform-wide counters cover every recruitment area, so the API shows them only to staff who hold all four grants. */
+export const canSeeTotals = (s: StaffSession | null) => can(s, 'ReviewStaffing', 'PublishJob', 'ManageApplications', 'CoordinateInterviews');
 export const canAny = (s: StaffSession | null, ...perms: string[]) => !!s && perms.some(p => (s.permissions as string[] | undefined)?.includes(p));

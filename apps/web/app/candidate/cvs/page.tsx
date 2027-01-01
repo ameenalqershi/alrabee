@@ -24,7 +24,7 @@ export default function Cvs() {
   function pick(replaceId: string | null) { setTarget(replaceId); input.current?.click(); }
   async function upload(file?: File) {
     if (!file) return;
-    const problem = checkPdf(file);
+    const problem = await checkPdf(file);
     if (problem) { setError(problem); return; }
     setBusy(target ?? 'new'); setError(undefined);
     try {
