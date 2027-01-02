@@ -8,7 +8,7 @@ import { Alert, Loading, Submit } from './ui';
 type Msg = Schemas['StaffingMessage'];
 
 /** R07 / A37 — conversation about one staffing request between the employer and AlRabee staff. */
-export function MessageThread({ requestId, side }: { requestId: string; side: 'Employer' | 'Staff' }) {
+export function MessageThread({ requestId, side, status }: { requestId: string; side: 'Employer' | 'Staff'; status: string }) {
   const [items, setItems] = useState<Msg[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string>();
@@ -63,13 +63,13 @@ export function MessageThread({ requestId, side }: { requestId: string; side: 'E
           <div ref={end} />
         </div>
       )}
-      <form className="form" onSubmit={send} noValidate>
+      {status === 'Rejected' || status === 'Cancelled' ? <p className="muted small">انتهى هذا الطلب، لذلك لا تُستقبل رسائل جديدة عليه.</p> : <form className="form" onSubmit={send} noValidate>
         <label className="sr-only" htmlFor={`msg-${requestId}`}>رسالة جديدة</label>
         <textarea id={`msg-${requestId}`} className="textarea" rows={3} maxLength={2000} placeholder="اكتب رسالتك…" value={body} onChange={e => setBody(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(e); }} />
         <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{body.length}/2000 · Ctrl+Enter للإرسال</span><Submit pending={pending}>إرسال رسالة</Submit></div>
         {error && <Alert>{error}</Alert>}
-      </form>
+      </form>}
     </div>
   );
 }

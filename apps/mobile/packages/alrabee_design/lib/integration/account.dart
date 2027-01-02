@@ -13,14 +13,14 @@ String accountOperation(AccountMode mode)=>switch(mode){
 };
 bool validEmail(String email)=>email.length<=254&&RegExp(r'^[!-~]+@[!-~]+\.[!-~]+$').hasMatch(email)&&email.split('@').length==2;
 bool validPassword(String password)=>password.length>=12&&password.length<=128;
-bool validPhone(String phone)=>phone.isEmpty||RegExp(r'^\+?[0-9]{7,15}$').hasMatch(phone);
+bool validPhone(String phone)=>phone.isEmpty||RegExp(r'^\+[1-9][0-9]{6,14}$').hasMatch(normalizePhone(phone));
 Json accountPayload(AccountMode mode,AppRole role,{String email='',String name='',String phone='',String password='',String token=''}){
  if(role==AppRole.admin)throw const ApiFailure(403);
  if([AccountMode.register,AccountMode.recover,AccountMode.resend].contains(mode)&&!validEmail(email.trim()))throw const FormatException('Email');
  if([AccountMode.register,AccountMode.confirm,AccountMode.reset].contains(mode)&&!validPassword(password))throw const FormatException('Password');
  if(mode==AccountMode.register){
   if(name.trim().isEmpty||name.trim().length>160||!validPhone(phone.trim()))throw const FormatException('Account fields');
-  return {'email':email.trim(),'displayName':name.trim(),'accountKind':role==AppRole.candidate?'Candidate':'Employer','password':password,if(phone.trim().isNotEmpty)'phoneNumber':phone.trim()};
+  return {'email':email.trim(),'displayName':name.trim(),'accountKind':role==AppRole.candidate?'Candidate':'Employer','password':password,if(phone.trim().isNotEmpty)'phoneNumber':normalizePhone(phone.trim())};
  }
  if(mode==AccountMode.confirm||mode==AccountMode.reset){
   if(token.trim().isEmpty||token.trim().length>64)throw const FormatException('Token');
@@ -54,13 +54,14 @@ class _AccountPageState extends State<AccountPage>{
  Json payload;
  try{
  if(needsPassword&&password.text!=repeat.text)throw const FormatException('Password confirmation');
+ if(mode==AccountMode.register&&!validPhone(phone.text.trim())){setState(()=>error='أدخل رقم الهاتف مع رمز الدولة، مثل ${ltr('+967771234567')}.');return;}
  payload=accountPayload(mode,widget.api.role,email:email.text,name:name.text,phone:phone.text,password:password.text,token:token.text);
  }catch(_){setState(()=>error='تحقق من الحقول. كلمة المرور من 12 إلى 128 حرفًا ويجب تطابق التأكيد.');return;}
  setState((){busy=true;error=null;});
  try{
  await widget.api.call(accountOperation(mode),body:payload);
  if(mounted){password.clear();repeat.clear();token.clear();setState(()=>done=true);}
- }catch(e){if(mounted)setState(()=>error=msg(e));}
+ }catch(e){if(mounted)setState(()=>error=needsToken&&e is ApiFailure&&e.status==400?'الرمز غير صحيح أو انتهت صلاحيته، أو أن كلمة المرور لا تستوفي الشروط.':msg(e));}
  finally{if(mounted)setState(()=>busy=false);}
  }
  void next(AccountMode target)=>Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>AccountPage(api:widget.api,mode:target)));
@@ -76,7 +77,7 @@ class _AccountPageState extends State<AccountPage>{
  field(name,widget.api.role==AppRole.employer?'اسم مسؤول التواصل':'الاسم الكامل',limit:160),
  ],
  if(needsEmail)field(email,'البريد الإلكتروني',limit:254,keyboard:TextInputType.emailAddress),
- if(mode==AccountMode.register)field(phone,'الهاتف (اختياري)',limit:16,keyboard:TextInputType.phone),
+ if(mode==AccountMode.register)field(phone,'الهاتف مع رمز الدولة (اختياري)',limit:20,keyboard:TextInputType.phone),
  if(needsToken)field(token,mode==AccountMode.confirm?'رمز تأكيد البريد':'رمز الاستعادة',secret:true,limit:64),
  if(needsPassword)...[
  if(mode==AccountMode.confirm)const Text('اختر كلمة المرور النهائية بعد التحقق من بريدك.'),

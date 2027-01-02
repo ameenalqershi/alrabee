@@ -3,11 +3,12 @@ import { ApiError, raw, type Schemas } from './api/client';
 
 export const MAX_CV_BYTES = 5 * 1024 * 1024;
 
-export function checkPdf(file: File): string | null {
+export async function checkPdf(file: File): Promise<string | null> {
   if (file.type && file.type !== 'application/pdf') return 'يُقبل ملف PDF فقط.';
   if (!file.name.toLowerCase().endsWith('.pdf')) return 'يجب أن ينتهي اسم الملف بـ ‎.pdf';
   if (file.size === 0) return 'الملف فارغ.';
   if (file.size > MAX_CV_BYTES) return 'حجم الملف يتجاوز 5 ميجابايت.';
+  if (await file.slice(0, 5).text() !== '%PDF-') return 'محتوى الملف ليس PDF صالحاً حتى لو انتهى اسمه بـ ‎.pdf. صدّر السيرة كملف PDF وأعد رفعها.';
   return null;
 }
 

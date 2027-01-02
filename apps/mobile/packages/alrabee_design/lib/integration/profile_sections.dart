@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'display.dart';
+import 'pickers.dart';
 import 'figma_bindings.dart';
 import 'workflow.dart' show modePicker;
 
@@ -107,7 +108,7 @@ class _ProfileSkillsPageState extends State<ProfileSkillsPage>{
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:profileSectionFrame('skills',ListView(padding:EdgeInsets.zero,children:[
  TextField(controller:skills,maxLines:4,decoration:const InputDecoration(labelText:'المهارات، افصل بينها بفاصلة')),
  TextField(controller:title,maxLength:160,decoration:const InputDecoration(labelText:'المسمى المطلوب')),
- TextField(controller:city,maxLength:120,decoration:const InputDecoration(labelText:'المدينة المفضلة')),
+ TextField(controller:city,maxLength:120,decoration:InputDecoration(labelText:'المدينة المفضلة',suffixIcon:suggestionButton(city,knownCities))),
  DropdownButtonFormField<String>(initialValue:employment??'',decoration:const InputDecoration(labelText:'نوع الدوام'),items:[const DropdownMenuItem(value:'',child:Text('غير محدد')),for(final x in ['FullTime','PartTime','Contract','Internship','Temporary'])DropdownMenuItem(value:x,child:Text(label(x)))],onChanged:(v)=>setState(()=>employment=v==''?null:v)),
  modePicker(mode,(v)=>setState((){mode=v;changedMode=true;})),
  if(error!=null)Text(error!),action('اعتماد المسودة',save),

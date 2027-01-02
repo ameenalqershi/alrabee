@@ -12,7 +12,7 @@ namespace AlRabee.Infrastructure.Jobs;
 public sealed class EfStaffJobs(AlRabeeDbContext db, TimeProvider clock) : IStaffJobs
 {
     private static readonly int[] ReadGrants = [(int)StaffPermission.PrepareJob, (int)StaffPermission.PublishJob,
-        (int)StaffPermission.EditJob, (int)StaffPermission.CloseJob];
+        (int)StaffPermission.EditJob, (int)StaffPermission.CloseJob, (int)StaffPermission.ManageApplications];
 
     private async Task<bool> Authorized(Guid actor, Guid session, StaffPermission? permission, CancellationToken ct)
     {

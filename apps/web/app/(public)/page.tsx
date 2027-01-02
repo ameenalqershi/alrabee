@@ -17,7 +17,7 @@ export default async function Home() {
           <p>اكتشف فرص العمل المناسبة لك، وابدأ رحلتك المهنية اليوم.</p>
           <form action="/jobs" method="get" role="search" aria-label="البحث عن وظيفة">
             <label className="sr-only" htmlFor="hero-q">المسمى الوظيفي أو المهارة</label>
-            <input id="hero-q" name="q" className="input" placeholder="المسمى الوظيفي أو المهارة" maxLength={200} />
+            <input id="hero-q" name="q" className="input" placeholder="المسمى الوظيفي أو المهارة" minLength={2} maxLength={100} />
             <label className="sr-only" htmlFor="hero-city">المدينة</label>
             <input id="hero-city" name="where" className="input" placeholder="المدينة أو العمل عن بُعد" list="hero-cities" maxLength={120} />
             <datalist id="hero-cities">{['عن بُعد', ...cities].map(c => <option key={c} value={c} />)}</datalist>

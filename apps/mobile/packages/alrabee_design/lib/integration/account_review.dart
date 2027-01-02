@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'display.dart';
 import 'figma_bindings.dart';
+import 'employer.dart' show organizationStatus;
 import 'settings.dart' show validReceiptId,receiptStatus;
 
+String accountKind(dynamic v)=>const {'Candidate':'باحث عن عمل','Employer':'صاحب عمل'}[v]??textValue(v);
 bool accountReviewAllowed(MobileApi api,String permission)=>api.role==AppRole.admin&&api.signedIn&&api.hasPermission(permission);
 bool accountLookupId(String value)=>validReceiptId(value)&&value!='00000000-0000-0000-0000-000000000000';
 Json reviewPayload(Json current,{required bool privacy,required bool choice,required String reason}){
@@ -12,31 +14,20 @@ Json reviewPayload(Json current,{required bool privacy,required bool choice,requ
  if(privacy&&current['status']!='Pending'||!privacy&&(current['suspended'] is! bool||current['suspended']==choice))throw const FormatException('State');
  return {'revision':revision,privacy?'approve':'suspended':choice,'reason':r};
 }
-class AccountLookupPage extends StatefulWidget{
- final MobileApi api;
- const AccountLookupPage({super.key,required this.api});
- @override State<AccountLookupPage> createState()=>_AccountLookupPageState();
-}
-class _AccountLookupPageState extends State<AccountLookupPage>{
- final id=TextEditingController();
- String? error;
- @override void dispose(){id.dispose();super.dispose();}
- bool get allowed=>accountReviewAllowed(widget.api,'ManageUsers');
- Future<void> open()async{
- if(!allowed)return;
- final target=id.text.trim();
- if(!accountLookupId(target)){setState(()=>error='أدخل معرّف الحساب الكامل (UUID)');return;}
- setState(()=>error=null);
- await Navigator.push(context,MaterialPageRoute(builder:(_)=>AccountDetailPage(api:widget.api,userId:target)));
+String accountState(Json u)=>u['erased']==true?'محذوف':u['suspended']==true?'موقوف':u['emailConfirmed']==true?'نشط':'غير مؤكد';
+/// Read-only directory facts shown above the moderation history of one account.
+class AccountFacts extends StatelessWidget{
+ final Json detail;const AccountFacts({super.key,required this.detail});
+ @override Widget build(BuildContext context){
+ final a=detail['account'] as Json;
+ return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ ListTile(title:Text(textValue(a['displayName'])),subtitle:Text('${ltr(a['email'])} · ${a['emailConfirmed']==true?'بريد مؤكد':'بريد غير مؤكد'}')),
+ if(detail['phoneNumber']!=null)ListTile(title:const Text('الهاتف'),subtitle:Text(ltr(detail['phoneNumber']))),
+ ListTile(title:const Text('سُجّل في'),subtitle:Text(dateText(a['createdAt']))),
+ ListTile(title:const Text('النشاط'),subtitle:Text('طلبات التوظيف: ${textValue(detail['applications'])} · طلبات الاحتياج: ${textValue(detail['staffingRequests'])}')),
+ for(final o in records(detail['organizations']))ListTile(title:const Text('جهة عمل'),subtitle:Text('${textValue(o['name'])} · ${organizationStatus(o['status'])}')),
+ ]);
  }
- @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:accountReviewFrame('accountLookup',ListView(padding:EdgeInsets.zero,children:[
- if(!allowed)const Text('لا تملك صلاحية إدارة الحسابات')else...[
- const Text('استعراض حساب محدد بمعرفه الموثق. لا يوفر العقد دليلًا عامًا للمستخدمين أو بحثًا بالاسم.'),
- TextField(controller:id,maxLength:36,decoration:const InputDecoration(labelText:'معرّف الحساب UUID')),
- if(error!=null)Text(error!),
- action('عرض الحساب',open),
- ],
- ]),()=>Navigator.pop(context))));
 }
 class AccountDetailPage extends StatefulWidget{
  final MobileApi api;final String userId;
@@ -44,17 +35,19 @@ class AccountDetailPage extends StatefulWidget{
  @override State<AccountDetailPage> createState()=>_AccountDetailPageState();
 }
 class _AccountDetailPageState extends State<AccountDetailPage>{
- Json? current;List<Json> history=[];String? error,historyError;bool busy=false;
+ Json? current,facts;List<Json> history=[];String? error,historyError;bool busy=false;
  bool get allowed=>accountReviewAllowed(widget.api,'ManageUsers');
  bool get canReadHistory=>allowed&&widget.api.hasPermission('ReadAudit');
  @override void initState(){super.initState();load();}
  Future<void> load()async{
  if(busy||!allowed||!accountLookupId(widget.userId))return;
- setState((){busy=true;current=null;history=[];error=null;historyError=null;});
+ setState((){busy=true;current=null;facts=null;history=[];error=null;historyError=null;});
  try{
  final d=await widget.api.call('ReadAccountModeration',path:{'id':widget.userId}) as Json;
  if(d['userId']!=widget.userId||d['suspended'] is! bool||d['revision'] is! int)throw const FormatException('Account');
  if(mounted)setState(()=>current=d);
+ // The moderation state is enough to decide; the directory facts only add context.
+ try{final f=await widget.api.call('ReadStaffDirectoryAccount',path:{'id':widget.userId}) as Json;if(f['account'] is! Json||f['organizations'] is! List)throw const FormatException('Account');if(mounted)setState(()=>facts=f);}catch(_){}
  if(canReadHistory){try{final rows=records(await widget.api.call('ReadAccountHistory',path:{'id':widget.userId}));if(mounted)setState(()=>history=rows);}catch(e){if(mounted)setState(()=>historyError=msg(e));}}
  }catch(e){if(mounted)setState(()=>error=msg(e));}finally{if(mounted)setState(()=>busy=false);}
  }
@@ -67,12 +60,13 @@ class _AccountDetailPageState extends State<AccountDetailPage>{
  if(!allowed)const Text('لا تملك صلاحية الوصول'),
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  if(allowed&&current!=null)...[
+ if(facts!=null)AccountFacts(detail:facts!),
  ListTile(title:const Text('معرّف الحساب'),subtitle:Text(textValue(current!['userId']))),
- ListTile(title:const Text('نوع الحساب'),subtitle:Text(textValue(current!['kind']))),
+ ListTile(title:const Text('نوع الحساب'),subtitle:Text(accountKind(current!['kind']))),
  ListTile(title:const Text('الحالة'),subtitle:Text(current!['suspended']==true?'معلق':'غير معلق')),
  if(canReadHistory)...[
- const Text('سجل القرارات'),if(historyError!=null)Text(historyError!),
- for(final h in history)Card(child:ListTile(title:Text(textValue(h['action'])),subtitle:Text(textValue(h['reason'])))),
+ const Text('سجل القرارات',style:TextStyle(fontWeight:FontWeight.w700)),if(!busy&&historyError==null&&history.isEmpty)const Text('لا توجد قرارات سابقة'),if(historyError!=null)Text(historyError!),
+ for(final h in history)Card(child:ListTile(title:Text(actionText(h['action'])),subtitle:Text('${textValue(h['reason'])} · ${dateText(h['occurredAt'])}'))),
  ],
  action(current!['suspended']==true?'استعادة الحساب':'تعليق الحساب',busy?null:decide),
  ],

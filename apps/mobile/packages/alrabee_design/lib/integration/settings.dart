@@ -14,7 +14,7 @@ Json reportPayload(String id,String category,String description){
  return {'reportId':id,'category':category,'description':d};
 }
 bool validReceiptId(String id)=>RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(id);
-String receiptStatus(dynamic s)=>const {'Submitted':'مُرسل','Pending':'قيد المراجعة','Review':'قيد المراجعة','Resolved':'تمت المعالجة','Dismissed':'مغلق','Approved':'معتمد','Rejected':'مرفوض'}[s]??textValue(s);
+String receiptStatus(dynamic s)=>const {'Submitted':'مُرسل','Pending':'قيد المراجعة','Review':'قيد المراجعة','Resolved':'تمت المعالجة','Dismissed':'مرفوض','Approved':'معتمد','Rejected':'مرفوض','RestrictedErasure':'تم تنفيذ الحذف'}[s]??textValue(s);
 
 class NotificationPreferencesPage extends StatefulWidget{
  final MobileApi api;
@@ -85,7 +85,9 @@ class _PrivacyPageState extends State<PrivacyPage>{
  final lookup=TextEditingController();String? pending,error;Json? receipt;bool busy=false,conflict=false;
  @override void dispose(){lookup.dispose();super.dispose();}
  Future<void> request()async{
- if(busy||conflict||receipt!=null)return;
+ if(busy||conflict||receipt!=null&&receipt!['status']!='Rejected')return;
+ // A refused request is finished; asking again is a new request with its own number.
+ if(receipt!=null)pending=null;
  if(pending==null){
  final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('طلب محو الحساب؟'),content:const Text('هذا طلب مراجعة للإدارة، وليس حذفًا فوريًا. عند الموافقة تُمحى بيانات الحساب المحددة وتُلغى الجلسات، وقد تبقى سجلات الطلبات والمستندات المرتبطة بها وأدلة التدقيق مقيدة وفق سياسة الاحتفاظ.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('إرسال طلب المراجعة'))]));
  if(yes!=true||!mounted)return;pending=messageUuid();
@@ -109,7 +111,7 @@ class _PrivacyPageState extends State<PrivacyPage>{
  const Text('بياناتك المهنية ليست دليلًا عامًا للشركات. تخضع عمليات الوصول للصلاحيات وسياسة السرية.'),
  action('عرض نسخة بياناتي',busy?null:export),
  const Text('طلب محو الحساب يخضع لمراجعة الإدارة؛ قد تبقى سجلات مرتبطة بالطلبات وفق سياسة الاحتفاظ.'),
- if(receipt==null)action(pending==null?'طلب محو الحساب':'إعادة إرسال الطلب نفسه',busy||conflict?null:request,secondary:true),
+ if(receipt==null||receipt!['status']=='Rejected')action(pending==null?'طلب محو الحساب':'إعادة إرسال الطلب نفسه',busy||conflict?null:request,secondary:true),
  if(receipt!=null)...[SelectableText(textValue(receipt!['id'])),Text(receiptStatus(receipt!['status']))],
  TextField(controller:lookup,enabled:!busy,decoration:const InputDecoration(labelText:'رقم طلب المحو')),
  TextButton(onPressed:busy?null:check,child:const Text('متابعة حالة الطلب')),

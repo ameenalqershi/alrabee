@@ -11,7 +11,7 @@ http.Response jsonResponse(Object data,[int status=200])=>http.Response.bytes(ut
 MobileApi make(AppRole role,Future<http.Response> Function(http.Request) handler)=>MobileApi(Uri.parse('https://example.invalid'),role,client:MockClient(handler));
 void main(){
  test('registry follows native OpenAPI operation ids',(){
-  expect(operations.length,100);
+  expect(operations.length,105);
   expect(operations['SearchPublicJobs']!.path,'/api/v1/jobs');
   expect(operations['SaveJob']!.method,'PUT');
   expect(operations['SubmitStaffing']!.requiredHeaders,['Idempotency-Key']);

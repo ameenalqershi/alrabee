@@ -26,7 +26,7 @@ void main(){
  test('organization and report decisions respect policy and revision',(){
  expect(organizationTransitions('Pending'),['Verified','Suspended']);
  expect(organizationTransitions('Suspended'),['Pending']);
- expect(reportTransitions('Submitted'),['BeginReview']);expect(reportTransitions('Resolved'),isEmpty);
+ expect(reportTransitions('Submitted'),['BeginReview','Dismiss']);expect(reportTransitions('Resolved'),isEmpty);
  expect(consoleDecision('organizationDecision',{'version':3,'status':'Pending'},'Verified',' Reason '),{'version':3,'status':'Verified','reason':'Reason'});
  expect(consoleDecision('reportDecision',{'revision':2,'status':'Review'},'Dismiss','Reason'),{'revision':2,'command':'Dismiss','reason':'Reason'});
  expect(()=>consoleDecision('reportDecision',{'revision':2,'status':'Submitted'},'Resolve','Reason'),throwsFormatException);

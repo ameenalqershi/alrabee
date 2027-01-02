@@ -89,7 +89,7 @@ export default function CandidateFile() {
           <section className="card">
             <h2 className="card-title">التقييمات الداخلية ({evals.length})</h2>
             <div className="stack">{evals.map(e => (
-              <div key={e.id} className="bubble" style={{ maxWidth: '100%' }}><div className="pre">{e.note}</div><div className="muted small">{short(e.actorUserId)} · {dateTime(e.createdAt)} · مرحلة {e.applicationRevision}</div></div>
+              <div key={e.id} className="bubble" style={{ maxWidth: '100%' }}><div className="pre">{e.note}</div><div className="muted small">{short(e.actorUserId)} · {dateTime(e.createdAt)}</div></div>
             ))}</div>
             {can(session, 'ManageApplications') && !['Review', 'Interview'].includes(c.status) && <p className="muted small mt-16">تُضاف التقييمات خلال مرحلتي المراجعة والمقابلة.</p>}
             {can(session, 'ManageApplications') && ['Review', 'Interview'].includes(c.status) && (

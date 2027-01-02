@@ -24,9 +24,9 @@ void main(){
  });
  testWidgets('account without audit grant does not read history',(t)async{
  size(t);final ops=<String>[];
- final api=Fixture({'ManageUsers'},(op,path,body)async{ops.add(op);expect(op,'ReadAccountModeration');return {'userId':sample,'kind':'Candidate','suspended':false,'revision':4};});addTearDown(api.close);
+ final api=Fixture({'ManageUsers'},(op,path,body)async{ops.add(op);if(op=='ReadStaffDirectoryAccount')return {'account':{'userId':sample,'displayName':'Example person','email':'p@example.invalid','kind':'Candidate','emailConfirmed':true,'suspended':false,'erased':false,'createdAt':'2026-12-13T00:00:00Z'},'moderationRevision':4,'organizations':[],'applications':2,'staffingRequests':0};expect(op,'ReadAccountModeration');return {'userId':sample,'kind':'Candidate','suspended':false,'revision':4};});addTearDown(api.close);
  await t.pumpWidget(app(AccountDetailPage(api:api,userId:sample)));await t.pumpAndSettle();
- expect(ops,['ReadAccountModeration']);expect(find.text('سجل القرارات'),findsNothing);expect(find.text('غير معلق'),findsOneWidget);expect(t.takeException(),isNull);
+ expect(ops,['ReadAccountModeration','ReadStaffDirectoryAccount']);expect(find.text('Example person'),findsOneWidget);expect(find.text('سجل القرارات'),findsNothing);expect(find.text('غير معلق'),findsOneWidget);expect(t.takeException(),isNull);
  });
  testWidgets('unauthorized account route does not load',(t)async{
  size(t);final api=Fixture({},(o,p,b)async=>fail('Unexpected read'));addTearDown(api.close);

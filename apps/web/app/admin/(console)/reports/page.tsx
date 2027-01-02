@@ -24,10 +24,12 @@ export default function Reports() {
   const [error, setError] = useState<string>();
   const page = usePaged<Report, string>(after => req(() => api.GET('/api/v1/staff/web/reports', { params: { query: { status: status || undefined, after: after ?? undefined, limit: 25 } } })), [status]);
 
-  async function toggle(r: Report) {
+  function toggle(r: Report) {
     if (open === r.id) { setOpen(null); return; }
-    setOpen(r.id);
-    if (!history[r.id]) req(() => api.GET('/api/v1/staff/web/reports/{id}/history', { params: { path: { id: r.id } } })).then(h => setHistory(x => ({ ...x, [r.id]: h }))).catch(() => {});
+    setOpen(r.id); loadHistory(r.id);
+  }
+  function loadHistory(id: string) {
+    req(() => api.GET('/api/v1/staff/web/reports/{id}/history', { params: { path: { id } } })).then(h => setHistory(x => ({ ...x, [id]: h }))).catch(() => {});
   }
   async function decide(reason: string) {
     if (!act) return;
@@ -35,7 +37,8 @@ export default function Reports() {
     try {
       const u = await req(() => api.POST('/api/v1/staff/web/reports/{id}/decisions', { params: { path: { id: act.r.id } }, body: { revision: act.r.revision, command: act.cmd, reason } }));
       page.setItems(x => x.map(r => (r.id === act.r.id ? { ...r, status: u.status, revision: r.revision + 1 } : r)).filter(r => !status || r.status === status || r.id === open));
-      setHistory(x => { const c = { ...x }; delete c[act.r.id]; return c; }); setAct(null); toast('تم تسجيل القرار');
+      if (open === act.r.id) loadHistory(act.r.id);
+      setAct(null); toast('تم تسجيل القرار');
     } catch (e) { setError(errorText(e, { 409: 'تغيّر البلاغ منذ فتحه. حدّث الصفحة.' })); } finally { setPending(false); }
   }
   return (
@@ -58,7 +61,7 @@ export default function Reports() {
                 <button key={c} className={`btn small ${cmds[c].danger ? 'ghost danger-text' : c === 'BeginReview' ? 'ghost' : ''}`} onClick={() => setAct({ r, cmd: c })}>{cmds[c].label}</button>))}</div>
             </div>
           ))}
-          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} noun="بلاغ" />
+          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} />
         </div>
       )}
       <Confirm open={!!act} title={act ? `${cmds[act.cmd].label}؟` : ''} text={act?.cmd === 'Resolve' ? 'لإغلاق الإعلان المخالف استخدم صفحة الإعلان؛ هذا القرار يغلق البلاغ.' : undefined} reason

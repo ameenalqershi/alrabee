@@ -115,10 +115,10 @@ export function Submit({ pending, children, className = 'btn', disabled }: { pen
   );
 }
 
-export function LoadMore({ hasMore, loading, onClick, count, noun = 'سجلات' }: { hasMore: boolean; loading: boolean; onClick: () => void; count: number; noun?: string }) {
+export function LoadMore({ hasMore, loading, onClick, count }: { hasMore: boolean; loading: boolean; onClick: () => void; count: number }) {
   return (
     <div className="table-foot">
-      <span>عرض {count} {noun}</span>
+      <span>عدد النتائج المعروضة: {count}</span>
       {hasMore && <button className="btn ghost sm" onClick={onClick} disabled={loading}>{loading && <span className="spinner" />}عرض المزيد</button>}
     </div>
   );
@@ -145,7 +145,7 @@ export function Confirm({ open, title, text, confirmLabel = 'تأكيد', danger
         <h2 id="confirm-title">{title}</h2>
         {text && <div className="muted">{text}</div>}
         {reason && <div className="mt-16"><TextArea label={reasonLabel} value={value} onChange={e => setValue(e.target.value)} maxLength={1000} required
-          hint="يُسجَّل السبب في سجل القرارات والتدقيق." /></div>}
+          hint="3 أحرف على الأقل. يُسجَّل السبب في سجل القرارات والتدقيق." /></div>}
         {error && <div className="mt-16"><Alert>{error}</Alert></div>}
         <div className="form-actions">
           <button className={danger ? 'btn danger' : 'btn'} disabled={pending || invalid} onClick={() => onConfirm(value.trim())}>

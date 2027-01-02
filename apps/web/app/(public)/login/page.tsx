@@ -33,7 +33,7 @@ function Login() {
       router.replace(home(s.accountKind));
     } catch (err) {
       setError(err instanceof ApiError && err.status === 401
-        ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة، أو أن البريد لم يُؤكَّد بعد.'
+        ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة، أو أن البريد لم يُؤكَّد بعد، أو أن الحساب موقوف.'
         : errorText(err));
     } finally { setPending(false); }
   }

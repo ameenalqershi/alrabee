@@ -8,7 +8,6 @@ const permissionLabels={
 };
 bool readinessAllowed(MobileApi api,String kind)=>switch(kind){
  'permissions'||'platform'=>api.role==AppRole.admin&&api.signedIn,
- 'staffEnrollment'=>api.role==AppRole.admin&&api.signedIn&&api.hasPermission('ManageStaff'),
  'privacyInfo'||'help'=>true,
  _=>false,
 };
@@ -53,7 +52,7 @@ class _ReadinessPageState extends State<ReadinessPage>{
  ('كيف أستعيد كلمة المرور؟','استخدم استعادة كلمة المرور من قسم حسابي، واتبع خطوات التحقق التي يتيحها التطبيق.'),
  ('كيف أراجع بياناتي؟','من حسابي اختر الخصوصية وبياناتي لعرض النسخة المتاحة أو تقديم طلب محو مقيد.'),
  ]else...[
- ('كيف أراجع صلاحياتي؟','افتح الأدوار والصلاحيات لعرض صلاحيات الجلسة الحالية. إنشاء المشرفين يتم وفق إجراء تشغيل معتمد خارج التطبيق.'),
+ ('كيف أراجع صلاحياتي؟','افتح «صلاحيات جلستي» لعرض صلاحيات الجلسة الحالية. إنشاء المشرفين يتم وفق إجراء تشغيل معتمد خارج التطبيق.'),
  ('ماذا أفعل عند انتهاء الجلسة؟','سجّل الدخول مجددًا باستخدام بيانات حساب الإدارة والتحقق الثنائي.'),
  ],
  ('كيف أتواصل مع الدعم؟','لم تُعتمد قناة دعم رسمية داخل التطبيق بعد؛ لا يرسل هذا المركز طلبات دعم.'),
@@ -62,20 +61,14 @@ class _ReadinessPageState extends State<ReadinessPage>{
  if(!allowed)const Text('لا تملك صلاحية الوصول')else...[
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  if(widget.kind=='permissions')...[
- const Text('صلاحيات جلستك الحالية فقط؛ لا يمثل هذا العرض قائمة المشرفين أو مصفوفة أدوار قابلة للتعديل.'),
+ const Text('الصلاحيات الممنوحة لجلستك الحالية. تُعدّل صلاحيات الموظفين من «المشرفون والصلاحيات».'),
  if(grants!=null)...[
  if(grants!.isEmpty)const Text('لا توجد صلاحيات ممنوحة لهذه الجلسة'),
- for(final g in grants!)ListTile(title:Text(permissionLabels[g]!),subtitle:Text(g),leading:const Icon(Icons.check_circle_outline)),
+ for(final g in grants!)ListTile(title:Text(permissionLabels[g]!),leading:const Icon(Icons.check_circle_outline)),
  ],
- if(widget.api.hasPermission('ManageStaff'))action('آلية إدارة المشرفين',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ReadinessPage(api:widget.api,kind:'staffEnrollment')))),
- ],
- if(widget.kind=='staffEnrollment')...[
- const Text('إضافة المشرفين تتم خارج التطبيق بواسطة مشغّل مخوّل وفق السياسة الحالية.'),
- const Text('لا يتيح العقد جلب صلاحيات المشرف المستهدف للتحقق منها. لذلك لم تُفعّل واجهة استبدال صلاحياته دون عرضها أولًا.'),
- const Text('لا تُدخل بيانات اعتماد أو رموز تحقق هنا.'),
  ],
  if(widget.kind=='platform')...[
- const Text('معلومات الخدمة للقراءة فقط. لا يوفر العقد الحالي عملية لتعديل إعدادات المنصة.'),
+ const Text('معلومات الخدمة للقراءة فقط.'),
  if(data!=null)for(final f in const {'name':'اسم الخدمة','version':'الإصدار','utcTime':'وقت الخادم'}.entries)ListTile(title:Text(f.value),subtitle:Text(f.key=='utcTime'?dateText(data![f.key]):textValue(data![f.key]))),
  ],
  if(widget.kind=='privacyInfo')...[

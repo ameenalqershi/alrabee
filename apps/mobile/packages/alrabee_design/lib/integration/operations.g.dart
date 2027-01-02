@@ -1,4 +1,4 @@
-// GENERATED from contracts/openapi/v1.json; SHA-256 09909986128e1c6d96d72fb83e7fd35792a827fdd03464b2c72e240f0431b5ec
+// GENERATED from contracts/openapi/v1.json; SHA-256 1f08316cd8a1c20967b0aca785a4921537d487b2c09ea84a74899fd97fc7aa77
 part of 'api.dart';
 const operations = <String, Operation>{
   "ConfirmEmail": Operation("POST", "/api/v1/accounts/confirm-email", "anonymous", "any", [204], [], [], "json"),
@@ -39,6 +39,8 @@ const operations = <String, Operation>{
   "ReadNotificationPreferences": Operation("GET", "/api/v1/notifications/preferences", "public", "any", [200], [], [], "none"),
   "SaveNotificationPreferences": Operation("PUT", "/api/v1/notifications/preferences", "public", "any", [204], [], [], "json"),
   "MarkNotification": Operation("PUT", "/api/v1/notifications/{id}/read", "public", "any", [204], [], [], "json"),
+  "ListPublicOrganizations": Operation("GET", "/api/v1/organizations", "anonymous", "any", [200], ["q", "city", "after", "limit"], [], "none"),
+  "ReadPublicOrganization": Operation("GET", "/api/v1/organizations/{id}", "anonymous", "any", [200], [], [], "none"),
   "RedeemCvTicket": Operation("POST", "/api/v1/privacy/cvs/redeem", "public", "any", [200], [], [], "json"),
   "IssueCvTicket": Operation("POST", "/api/v1/privacy/cvs/{id}/ticket", "public", "any", [200], [], [], "none"),
   "RequestErasure": Operation("POST", "/api/v1/privacy/erasure-requests", "public", "any", [200, 201], [], [], "json"),
@@ -56,6 +58,8 @@ const operations = <String, Operation>{
   "RequestPasswordRecovery": Operation("POST", "/api/v1/sessions/recovery/request", "anonymous", "any", [202], [], [], "json"),
   "RefreshPublicSession": Operation("POST", "/api/v1/sessions/refresh", "anonymous", "any", [200], [], [], "json"),
   "RevokePublicSession": Operation("DELETE", "/api/v1/sessions/{sessionId}", "public", "any", [204], [], [], "none"),
+  "ListStaffDirectoryAccounts": Operation("GET", "/api/v1/staff/accounts", "staff", "any", [200], ["q", "kind", "state", "after", "limit"], [], "none"),
+  "ReadStaffDirectoryAccount": Operation("GET", "/api/v1/staff/accounts/{id}", "staff", "any", [200], [], [], "none"),
   "ReadAccountModeration": Operation("GET", "/api/v1/staff/accounts/{id}/moderation", "staff", "any", [200], [], [], "none"),
   "ChangeAccountModeration": Operation("PUT", "/api/v1/staff/accounts/{id}/moderation", "staff", "any", [200], [], [], "json"),
   "DisableStaffAccount": Operation("POST", "/api/v1/staff/accounts/{userId}/disable", "staff", "any", [204], [], [], "none"),
@@ -81,6 +85,7 @@ const operations = <String, Operation>{
   "DownloadApplicationCv": Operation("GET", "/api/v1/staff/jobs/{job}/candidates/{application}/cv", "staff", "any", [200], [], [], "none"),
   "ListStaffEvaluations": Operation("GET", "/api/v1/staff/jobs/{job}/candidates/{application}/evaluations", "staff", "any", [200], [], [], "none"),
   "SaveStaffEvaluation": Operation("POST", "/api/v1/staff/jobs/{job}/candidates/{application}/evaluations", "staff", "any", [200], [], [], "json"),
+  "ListStaffMembers": Operation("GET", "/api/v1/staff/members", "staff", "any", [200], [], [], "none"),
   "ReadAccountHistory": Operation("GET", "/api/v1/staff/operations/accounts/{id}/history", "staff", "any", [200], [], [], "none"),
   "ListAudit": Operation("GET", "/api/v1/staff/operations/audit", "staff", "any", [200], ["target", "action", "before", "beforeId", "limit"], [], "none"),
   "ReadOperationsStatus": Operation("GET", "/api/v1/staff/operations/status", "staff", "any", [200], [], [], "none"),

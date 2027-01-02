@@ -1,9 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alrabee_design/integration/display.dart';
+import 'package:alrabee_design/integration/pickers.dart';
 
 void main() {
-  test('appointments keep the wall-clock time written in their own offset', () {
-    expect(dateText('2026-12-24T07:00:00+03:00', keepOffset: true), '24 ديسمبر 2026، 07:00');
+  test('appointments are shown in their own zone although the server answers in UTC', () {
+    expect(appointmentText('2027-01-10T07:00:00+00:00', 'Asia/Aden'), '10 يناير 2027، 10:00 · توقيت اليمن (UTC+3)');
+    expect(appointmentText('2027-01-10T22:30:00Z', 'Asia/Dubai'), '11 يناير 2027، 02:30 · توقيت الإمارات (UTC+4)');
+    expect(appointmentText('2027-01-10T07:00:00Z', 'Africa/Cairo'), contains('بتوقيت جهازك (Africa/Cairo)'));
   });
   test('server timestamps are shown in local time without raw ISO text', () {
     final text = dateText('2026-12-23T02:04:00.717107+00:00');

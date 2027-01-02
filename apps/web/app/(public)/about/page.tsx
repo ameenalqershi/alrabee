@@ -15,7 +15,7 @@ export default function About() {
       <section>
         <h2>كيف نعمل</h2>
         <div className="grid-4">{steps.map(([t, d], i) => (
-          <div key={t} className="card"><span className="count-pill">{i + 1}</span><h3>{t}</h3><p className="muted">{d}</p></div>
+          <div key={t} className="card"><span className="count-pill" style={{ display: 'inline-block', lineHeight: '24px', minWidth: 24 }}>{i + 1}</span><h3>{t}</h3><p className="muted">{d}</p></div>
         ))}</div>
       </section>
       <section className="banner">

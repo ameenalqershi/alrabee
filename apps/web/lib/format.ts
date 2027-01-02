@@ -69,6 +69,7 @@ export const senderRoles: Record<string, string> = { Staff: 'إدارة الرب
 export const notificationTitle = (type: string) =>
   type === 'Application.Submitted' ? 'تم استلام طلبك'
     : type.startsWith('Application.') ? 'تحديث على طلب التوظيف'
+    : type === 'Staffing.Message' ? 'رسالة من إدارة الربيع'
     : type === 'Interview.Invited' ? 'دعوة مقابلة'
     : type.startsWith('Interview.') ? 'تحديث على المقابلة'
     : 'إشعار';
@@ -105,13 +106,34 @@ export function inZone(v: string, timeZone: string) {
     return new Intl.DateTimeFormat('ar', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone, numberingSystem: 'latn' }).format(new Date(v));
   } catch { return dateTime(v); }
 }
+// Arabic number agreement: [one, two, plural for 3–10, singular for 11 and more].
+const nouns = {
+  minute: ['دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'], hour: ['ساعة', 'ساعتين', 'ساعات', 'ساعة'], day: ['يوم', 'يومين', 'أيام', 'يوماً'],
+  year: ['سنة واحدة', 'سنتان', 'سنوات', 'سنة'], job: ['وظيفة واحدة', 'وظيفتان', 'وظائف', 'وظيفة'],
+  openJob: ['وظيفة مفتوحة واحدة', 'وظيفتان مفتوحتان', 'وظائف مفتوحة', 'وظيفة مفتوحة'],
+  employee: ['موظف واحد', 'موظفان', 'موظفين', 'موظفاً'],
+} as const;
+export function counted(n: number, noun: keyof typeof nouns): string {
+  const [one, two, few, many] = nouns[noun];
+  const tail = n % 100;
+  return n === 1 ? one : n === 2 ? two : `${num(n)} ${tail >= 3 && tail <= 10 ? few : many}`;
+}
+export const experience = (years?: number | null) =>
+  years == null ? 'غير محددة' : years === 0 ? 'بدون خبرة' : `${counted(years, 'year')} على الأقل`;
+/** Accepts local Yemeni numbers, 00 prefixes, separators and Arabic digits; returns the international form the API stores. */
+export function normalizePhone(value: string): string {
+  const v = value.replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x6f0)).replace(/[\s\-()]/g, '').replace(/^00/, '+');
+  return /^0?7\d{8}$/.test(v) ? `+967${v.slice(-9)}` : v;
+}
+export const phoneOk = (v: string) => /^\+[1-9]\d{6,14}$/.test(normalizePhone(v));
+export const phoneHint = 'أدخل رقماً يمنياً مثل 771234567 أو رقماً دولياً يبدأ بـ ‎+.';
 export function ago(v?: string | null) {
   if (!v) return '—';
   const s = (Date.now() - new Date(v).getTime()) / 1000;
   if (s < 60) return 'الآن';
-  if (s < 3600) return `منذ ${Math.floor(s / 60)} دقيقة`;
-  if (s < 86400) return `منذ ${Math.floor(s / 3600)} ساعة`;
-  if (s < 86400 * 7) return `منذ ${Math.floor(s / 86400)} يوم`;
+  if (s < 3600) return `منذ ${counted(Math.floor(s / 60), 'minute')}`;
+  if (s < 86400) return `منذ ${counted(Math.floor(s / 3600), 'hour')}`;
+  if (s < 86400 * 7) return `منذ ${counted(Math.floor(s / 86400), 'day')}`;
   return date(v);
 }
 /** Short human reference shown in lists, derived from the UUID (the UUID stays the real identifier). */

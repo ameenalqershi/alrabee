@@ -43,7 +43,7 @@ export default function Security() {
         <div className="section-head"><h2 className="card-title">الجلسات النشطة</h2>
           <button className="btn ghost small danger-text" onClick={() => setRevoke('all')}>تسجيل الخروج من كل الأجهزة</button></div>
         {sessions.loading ? <Loading rows={2} /> : sessions.error ? <Failure error={sessions.error} retry={sessions.reload} /> : (
-          <table className="table">
+          <div className="table-wrap"><table className="table">
             <thead><tr><th>الجلسة</th><th>تنتهي في</th><th><span className="sr-only">إجراء</span></th></tr></thead>
             <tbody>{(sessions.data ?? []).map(s => (
               <tr key={s.sessionId}>
@@ -52,7 +52,7 @@ export default function Security() {
                 <td><button className="btn ghost small" onClick={() => setRevoke(s.sessionId)}>إنهاء</button></td>
               </tr>
             ))}</tbody>
-          </table>
+          </table></div>
         )}
       </section>
       {error && !revoke && <Alert>{error}</Alert>}

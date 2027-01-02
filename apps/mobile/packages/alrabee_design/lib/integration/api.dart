@@ -33,6 +33,8 @@ class MobileApi {
   Timer? _expiryTimer;
   DateTime? _expiresAt;
   String? _sessionId, _userId;
+  /// Identity of the signed-in account, as issued by the server.
+  String? get userId => _userId;
   final _sessionChanges=StreamController<SessionChange>.broadcast();
   Stream<SessionChange> get sessionChanges=>_sessionChanges.stream;
   bool _closed=false;
@@ -43,7 +45,7 @@ class MobileApi {
   bool hasPermission(String permission)=>role==AppRole.admin&&signedIn&&_permissions.contains(permission);
   bool get signedIn {checkSessionExpiry();return _access!=null;}
   void checkSessionExpiry(){
-    if(_expiresAt!=null&&!_clock().isBefore(_expiresAt!))clearSession();
+    if(_expiresAt!=null&&!_clock().isBefore(_expiresAt!))clearSession(ended:true);
   }
   MobileApi(this.base,this.role,{http.Client? client,bool allowLoopbackHttp=false,DateTime Function()? clock}):_client=client??http.Client(),_clock=clock??DateTime.now{
     final local=base.host=='127.0.0.1'||base.host=='localhost'||base.host=='::1';
@@ -85,10 +87,14 @@ class MobileApi {
     _access=access; _refresh=role==AppRole.admin?null:data['refreshToken'] as String?;
     _sessionId=sessionId;_userId=userId;_expiresAt=expires;
     _expiryTimer?.cancel();
-    _expiryTimer=Timer(expires.difference(_clock()),clearSession);
+    _expiryTimer=Timer(expires.difference(_clock()),()=>clearSession(ended:true));
   }
-  void clearSession(){
+  /// Whether the last session stopped on its own (expired, revoked or suspended) and
+  /// not because the person signed out, so the application can explain it.
+  bool sessionEnded=false;
+  void clearSession({bool ended=false}){
     final wasSignedIn=_access!=null;
+    if(wasSignedIn)sessionEnded=ended;
     _expiryTimer?.cancel();_expiryTimer=null;_expiresAt=null;_sessionId=null;_userId=null;
     _epoch++;_access=null;_refresh=null;_permissions={};_refreshing=null;
     if(wasSignedIn&&!_closed)_sessionChanges.add(SessionChange.signedOut);
@@ -123,7 +129,7 @@ class MobileApi {
     final token=_refresh;
     if(token==null)throw const ApiFailure(401);
     final epoch=_epoch;
-    final f=()async{try{final next=await call('RefreshPublicSession',body:{'refreshToken':token});if(epoch!=_epoch)throw const ApiFailure(401);_setSession(next);}catch(_){if(epoch==_epoch)clearSession();rethrow;}}();
+    final f=()async{try{final next=await call('RefreshPublicSession',body:{'refreshToken':token});if(epoch!=_epoch)throw const ApiFailure(401);_setSession(next);}catch(_){if(epoch==_epoch)clearSession(ended:true);rethrow;}}();
     _refreshing=f;
     try{await f;}finally{if(identical(_refreshing,f))_refreshing=null;}
   }
@@ -167,7 +173,7 @@ class MobileApi {
       if(epoch!=_epoch||!signedIn)throw const ApiFailure(401);
       return call(id,path:path,query:query,body:body,headers:headers,pdf:pdf,retryAuth:false);
     }
-    if(res.statusCode==401&&op.scope!='anonymous'&&sentToken==_access)clearSession();
+    if(res.statusCode==401&&op.scope!='anonymous'&&sentToken==_access)clearSession(ended:true);
     if(!op.success.contains(res.statusCode))throw ApiFailure(res.statusCode);
     if(document){if((res.headers['content-type']??'').split(';').first.trim().toLowerCase()!='application/pdf'||res.bodyBytes.length<5||String.fromCharCodes(res.bodyBytes.take(5))!='%PDF-')throw const FormatException('Invalid document');return res.bodyBytes;}
     if(res.bodyBytes.isEmpty)return null;

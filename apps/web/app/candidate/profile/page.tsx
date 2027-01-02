@@ -187,7 +187,7 @@ function Skills({ p, update, save, pending }: { p: Profile; update: (x: Partial<
       <h2 className="card-title">المهارات</h2>
       <div className="row">
         <input className="input" style={{ flex: 1 }} aria-label="مهارة جديدة" placeholder="أضف مهارة ثم اضغط Enter" value={skill} maxLength={80}
-          onChange={e => setSkill(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+          onChange={e => { setSkill(e.target.value); setSkillError(undefined); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
         <button type="button" className="btn ghost" onClick={add}>إضافة</button>
       </div>
       {skillError && <span className="small" style={{ color: 'var(--danger)' }}>{skillError}</span>}
@@ -198,7 +198,7 @@ function Skills({ p, update, save, pending }: { p: Profile; update: (x: Partial<
       <h2 className="card-title">تفضيلات العمل</h2>
       <div className="grid-2">
         <TextInput id="pref-title" label="المسمى المرغوب" value={pref.desiredTitle ?? ''} maxLength={160} onChange={e => update({ preferences: { ...pref, desiredTitle: e.target.value || null } })} />
-        <Select id="pref-city" label="المدينة المفضلة" value={pref.desiredCity ?? ''} placeholder="أي مدينة" options={cities.map(c => [c, c])} onChange={e => update({ preferences: { ...pref, desiredCity: e.target.value || null } })} />
+        <Select id="pref-city" label="المدينة المفضلة" value={pref.desiredCity ?? ''} placeholder="أي مدينة" options={[...new Set([...cities, ...(pref.desiredCity ? [pref.desiredCity] : [])])].map(c => [c, c])} onChange={e => update({ preferences: { ...pref, desiredCity: e.target.value || null } })} />
         <Select id="pref-type" label="نوع الدوام" value={pref.employmentType ?? ''} placeholder="أي نوع" options={Object.entries(employmentTypes)}
           onChange={e => update({ preferences: { ...pref, employmentType: (e.target.value || null) as never } })} />
         <Select id="pref-mode" label="نمط العمل" value={pref.workMode ?? ''} placeholder="أي نمط" options={Object.entries(workModes)}

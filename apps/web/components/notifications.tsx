@@ -1,13 +1,17 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { api, req, type Schemas } from '@/lib/api/client';
 import { usePaged, errorText } from '@/lib/hooks';
 import { ago, notificationTitle } from '@/lib/format';
 import { Empty, Failure, LoadMore, Loading, PageHead, useToast } from './ui';
 
+function SectionHead({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+  return <div className="section-head row mt-24"><h2>{title}</h2>{subtitle && <span className="muted small">{subtitle}</span>}<span className="spacer" />{actions}</div>;
+}
+
 /** C22 / R09 — notification inbox shared by candidate and employer areas. */
-export function NotificationsPage({ linkFor }: { linkFor: (n: Schemas['NotificationItem']) => string | null }) {
+export function NotificationsPage({ linkFor, section }: { linkFor: (n: Schemas['NotificationItem']) => string | null; section?: string }) {
   const toast = useToast();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [unread, setUnread] = useState<number>();
@@ -29,9 +33,10 @@ export function NotificationsPage({ linkFor }: { linkFor: (n: Schemas['Notificat
     toast('تم تعليم الكل كمقروء');
   }
 
+  const Head = section ? SectionHead : PageHead;
   return (
     <>
-      <PageHead title="الإشعارات" subtitle={unread != null ? `${unread} غير مقروء` : undefined}
+      <Head title={section ?? 'الإشعارات'} subtitle={unread != null ? `غير المقروء: ${unread}` : undefined}
         actions={<>
           <label className="check small"><input type="checkbox" checked={unreadOnly} onChange={e => setUnreadOnly(e.target.checked)} /> غير المقروءة فقط</label>
           <button className="btn ghost small" onClick={markAll} disabled={!page.items.some(n => !n.readAt)}>تعليم الكل كمقروء</button>
@@ -56,7 +61,7 @@ export function NotificationsPage({ linkFor }: { linkFor: (n: Schemas['Notificat
               </div>
             );
           })}
-          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} noun="إشعار" />
+          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} />
         </div>
       )}
     </>

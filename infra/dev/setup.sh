@@ -80,6 +80,8 @@ chmod 600 api.env
 
 # 4. Schema migrations.
 cd "$ROOT/backend"
+dotnet tool restore >/dev/null
+dotnet restore AlRabee.sln -v quiet
 ALRABEE_MIGRATION_CONNECTION="Host=127.0.0.1;Port=5433;Database=alrabee;Username=postgres;Password=$PG_PASSWORD" \
   dotnet ef database update --project src/AlRabee.Infrastructure --startup-project src/AlRabee.Infrastructure
 dotnet build src/AlRabee.Api -c Debug -v quiet

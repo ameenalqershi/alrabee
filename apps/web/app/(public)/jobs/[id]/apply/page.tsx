@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, req, ApiError } from '@/lib/api/client';
 import { useAsync, errorText } from '@/lib/hooks';
 import { usePublicSession } from '@/lib/session';
+import { applicationFor } from '@/lib/applications';
 import { jobMeta } from '@/lib/format';
 import { CvPicker } from '@/components/cv-picker';
 import { Alert, Empty, Failure, Loading, PageHead, Submit, TextArea, TextInput } from '@/components/ui';
@@ -17,6 +18,7 @@ export default function Apply() {
   useEffect(() => { if (ready && !session) router.replace(`/login?next=/jobs/${id}/apply`); }, [ready, session, router, id]);
   const job = useAsync(() => req(() => api.GET('/api/v1/jobs/{id}', { params: { path: { id } } })), [id]);
   const profile = useAsync(() => req(() => api.GET('/api/v1/web/candidate/profile')), [candidate], candidate);
+  const applied = useAsync(() => applicationFor(id), [id, candidate], candidate);
   const [cv, setCv] = useState('');
   const [letter, setLetter] = useState('');
   const [consent, setConsent] = useState(false);
@@ -24,9 +26,11 @@ export default function Apply() {
   const [error, setError] = useState<string>();
   const [touched, setTouched] = useState(false);
 
-  if (!ready || job.loading) return <Loading />;
+  if (!ready || job.loading || (candidate && applied.loading)) return <Loading />;
   if (job.error) return <Failure error={job.error} retry={job.reload} />;
   if (!candidate) return <Empty icon="⛔" title="التقديم للباحثين عن عمل" text="سجّل الدخول بحساب باحث عن عمل للتقديم على الوظائف." action={<Link className="btn" href={`/login?next=/jobs/${id}/apply`}>تسجيل الدخول</Link>} />;
+
+  if (applied.data) return <Empty icon="📄" title="سبق أن قدّمت على هذه الوظيفة" text={applied.data.status === 'Withdrawn' ? 'سحبت طلبك السابق، ولا يمكن التقديم على الوظيفة نفسها مرة أخرى.' : 'تابع حالة طلبك من صفحة طلباتي.'} action={<Link className="btn" href={`/candidate/applications/${applied.data.id}`}>متابعة طلبي</Link>} />;
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setTouched(true);
@@ -39,7 +43,7 @@ export default function Apply() {
       router.push(`/jobs/${id}/applied?application=${receipt.id}`);
     } catch (err) {
       setError(err instanceof ApiError && err.status === 409
-        ? 'سبق أن قدّمت على هذه الوظيفة بسيرة أو رسالة مختلفة. يمكنك متابعة طلبك من صفحة طلباتي.'
+        ? 'سبق أن قدّمت على هذه الوظيفة أو سحبت طلبك عليها. يمكنك متابعة طلبك من صفحة طلباتي.'
         : errorText(err, { 404: 'هذه الوظيفة لم تعد متاحة للتقديم، أو أن السيرة المختارة غير متاحة.' }));
     } finally { setPending(false); }
   }

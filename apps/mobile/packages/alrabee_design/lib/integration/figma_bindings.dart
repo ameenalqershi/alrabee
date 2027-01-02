@@ -244,8 +244,12 @@ Widget profileSectionFrame(String kind,Widget content,VoidCallback back){
  };
 }
 
-Widget settingsFrame(String kind,Widget content,VoidCallback back){
- final Slots cards={'24:194':slot(194,552,content),'140:194':hidden,'256:194':hidden,for(final y in [252,372,492,650])'24:$y':hidden,'0:766':bottom(back)};
+Widget settingsFrame(String kind,Widget content,VoidCallback back,{String? title}){
+ // Privacy and notification settings serve every public account, so they use the shared account header
+ // instead of the candidate one.
+ final account=title==null?const {'privacy':'الخصوصية وبياناتي','preferences':'تفضيلات الإشعارات'}[kind]:null;
+ if(account!=null)return settingsFrame('sessions',content,back,title:account);
+ final Slots cards={if(title!=null)...{'24:112':slot(112,36,line(title,size:23,bold:true)),'24:152':hidden},'24:194':slot(194,552,content),'140:194':hidden,'256:194':hidden,for(final y in [252,372,492,650])'24:$y':hidden,'0:766':bottom(back)};
  return switch(kind){
  'privacy'=>privacy.AlrabeeCandidateScreenC23(slots:cards),
  'preferences'=>preferences.AlrabeeCandidateScreenC24(slots:cards),
@@ -309,8 +313,8 @@ Widget accountReviewFrame(String kind,Widget content,VoidCallback back){
  };
 }
 
-Widget readinessFrame(String kind,Widget content,VoidCallback back){
- final common={'24:152':hidden,'0:766':bottom(back)};
+Widget readinessFrame(String kind,Widget content,VoidCallback back,{String? title}){
+ final common={if(title!=null)'24:112':slot(112,36,line(title,size:23,bold:true)),'24:152':hidden,'0:766':bottom(back)};
  final details={...common,'24:194':slot(194,552,content),'140:194':hidden,'256:194':hidden,for(final y in [252,372,492,650])'24:$y':hidden};
  return switch(kind){
  'permissions'=>ready0.AlrabeeAdminScreenA15(slots:details),

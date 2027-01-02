@@ -19,7 +19,7 @@ export default function Incoming() {
               <span className="btn ghost small">الرد ←</span>
             </Link>
           ))}
-          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} noun="رسالة" />
+          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} />
         </div>
       )}
     </>

@@ -49,15 +49,22 @@ const csrfMiddleware: Middleware = {
   },
 };
 
+// '1' after a session was seen, '0' once it ended. Visitors who never signed in do not spend refresh attempts on every page.
+const hintKey = 'alrabee.session';
+export function rememberSession(active: boolean) { try { localStorage.setItem(hintKey, active ? '1' : '0'); } catch { /* storage blocked */ } }
+const knownSignedOut = () => { try { return localStorage.getItem(hintKey) === '0'; } catch { return false; } };
+
 let refreshing: Promise<boolean> | null = null;
 /** Rotate the public browser session once when the 15-minute access cookie expires. */
 export function refreshPublicSession(): Promise<boolean> {
+  if (!refreshing && knownSignedOut()) return Promise.resolve(false);
   refreshing ??= (async () => {
     try {
       const res = await fetch('/api/v1/web/sessions/refresh', {
         method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': await csrf('public') },
       });
       resetCsrf('public');
+      if (res.status === 401) rememberSession(false);
       return res.ok;
     } catch { return false; } finally { setTimeout(() => { refreshing = null; }, 0); }
   })();

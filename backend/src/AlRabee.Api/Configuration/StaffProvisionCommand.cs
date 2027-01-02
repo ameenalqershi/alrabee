@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AlRabee.Domain.Authorization;
 using AlRabee.Infrastructure.Authorization;
 using Microsoft.Extensions.Options;
@@ -11,6 +12,13 @@ internal static class StaffProvisionCommand
 {
     private sealed record Input(string Email, string Name, string Password, string SeedHex, string EnrollmentCode, StaffPermission[] Permissions);
 
+    // Permissions are documented by name; numeric values remain accepted for existing runbooks.
+    private static readonly JsonSerializerOptions InputJson = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
     public static async Task RunAsync(IServiceProvider services)
     {
         if (!services.GetRequiredService<IOptions<StaffAuthenticationOptions>>().Value.Enabled)
@@ -18,7 +26,7 @@ internal static class StaffProvisionCommand
         byte[]? seed = null;
         try
         {
-            var input = await JsonSerializer.DeserializeAsync<Input>(Console.OpenStandardInput(), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            var input = await JsonSerializer.DeserializeAsync<Input>(Console.OpenStandardInput(), InputJson)
                 ?? throw new InvalidOperationException("Missing input.");
             seed = Convert.FromHexString(input.SeedHex);
             await using var scope = services.CreateAsyncScope();

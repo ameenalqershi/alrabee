@@ -46,7 +46,7 @@ class _WorkflowHistoryPageState extends State<WorkflowHistoryPage>{
  };
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:operationFrame(frame,ListView(padding:EdgeInsets.zero,children:[
  if(!allowed)const Text('لا تملك صلاحية الوصول')else...[
- const Text('سجل تغييرات الحالة كما ورد من الخادم'),
+ const Text('سجل تغييرات الحالة'),
  if(busy)const LinearProgressIndicator(),
  if(error!=null)Text(error!),
  if(!busy&&error==null&&rows.isEmpty)const Text('لا توجد أحداث مسجلة'),
@@ -55,7 +55,7 @@ class _WorkflowHistoryPageState extends State<WorkflowHistoryPage>{
  Text(dateText(r['occurredAt'])),
  if(r['revision']!=null)Text('الإصدار: ${r['revision']}'),
  if(widget.kind!=HistoryKind.candidateApplication)...[
- if(r['action']!=null)Text('الإجراء: ${textValue(r['action'])}'),
+ if(r['action']!=null)Text('الإجراء: ${actionText(r['action'])}'),
  if(r['actorKind']!=null)Text('الدور: ${r['actorKind']=='Staff'?'الإدارة':r['actorKind']=='Employer'?'صاحب العمل':textValue(r['actorKind'])}'),
  if(r['actorUserId']!=null)Text('معرّف الفاعل: ${textValue(r['actorUserId'])}'),
  if(r['reason']!=null)Text('المبرر: ${textValue(r['reason'])}'),
@@ -101,7 +101,7 @@ class _EmployerDashboardPageState extends State<EmployerDashboardPage>{
  if(busy)const LinearProgressIndicator(),
  if(error!=null)Text(error!),
  if(dashboard!=null)...[
- Text('وقت تحديث البيانات: ${dashboard!['asOf']}'),
+ Text('وقت تحديث البيانات: ${dateText(dashboard!['asOf'])}'),
  for(final f in employerMetricLabels.entries)Card(child:ListTile(title:Text(f.value),trailing:Text(textValue(dashboard!['staffing'][f.key])))),
  ],
  TextButton(onPressed:busy?null:()=>load(reloadOrganizations:true),child:const Text('تحديث المؤشرات')),

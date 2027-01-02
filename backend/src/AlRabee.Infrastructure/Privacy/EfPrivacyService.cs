@@ -120,7 +120,7 @@ public sealed class EfPrivacyService(AlRabeeDbContext db, ICandidateDocuments do
             await db.PublicSessions.Where(s => s.UserId == user && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, x => x.CreatedAt > now ? x.CreatedAt : now), ct);
             // Reserve a unique synthetic identity; cannot authenticate or recover a password.
             var alias = "erased-" + user.ToString("N") + "@example.invalid";
-            await db.Users.Where(u => u.Id == user).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisplayName, "Erased account").SetProperty(u => u.NormalizedEmail, alias.ToUpperInvariant()).SetProperty(u => u.PasswordHash, (string?)null).SetProperty(u => u.EmailConfirmed, false), ct);
+            await db.Users.Where(u => u.Id == user).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisplayName, "حساب محذوف").SetProperty(u => u.NormalizedEmail, alias.ToUpperInvariant()).SetProperty(u => u.PasswordHash, (string?)null).SetProperty(u => u.EmailConfirmed, false), ct);
             account.Email = alias; account.PhoneNumber = null; account.Suspended = true; account.Erased = true; account.ModerationRevision++;
         }
         row.Status = approve ? "RestrictedErasure" : "Rejected"; row.Revision++; row.DecidedBy = actor; row.Reason = reason!.Trim(); row.DecidedAt = clock.GetUtcNow();

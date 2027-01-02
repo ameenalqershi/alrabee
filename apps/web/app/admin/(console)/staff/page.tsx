@@ -49,8 +49,8 @@ export default function Staff() {
               <td className="muted">{m.lastSignInAt ? dateTime(m.lastSignInAt) : 'لم يدخل بعد'}<div className="small">أُنشئ {date(m.createdAt)}</div></td>
               <td>{m.enabled ? <span className="badge ok">مفعّل</span> : <span className="badge">معطّل</span>}</td>
               <td className="row">{m.enabled && <>
-                <button className="btn ghost small" onClick={() => { setError(undefined); setEdit({ m, perms: new Set(m.permissions) }); }}>الصلاحيات</button>
-                {m.userId !== session?.userId && <button className="btn ghost small danger-text" onClick={() => setDisable(m)}>تعطيل</button>}</>}</td>
+                {m.userId === session?.userId ? <span className="muted small">يعدّل صلاحياتك موظف آخر.</span> : <button className="btn ghost small" onClick={() => { setError(undefined); setEdit({ m, perms: new Set(m.permissions) }); }}>الصلاحيات</button>}
+                {m.userId !== session?.userId && <button className="btn ghost small danger-text" onClick={() => { setError(undefined); setDisable(m); }}>تعطيل</button>}</>}</td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -67,7 +67,7 @@ export default function Staff() {
                 ))}</div>
               </fieldset>
             ))}
-            {edit.m.userId === session?.userId && !edit.perms.has('ManageStaff') && <Alert tone="warn">ستفقد صلاحية إدارة الموظفين بعد الحفظ.</Alert>}
+            <p className="muted small">حفظ صلاحيات مختلفة ينهي جلسات الموظف الحالية، فيسجل الدخول من جديد.</p>
             {error && <Alert>{error}</Alert>}
             <div className="form-actions"><button className="btn" onClick={save} disabled={pending}>{pending && <span className="spinner" />}حفظ الصلاحيات</button><button className="btn ghost" onClick={() => setEdit(null)} disabled={pending}>إلغاء</button></div>
           </div>

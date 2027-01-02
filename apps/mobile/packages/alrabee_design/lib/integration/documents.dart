@@ -97,7 +97,7 @@ class _CvDocumentPageState extends State<CvDocumentPage> with WidgetsBindingObse
  if(notice!=null)Text(notice!),
  if(widget.api.role==AppRole.admin)const Padding(padding:EdgeInsets.all(8),child:Text('عرض داخلي فقط، دون حفظ أو مشاركة من التطبيق.')),
  if(image!=null)...[
- Expanded(child:InteractiveViewer(minScale:1,maxScale:4,child:Center(child:Image(image:image!,fit:BoxFit.contain,gaplessPlayback:false)))),
+ Expanded(child:InteractiveViewer(minScale:1,maxScale:4,child:Center(child:Image(image:image!,fit:BoxFit.contain,gaplessPlayback:false,errorBuilder:(c,e,_)=>const Text('تعذر عرض هذه الصفحة على جهازك. يمكنك إعادة التحميل.'))))),
  Row(mainAxisAlignment:MainAxisAlignment.center,children:[
  IconButton(tooltip:'السابق',onPressed:busy||page==0?null:()=>navigate(page-1),icon:const Icon(Icons.navigate_before)),
  Text('${page+1} / $count'),

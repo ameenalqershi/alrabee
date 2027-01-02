@@ -50,7 +50,7 @@ export default function RequestDetail() {
         </section>
         <div className="stack">
           <section className="card"><h2 className="card-title">الخطوة التالية</h2><p style={{ margin: 0 }}>{next[s.status]}</p></section>
-          <section className="card"><h2 className="card-title">التواصل بشأن الطلب</h2><MessageThread requestId={id} side="Employer" /></section>
+          <section className="card"><h2 className="card-title">التواصل بشأن الطلب</h2><MessageThread requestId={id} status={s.status} side="Employer" /></section>
         </div>
       </div>
     </>

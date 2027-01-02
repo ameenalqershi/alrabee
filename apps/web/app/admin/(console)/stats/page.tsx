@@ -1,13 +1,17 @@
 'use client';
 import { api, req } from '@/lib/api/client';
 import { useAsync } from '@/lib/hooks';
+import { canSeeTotals, useStaffSession } from '@/lib/session';
 import { dateTime, num } from '@/lib/format';
 import { Bars, Breakdown } from '@/components/charts';
-import { Failure, Loading, PageHead, Stat } from '@/components/ui';
+import { Empty, Failure, Loading, PageHead, Stat } from '@/components/ui';
 
 /** A19 — statistics: full breakdowns of staffing, advertisements, applications and interviews. */
 export default function Stats() {
-  const d = useAsync(() => req(() => api.GET('/api/v1/staff/web/dashboard')), []);
+  const { session } = useStaffSession();
+  const allowed = canSeeTotals(session);
+  const d = useAsync(() => req(() => api.GET('/api/v1/staff/web/dashboard')), [], allowed);
+  if (!allowed) return <Empty icon="⛔" title="الإحصاءات غير متاحة لصلاحياتك" text="تتطلب صلاحيات مراجعة الاحتياج ونشر الإعلانات وإدارة طلبات التوظيف وتنسيق المقابلات معاً." />;
   if (d.loading) return <Loading rows={4} />;
   if (d.error) return <Failure error={d.error} retry={d.reload} signInHref="/admin/login" />;
   const { staffing: s, advertisements: a, applications: p, interviews: i, asOf } = d.data!;

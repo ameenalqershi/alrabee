@@ -286,6 +286,8 @@ p { margin: 0; }
   .shell > aside .side-foot { display: none; }
   .shell > main { grid-row: 2; padding: 20px 16px 48px; }
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  .table-wrap .table { min-width: 620px; }
+  .banner { flex-direction: column; align-items: stretch; gap: 16px; }
   .hero form { grid-template-columns: 1fr; }
   .hero h1 { font-size: 40px; }
   .kv { grid-template-columns: 1fr; }
@@ -329,8 +331,8 @@ p { margin: 0; }
 .switch:checked { background: var(--ok); } .switch:checked::after { inset-inline-start: 23px; }
 .switch:disabled { opacity: .6; cursor: not-allowed; }
 .switch:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.table-wrap { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-l); }
-.table-wrap .table { border: 0; }
+.table-wrap { position: relative; overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-l); }
+.table-wrap .table { border: 0; width: 100%; }
 tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--canvas); }
 .split { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
 .split > nav { max-height: 70vh; overflow-y: auto; }

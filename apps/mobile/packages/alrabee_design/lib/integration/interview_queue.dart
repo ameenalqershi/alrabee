@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'display.dart';
+import 'pickers.dart';
 import 'figma_bindings.dart';
 import 'recruitment.dart';
 
@@ -59,11 +60,11 @@ class _InterviewQueuePageState extends State<InterviewQueuePage>{
  @override Widget build(BuildContext context)=>Scaffold(body:FigmaViewport(child:recruitmentFrame('staffInterview',ListView(padding:EdgeInsets.zero,children:[
  if(!canReadQueue(api))const Text('لا تملك صلاحية الوصول')else...[
  DropdownButtonFormField<String>(initialValue:status??'',decoration:const InputDecoration(labelText:'حالة المقابلة'),items:[const DropdownMenuItem(value:'',child:Text('جميع الحالات')),for(final s in interviewStatuses)DropdownMenuItem(value:s,child:Text(interviewStatus(s)))],onChanged:busy?null:(v){setState(()=>status=v==''?null:v);load();}),
- const Text('ترتيب القائمة بحسب المؤشر الذي يدعمه الخادم، وليس بحسب أقرب موعد.'),
+ const Text('القائمة ليست مرتبة بحسب أقرب موعد.'),
  if(busy)const LinearProgressIndicator(),if(error!=null)Text(error!),
  if(!busy&&error==null&&rows.isEmpty)const Text('لا توجد مقابلات مطابقة'),
  for(final row in rows)Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
- Text(interviewStatus(row['status'])),Text(dateText(row['startsAt'],keepOffset:true)),Text(textValue(row['timeZone'])),
+ Text(interviewStatus(row['status'])),Text(appointmentText(row['startsAt'],row['timeZone'])),
  Text('معرّف الطلب: ${textValue(row['applicationId'])}'),
  TextButton(onPressed:busy?null:()=>open(row),child:const Text('سجل المقابلة')),
  if(api.hasPermission('ManageApplications'))TextButton(onPressed:busy?null:()=>openApplication(row),child:const Text('إدارة مقابلات الطلب')),

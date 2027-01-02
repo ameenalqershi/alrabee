@@ -16,7 +16,7 @@ export function CvPicker({ value, onChange }: { value: string; onChange: (id: st
 
   async function upload(file?: File) {
     if (!file) return;
-    const problem = checkPdf(file);
+    const problem = await checkPdf(file);
     if (problem) { setError(problem); return; }
     setUploading(true); setError(undefined);
     try {

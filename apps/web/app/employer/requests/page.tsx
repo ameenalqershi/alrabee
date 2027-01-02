@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useMemo, useState } from 'react';
 import { useAsync } from '@/lib/hooks';
 import { allStaffing } from '@/lib/staffing';
-import { staffingStatus, employmentTypes, ago, ref } from '@/lib/format';
+import { counted, staffingStatus, employmentTypes, ago, ref } from '@/lib/format';
 import { Empty, Failure, Loading, PageHead, StatusBadge } from '@/components/ui';
 
 /** R01 — employer's staffing requests with search and status filter. */
@@ -33,14 +33,14 @@ function Requests() {
           <tbody>{rows.map(r => (
             <tr key={r.id} className="clickable" onClick={() => router.push(`/employer/requests/${r.id}`)}>
               <td><Link href={`/employer/requests/${r.id}`} className="bold">{ref('REQ', r.id)} · {r.title}</Link></td>
-              <td>{r.headcount} {r.headcount > 1 ? 'موظفين' : 'موظف'} · {r.city} · {employmentTypes[r.employmentType]}</td>
+              <td>{counted(r.headcount, 'employee')} · {r.city} · {employmentTypes[r.employmentType]}</td>
               <td><StatusBadge map={staffingStatus} value={r.status} /></td>
               <td className="muted">{ago(r.updatedAt)}</td>
             </tr>
           ))}</tbody>
         </table></div>
       )}
-      {!!rows.length && <p className="muted small">عرض {rows.length} من {list.data!.length} طلب</p>}
+      {!!rows.length && <p className="muted small">عدد الطلبات المعروضة: {rows.length} من {list.data!.length}</p>}
     </>
   );
 }

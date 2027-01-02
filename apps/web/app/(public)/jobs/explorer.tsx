@@ -3,7 +3,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, req, type Schemas } from '@/lib/api/client';
 import { usePaged } from '@/lib/hooks';
-import { employmentTypes, workModes, categories, cities } from '@/lib/format';
+import { employmentTypes, workModes, categories, cities, counted } from '@/lib/format';
 import { JobCard } from '@/components/job-card';
 import { Empty, Failure, Loading, PageHead, Select } from '@/components/ui';
 
@@ -15,7 +15,7 @@ export default function JobsExplorer() {
   const router = useRouter();
   const where = params.get('where') ?? '';
   const filters = {
-    q: params.get('q') ?? '',
+    q: (params.get('q') ?? '').slice(0, 100),
     city: params.get('city') ?? (where && where !== 'عن بُعد' ? where : ''),
     workMode: params.get('workMode') ?? (where === 'عن بُعد' ? 'Remote' : ''),
     employmentType: params.get('employmentType') ?? '',
@@ -63,10 +63,11 @@ export default function JobsExplorer() {
         <datalist id="cities">{cities.map(c => <option key={c} value={c} />)}</datalist>
         <button className="btn" style={{ minWidth: 160 }}>بحث</button>
       </form>
+      {draft.q.trim().length === 1 && <p className="muted small">اكتب حرفين على الأقل للبحث بالمسمى.</p>}
       <div className="filters-layout">
         <div>
           <div className="row" style={{ marginBottom: 16 }}>
-            <span className="muted" aria-live="polite">{page.loading ? 'جارٍ البحث…' : `عرض ${page.items.length}${page.hasMore ? '+' : ''} وظائف متاحة`}</span>
+            <span className="muted" aria-live="polite">{page.loading ? 'جارٍ البحث…' : page.hasMore ? `المعروض ${counted(page.items.length, 'job')} ويوجد المزيد` : page.items.length ? `النتائج: ${counted(page.items.length, 'job')}` : 'لا توجد نتائج'}</span>
             {active && <button className="btn link small" onClick={() => router.push('/jobs')}>مسح كل الفلاتر</button>}
           </div>
           {page.loading ? <Loading rows={4} /> : page.error ? <Failure error={page.error} retry={page.reload} /> :

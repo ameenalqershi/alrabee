@@ -72,7 +72,7 @@ export default function StaffingDetail() {
             <Timeline items={[...history].map((h, i) => ({ key: `${i}`, title: `${h.actorKind === 'Staff' ? 'الإدارة' : 'جهة العمل'}: ${staffingStatus[h.fromStatus]?.text} ← ${staffingStatus[h.toStatus]?.text}`, at: h.occurredAt, note: h.reason, tone: staffingStatus[h.toStatus]?.tone }))} empty="لا توجد قرارات بعد." />
           </section>
         </div>
-        <section className="card"><h2 className="card-title">المراسلات مع جهة العمل</h2><MessageThread requestId={id} side="Staff" /></section>
+        <section className="card"><h2 className="card-title">المراسلات مع جهة العمل</h2><MessageThread requestId={id} status={r.status} side="Staff" /></section>
       </div>
       <Confirm open={!!cmd} title={cmd ? commands[cmd].title : ''} reason reasonLabel={cmd ? commands[cmd].reasonLabel : ''} confirmLabel={cmd ? commands[cmd].label : ''}
         danger={cmd ? commands[cmd].danger : false} pending={pending} error={error} onCancel={() => { setCmd(null); setError(undefined); }} onConfirm={decide} />

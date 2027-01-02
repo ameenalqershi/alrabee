@@ -43,7 +43,7 @@ void main(){
  viewport(t);final api=ProfileFixture();addTearDown(api.close);
  await t.pumpWidget(frame(ProfilePage(api:api)));await t.pumpAndSettle();
  final skills=find.widgetWithText(TextButton,'المهارات وتفضيلات العمل');
- await t.scrollUntilVisible(skills,150,scrollable:find.byType(Scrollable).last);
+ await t.drag(find.byType(ListView),const Offset(0,-600));await t.pumpAndSettle();
  await t.tap(skills);await t.pumpAndSettle();
  await t.enterText(find.byType(TextField).first,'Dart، Flutter');await t.pump();
  final accept=find.widgetWithText(FilledButton,'اعتماد المسودة');await t.ensureVisible(accept);await t.tap(accept);await t.pumpAndSettle();

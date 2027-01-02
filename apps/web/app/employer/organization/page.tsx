@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, req, ApiError, type Schemas } from '@/lib/api/client';
 import { useAsync, errorText } from '@/lib/hooks';
-import { cities, organizationStatus, date } from '@/lib/format';
+import { cities, organizationStatus, date, normalizePhone, phoneHint, phoneOk } from '@/lib/format';
 import { emailOk } from '@/components/auth';
 import { Alert, Empty, Failure, Loading, PageHead, Select, StatusBadge, Submit, TextArea, TextInput, useToast } from '@/components/ui';
 
@@ -12,13 +12,12 @@ const blank: Form = { name: '', contactEmail: '', contactPhone: '', city: '', we
 const toForm = (o: Org): Form => ({ name: o.name, contactEmail: o.contactEmail ?? '', contactPhone: o.contactPhone ?? '', city: o.city ?? '', website: o.website ?? '', sector: o.sector ?? '', summary: o.summary ?? '', publicListing: !!o.publicListing });
 
 function validate(f: Form): Partial<Record<keyof Form, string>> {
-  const phone = f.contactPhone.replace(/[\s-]/g, '');
   let site: string | undefined;
   if (f.website.trim()) { try { const u = new URL(f.website.trim()); if (u.protocol !== 'https:') site = 'يجب أن يبدأ الرابط بـ https://'; } catch { site = 'أدخل رابطاً صحيحاً يبدأ بـ https://'; } }
   return {
     name: f.name.trim() ? undefined : 'اسم جهة العمل مطلوب.',
     contactEmail: emailOk(f.contactEmail) ? undefined : 'أدخل بريداً مهنياً صحيحاً.',
-    contactPhone: /^\+?[0-9]{7,15}$/.test(phone) ? undefined : 'أدخل رقم هاتف صحيحاً (7–15 رقماً).',
+    contactPhone: phoneOk(f.contactPhone) ? undefined : phoneHint,
     city: f.city.trim() ? undefined : 'المدينة مطلوبة.',
     website: site,
   };
@@ -40,7 +39,7 @@ export default function Organization() {
     const f = current.f; const v = validate(f); setErrors(v);
     if (Object.values(v).some(Boolean)) return;
     setPending(true); setError(undefined);
-    const body = { name: f.name.trim(), contactEmail: f.contactEmail.trim(), contactPhone: f.contactPhone.replace(/[\s-]/g, ''), city: f.city.trim(),
+    const body = { name: f.name.trim(), contactEmail: f.contactEmail.trim(), contactPhone: normalizePhone(f.contactPhone), city: f.city.trim(),
       website: f.website.trim() || null, sector: f.sector.trim() || null, summary: f.summary.trim() || null, publicListing: f.publicListing };
     try {
       const saved = current.id
@@ -48,7 +47,7 @@ export default function Organization() {
         : await req(() => api.POST('/api/v1/web/employer/organizations', { body }));
       orgs.set(current.id ? list.map(o => (o.id === saved.id ? saved : o)) : [...list, saved]);
       setEditing(null);
-      toast(current.id ? (saved.status === 'Pending' ? 'حُفظت البيانات وستُراجع من الإدارة' : 'تم حفظ البيانات') : 'أُضيفت جهة العمل وهي قيد التحقق');
+      toast(current.id ? (saved.version === current.version ? 'لم يتغير شيء' : saved.status === 'Pending' ? 'حُفظت البيانات وستُراجع من الإدارة' : 'تم حفظ البيانات') : 'أُضيفت جهة العمل وهي قيد التحقق');
     } catch (err) {
       setError(err instanceof ApiError && err.status === 409 ? (current.id ? 'عُدّلت البيانات من مكان آخر. حدّث الصفحة.' : 'وصلت للحد الأقصى من جهات العمل.') : errorText(err));
     } finally { setPending(false); }
@@ -60,11 +59,12 @@ export default function Organization() {
 
   return (
     <>
-      <PageHead title="بيانات جهة العمل" subtitle="بيانات التواصل الخاصة بطلبات الاحتياج. تعديل الاسم أو التواصل يعيد التحقق من الإدارة."
+      <PageHead title="بيانات جهة العمل" subtitle="بيانات التواصل الخاصة بطلبات الاحتياج. أي تعديل عليها يعيد التحقق من الإدارة."
         actions={!current && list.length < 10 && <button className="btn ghost" onClick={() => { setErrors({}); setEditing({ id: null, f: blank }); }}>+ جهة عمل أخرى</button>} />
       {current && (
         <form className="form-card form" onSubmit={submit} noValidate style={{ marginBottom: 20 }}>
           <h2 className="card-title">{current.id ? 'تعديل بيانات جهة العمل' : 'تسجيل جهة عمل'}</h2>
+          {current.id && list.find(o => o.id === current.id)?.status === 'Verified' && <Alert tone="warn">جهتك موثقة الآن. حفظ أي تعديل يعيدها إلى التحقق، وتختفي إعلاناتها المنشورة وملفها العام حتى توثقها الإدارة من جديد.</Alert>}
           <div className="grid-2">
             <TextInput id="org-name" label="اسم جهة العمل" required value={current.f.name} maxLength={200} onChange={e => set({ name: e.target.value })} error={errors.name} />
             <TextInput id="org-sector" label="القطاع" value={current.f.sector} maxLength={80} placeholder="مثال: تقنية المعلومات" onChange={e => set({ sector: e.target.value })} />
@@ -88,7 +88,7 @@ export default function Organization() {
           <div key={o.id} className="record">
             <div className="body"><h3>{o.name}</h3>
               <div className="meta">{[o.sector, o.city, o.contactEmail, o.contactPhone].filter(Boolean).join(' · ')} · أُضيفت {date(o.createdAt)}</div>
-              <div className="tag row"><StatusBadge map={organizationStatus} value={o.status} />{o.publicListing && <span className="badge info">ظاهرة في الدليل</span>}</div></div>
+              <div className="tag row"><StatusBadge map={organizationStatus} value={o.status} />{o.publicListing && <span className="badge info">{o.status === 'Verified' ? 'ظاهرة في الدليل' : o.status === 'Pending' ? 'ستظهر في الدليل بعد التوثيق' : 'مخفية من الدليل'}</span>}</div></div>
             <div className="row"><button className="btn ghost small" disabled={!!editing} onClick={() => { setErrors({}); setEditing({ id: o.id, f: toForm(o), version: o.version }); }}>تعديل</button></div>
           </div>
         ))}</div>

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { api, req } from '@/lib/api/client';
 import { useAsync } from '@/lib/hooks';
 import { allStaffing } from '@/lib/staffing';
-import { staffingStatus, organizationStatus, ago, num, ref } from '@/lib/format';
+import { counted, staffingStatus, organizationStatus, ago, num, ref } from '@/lib/format';
 import { Alert, Empty, Failure, Loading, PageHead, RecordCard, Stat, StatusBadge } from '@/components/ui';
 
 /** Employer home: request counters, organization status and latest updates. */
@@ -27,7 +27,7 @@ export default function EmployerHome() {
       {orgs.length === 0 && <Alert tone="info">ابدأ بإضافة بيانات جهة العمل حتى تتمكن من إرسال طلبات الاحتياج. <Link href="/employer/organization" className="bold">إضافة جهة العمل ←</Link></Alert>}
       {orgs.some(o => o.status === 'Pending') && <Alert tone="warn">بيانات جهة العمل قيد التحقق من الإدارة؛ يمكنك إرسال الطلبات وستُراجع بعد التحقق.</Alert>}
       {orgs.some(o => o.status === 'Suspended') && <Alert>إحدى جهات العمل موقوفة ولا يمكن إرسال طلبات باسمها. تواصل مع الإدارة.</Alert>}
-      {action.length > 0 && <Alert tone="warn">لديك {num(action.length)} طلب يحتاج استكمالاً. <Link href={`/employer/requests/${action[0].id}/clarify`} className="bold">استكمل الآن ←</Link></Alert>}
+      {action.length > 0 && <Alert tone="warn">عدد الطلبات التي تحتاج استكمالاً: {num(action.length)}. <Link href={`/employer/requests/${action[0].id}/clarify`} className="bold">استكمل الآن ←</Link></Alert>}
       <div className="grid-4" style={{ margin: '16px 0 20px' }}>
         <Stat label="إجمالي الطلبات" value={num(s.total)} href="/employer/requests" />
         <Stat label="قيد المراجعة" value={num(s.submitted + s.underReview)} href="/employer/requests?status=UnderReview" />
@@ -39,7 +39,7 @@ export default function EmployerHome() {
           <div className="section-head"><h2 className="card-title">آخر التحديثات</h2><Link className="small" href="/employer/requests">كل الطلبات</Link></div>
           {requests.length === 0 ? <Empty icon="📝" title="لا توجد طلبات بعد" text="أرسل أول طلب احتياج وظيفي." /> : (
             <div className="stack">{requests.slice(0, 5).map(r => (
-              <RecordCard key={r.id} href={`/employer/requests/${r.id}`} title={`${ref('REQ', r.id)} · ${r.title}`} meta={`${r.headcount} · ${r.city} · ${ago(r.updatedAt)}`} tag={<StatusBadge map={staffingStatus} value={r.status} />} />
+              <RecordCard key={r.id} href={`/employer/requests/${r.id}`} title={`${ref('REQ', r.id)} · ${r.title}`} meta={`${counted(r.headcount, 'employee')} · ${r.city} · ${ago(r.updatedAt)}`} tag={<StatusBadge map={staffingStatus} value={r.status} />} />
             ))}</div>
           )}
         </section>

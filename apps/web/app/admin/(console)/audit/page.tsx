@@ -41,7 +41,7 @@ export default function Audit() {
               </tr>
             ))}</tbody>
           </table></div>
-          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} noun="حدث" />
+          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} />
         </>
       )}
     </>

@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { api, req } from '@/lib/api/client';
 import { useAsync, errorText } from '@/lib/hooks';
 import { useStaffSession, can } from '@/lib/session';
-import { orgNames, short } from '@/lib/admin';
-import { jobStatus, jobMeta, date, ref } from '@/lib/format';
+import { actionLabel, orgNames, short } from '@/lib/admin';
+import { experience, jobStatus, jobMeta, date, ref } from '@/lib/format';
 import { Back, Confirm, Failure, Loading, PageHead, StatusBadge, Timeline, useToast } from '@/components/ui';
 
 type Cmd = 'SubmitForPublication' | 'Publish' | 'Reject' | 'Close';
@@ -61,14 +61,14 @@ export default function JobDetail() {
           <h2 className="card-title">معاينة الإعلان</h2>
           <dl className="kv">
             <dt>جهة العمل للزائر</dt><dd>سرية (الربيع)</dd><dt>التصنيف</dt><dd>{j.category ?? '—'}</dd>
-            <dt>الخبرة</dt><dd>{j.minimumExperienceYears != null ? `${j.minimumExperienceYears} سنوات+` : '—'}</dd>
+            <dt>الخبرة</dt><dd>{experience(j.minimumExperienceYears)}</dd>
             <dt>النشر</dt><dd>{j.publishedAt ? date(j.publishedAt) : 'غير منشور'}</dd><dt>الانتهاء</dt><dd>{j.expiresAt ? date(j.expiresAt) : 'بدون'}</dd>
             <dt>طلب الاحتياج</dt><dd><Link href={`/admin/staffing/${j.staffingRequestId}`}>{ref('REQ', j.staffingRequestId)}</Link></dd>
           </dl>
           <p className="pre mt-16">{j.description}</p>
         </section>
         <section className="card"><h2 className="card-title">سجل المراجعات</h2>
-          <Timeline items={history.map(h => ({ key: `${h.revision}-${h.action}`, title: `${h.fromStatus ? `${jobStatus[h.fromStatus]?.text} ← ` : ''}${jobStatus[h.toStatus]?.text} · ${h.action}`, at: h.occurredAt, note: `${h.reason}${h.actorUserId ? ` — ${short(h.actorUserId)}` : ''}`, tone: jobStatus[h.toStatus]?.tone }))} />
+          <Timeline items={history.map(h => ({ key: `${h.revision}-${h.action}`, title: `${h.fromStatus ? `${jobStatus[h.fromStatus]?.text} ← ` : ''}${jobStatus[h.toStatus]?.text} · ${actionLabel(h.action)}`, at: h.occurredAt, note: `${h.reason}${h.actorUserId ? ` — ${short(h.actorUserId)}` : ''}`, tone: jobStatus[h.toStatus]?.tone }))} />
         </section>
       </div>
       <Confirm open={!!cmd} title={cmd ? cmds[cmd].title : ''} reason confirmLabel={cmd ? cmds[cmd].label : ''} danger={cmd ? cmds[cmd].danger : false}

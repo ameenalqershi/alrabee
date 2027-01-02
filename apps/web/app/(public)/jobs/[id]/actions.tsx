@@ -5,12 +5,14 @@ import { api, req } from '@/lib/api/client';
 import { usePublicSession } from '@/lib/session';
 import { useToast } from '@/components/ui';
 import { errorText } from '@/lib/hooks';
+import { applicationFor, type OwnApplication } from '@/lib/applications';
 
 export default function JobActions({ jobId, title }: { jobId: string; title: string }) {
   const { session, ready } = usePublicSession();
   const toast = useToast();
   const [saved, setSaved] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [applied, setApplied] = useState<OwnApplication | null>(null);
   const candidate = session?.accountKind === 'Candidate';
 
   useEffect(() => {
@@ -26,6 +28,11 @@ export default function JobActions({ jobId, title }: { jobId: string; title: str
       }
       setSaved(false);
     })().catch(() => setSaved(false));
+  }, [candidate, jobId]);
+
+  useEffect(() => {
+    if (!candidate) return;
+    applicationFor(jobId).then(setApplied).catch(() => {});
   }, [candidate, jobId]);
 
   async function toggle() {
@@ -53,7 +60,10 @@ export default function JobActions({ jobId, title }: { jobId: string; title: str
   }
   return (
     <div className="stack">
-      <Link className="btn block" href={candidate ? `/jobs/${jobId}/apply` : loginNext(`/jobs/${jobId}/apply`)}>قدّم الآن</Link>
+      {applied ? <>
+        <div className="alert info">{applied.status === 'Withdrawn' ? 'سحبت طلبك على هذه الوظيفة ولا يمكن التقديم عليها مرة أخرى.' : 'سبق أن قدّمت على هذه الوظيفة.'}</div>
+        <Link className="btn block" href={`/candidate/applications/${applied.id}`}>متابعة طلبي</Link>
+      </> : <Link className="btn block" href={candidate ? `/jobs/${jobId}/apply` : loginNext(`/jobs/${jobId}/apply`)}>قدّم الآن</Link>}
       {candidate
         ? <button className="btn ghost block" onClick={toggle} disabled={busy || saved === null} aria-pressed={!!saved}>{busy && <span className="spinner" />}{saved ? 'محفوظة ✓ — إزالة' : 'حفظ الوظيفة'}</button>
         : <Link className="btn ghost block" href={loginNext(`/jobs/${jobId}`)}>سجّل الدخول لحفظ الوظيفة</Link>}

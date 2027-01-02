@@ -25,11 +25,11 @@ export default function Applications() {
       ) : (
         <div className="stack">
           {page.items.map(a => (
-            <RecordCard key={a.id} href={`/candidate/applications/${a.id}`} title={a.jobTitle}
+            <RecordCard key={a.id} href={`/candidate/applications/${a.id}`} title={a.jobTitle ?? 'إعلان لم يعد منشوراً'}
               meta={<>{ref('APP', a.id)} · قُدّم {date(a.createdAt)} · آخر تحديث {ago(a.updatedAt)}{a.availability === 'Unavailable' && <span className="badge" style={{ marginInlineStart: 8 }}>الإعلان مغلق</span>}</>}
               tag={<StatusBadge map={applicationStatus} value={a.status} />} />
           ))}
-          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} noun="طلب" />
+          <LoadMore hasMore={page.hasMore} loading={page.loadingMore} onClick={page.loadMore} count={page.items.length} />
         </div>
       )}
     </>
